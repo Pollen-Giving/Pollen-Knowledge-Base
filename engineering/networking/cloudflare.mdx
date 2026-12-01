@@ -1,0 +1,87 @@
+---
+title: "The Cloudflare shield"
+description: "Why Cloudflare will sit in front of every public host, what it does and doesn't do, and what's built."
+---
+
+Pollen has decided to put Cloudflare in front of every public host that reaches its Render services, from the first deploy (ADR 0020). This page explains that decision in plain language: what the shield covers, how it stops anyone going around it, which job is the shield's and which is the app's, and what it costs. None of it is built yet. If you are adding a route, a host or a rate limit, read this first.
+
+## Why from the first deploy
+
+A public API is a bigger target than a dashboard used by a few known sponsors. Pollen could add a shield when the API launches, but that means moving DNS under live traffic. So the shield goes in before anything is public, and the API inherits it.
+
+Render already runs on Cloudflare, and it supports a Cloudflare-proxied custom domain in front of a service. So Cloudflare adds one more outside company, but not a new network path.
+
+## What it protects
+
+| Host | Serves | When |
+| --- | --- | --- |
+| `app.` | The dashboard | From its first deploy |
+| The staff admin host | Operators' sign-in and screens | From its first deploy |
+| `api.` | The public API, as a second Render service | When the public API exists |
+
+The handbook (on Mintlify) and the website and other hosts on Vercel are not part of this decision.
+
+```mermaid
+flowchart LR
+  C["Browser, API client or provider"] --> CF["Cloudflare: floods, managed rules, bots, per-IP ceiling"]
+  CF -- "adds the secret header" --> R["Render custom domain"]
+  R --> A["API: checks the header, then who is asking"]
+  X["Anyone trying onrender.com"] -. "address turned off" .-> R
+```
+
+## Two locks against going around it
+
+A shield is useless if someone can reach the service behind it directly. ADR 0020 adds two locks:
+
+1. **The `onrender.com` address is turned off** on every Render service, so it answers only at its custom domain.
+2. **A secret header.** Cloudflare adds a secret header to every request it passes on, and the app refuses any request without it. This covers someone who reaches Render's edge directly with the right host name. The secret is a Render secret, rotated like any other.
+
+## The shield handles bulk traffic, the app handles identity
+
+Cloudflare does what needs no knowledge of who is calling: flood protection, managed firewall rules, bot filtering, and a coarse ceiling per IP address.
+
+Everything that depends on who is calling stays in the app (ADR 0019). The dashboard limits per person and per IP on sign-in, step-up, factor resets and the vault's field. The public API limits per API key, with separate read and write budgets, and tells the caller what is left. Both keep their counters in Postgres. The app never trusts the shield for who a caller is.
+
+## Stricter rules on the staff admin host
+
+The staff admin host gets tighter Cloudflare rules, such as allowing only the US. These sit on top of staff sign-in, which is Google limited to Pollen's Workspace domain and then a passkey registered with Pollen (ADR 0016). The shield narrows who can try; it never replaces sign-in.
+
+## What Cloudflare sees and logs
+
+Cloudflare decrypts traffic to inspect it, so it sees what passes through. It never sees Social Security numbers or bank documents: those go straight into the vault's field (ADR 0017). Request-body logging is off, and Cloudflare's logs keep IP addresses, paths and status codes only. Cloudflare is listed as a subprocessor for sponsors' security reviews.
+
+## Cost
+
+Cloudflare Pro, at about $25 a month per domain.
+
+## Alternatives rejected
+
+| Option | Why not |
+| --- | --- |
+| Render's built-in protection only | Free, and enough while only known sponsors use the dashboard, but it has no managed firewall rules and nothing Pollen controls in front of an open API |
+| Fastly, or AWS CloudFront with WAF | Comparable protection, more to set up and run, and no gain at Pollen's size |
+
+## What's built today
+
+Nothing. As checked on 2026-12-01: there is no Cloudflare account setup in the sources, DNS has no records for `app.`, `api.` or the staff admin host, and the API still answers at its `onrender.com` address (the runbook calls staging at `pollen-api-staging.onrender.com`). The code has no secret-header check, no rate limits and no `api.` service.
+
+<Info>
+  Not written down yet: the staff admin host's name; where DNS for the shielded hosts will be served once Cloudflare is in front; the secret header's name and how it is rotated without downtime; how Better Stack's `/health` checks will reach the API once `onrender.com` is off and the header is required; and which host providers' webhooks will use and how bot filtering lets them through.
+</Info>
+
+## What this means for your work
+
+- Never put a limit that depends on who is calling in Cloudflare. Per-person and per-key limits belong in the app.
+- Never treat a request as trusted because it came through Cloudflare. Identify the caller in the app every time.
+- Don't depend on an `onrender.com` address. It stops answering once the shield is up.
+- Keep request bodies out of every log, Cloudflare's included. Personal data never appears in a log.
+- When the secret header is built, make every route check it, including `/inbox/<provider>`, and rotate it like any Render secret.
+
+## The full detail
+
+- [ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host): the decision, alternatives and consequences.
+- [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): two hosts, two services, and rate limits by caller.
+- [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): staff sign-in on a separate host.
+- [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): why SSNs and bank documents never pass through Pollen or Cloudflare.
+- [Glossary: Changing anything](/reference/glossary/changing-anything) and [Parties](/reference/glossary/parties): dashboard, public API, API key and operator.
+- [How traffic flows](/engineering/networking/overview), [Sign-in](/engineering/security/auth) and [Render](/engineering/partners/render).

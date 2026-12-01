@@ -1,0 +1,80 @@
+---
+title: "Private network and database access"
+description: "Why the database is reachable only from Render, through a Private Link, and what that means for TLS, restores and emergencies."
+---
+
+Pollen's database accepts no connection from the internet. The API and the worker reach it from Render through a private network path, and nothing else reaches it at all: not your laptop, not CI, not PlanetScale's own `pscale` CLI. This page explains that path, why Pollen chose it, and the three places it surprises people: TLS, restores and emergencies. The [Database](/engineering/database/overview) and [Incidents](/engineering/practices/incidents) pages hold the step-by-step procedures. This page explains why they look the way they do.
+
+## Why private
+
+The hosting requirement (POL-10) is that a leaked connection string alone must be useless. A password can leak; a network path can't. So PlanetScale's one IP rule allows only private address ranges (`10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`), and every public connection is refused with `28000 connection not allowed for branch`.
+
+## The path
+
+```mermaid
+flowchart LR
+  subgraph Render["Render, Virginia"]
+    A["pollen-api-env"]
+    W["pollen-worker-env"]
+  end
+  A --> L["Render Private Link: vpce-….vpce.amazonaws.com"]
+  W --> L
+  L --> E["PlanetScale's AWS PrivateLink endpoint"]
+  E --> H[("Branch on aws-us-east-1-N, us-east-1")]
+  I["Internet, laptops, CI, pscale"] -. "refused by the IP rule" .-> H
+```
+
+PlanetScale runs in AWS `us-east-1` and offers an AWS PrivateLink endpoint. Render connects to it with a **Render Private Link**, which needs a Render Pro workspace and costs $30 a month for up to three links. No connection to the database crosses the internet, and the same endpoint would serve Pollen's own AWS network if Pollen moved there.
+
+## One link per environment
+
+Staging, demo and prod each have their own database and their own Private Link. A link's access is fixed when it is created: it serves either every Render environment or the ones you choose, and that can't be changed afterwards. Prod's link allows only prod. Creating a link is done in the Render dashboard only, and takes a few minutes.
+
+## TLS checks the private host
+
+The app connects to the link's address (`vpce-….vpce.amazonaws.com`), but PlanetScale's certificate names the branch's private host (`aws-us-east-1-5.private-pg.psdb.cloud`, for example). Left alone, the certificate check would fail.
+
+So `src/database/connection.ts` sets TLS's `servername` to `DATABASE_TLS_SERVERNAME`, the branch's private host, and keeps full certificate checks (`rejectUnauthorized: true`). Every deployed environment refuses to start without that setting. Locally there is no TLS: Postgres runs in Docker.
+
+## The IP rule, and break-glass
+
+There is no public IP rule. The one exception is the runbook's **break-glass** procedure for an emergency query, until a recorded way in is built (POL-83, `requestProductionAccess`). In short: you add your own IP to the rule with who, why and when in its description, query with read-only ephemeral credentials, then put the rule back to private ranges only and check that `pscale sql` is refused again.
+
+PlanetScale allows one rule for every role, so while your IP is in it the database is open to it for every role. Keep the window short. The exact commands are on [Incidents](/engineering/practices/incidents#other-levers).
+
+## What a restore does to the link
+
+The PrivateLink endpoint belongs to the **PlanetScale host**, not to the database. A point-in-time restore can land on a different host with a new service name. In the POL-10 test it landed on `aws-us-east-1-4`, not `-5`. The old link can't reach the restored branch.
+
+So restoring prod includes creating a new Private Link to the restored branch, pointing both prod services at it (the host in `DATABASE_URL` and `MIGRATION_DATABASE_URL`, the branch id in each role name, and `DATABASE_TLS_SERVERNAME`), redeploying, and deleting the old link. Staging and demo work the same way with their own links. The five steps are on [Incidents](/engineering/practices/incidents#restoring-the-database).
+
+## What it costs
+
+- **Money:** $30 a month for up to three links, plus a Render Pro workspace.
+- **Time:** about 0.7 ms per query. In the test a query took about 2.6 ms over the link, against 1.9 ms over the public route, and an action about 18 ms against 13 ms.
+- **Fixed outbound IPs:** it gives none. If a bank partner needs to allowlist Pollen's IP addresses, that is answered separately, with Render dedicated IPs.
+
+## Options rejected
+
+| Option | Why not |
+| --- | --- |
+| Render dedicated IPs, with a PlanetScale IP rule allowing only them | Worked in the test, but costs about $100 a month and the database still listens on the internet |
+| Render Postgres on Render's private network | Free and private, but its standby is asynchronous, and leaving Render would mean moving the database |
+
+## What this means for your work
+
+- Don't expect to reach a deployed database from your laptop or CI. Test against Postgres in Docker.
+- Migrations run from Render, as the API's pre-deploy command, never from CI.
+- Never turn off certificate checks to make a connection work. Set `DATABASE_TLS_SERVERNAME` to the branch's private host.
+- In an emergency, follow the break-glass steps exactly and close the IP rule as soon as you're done.
+- After any restore, create the new Private Link before you expect the app to come back.
+
+## The full detail
+
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the decision, the test, the options and the consequences.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): the app role the link carries.
+- [Engineering rules](/reference/engineering/agents): the hosting row of the stack table.
+- [Database](/engineering/database/overview): how the app connects, its roles, and reaching production by hand.
+- [Incidents](/engineering/practices/incidents): the restore steps and break-glass commands.
+- [PlanetScale](/engineering/partners/planetscale), [Render](/engineering/partners/render) and [Environments](/engineering/practices/environments).
+- [How traffic flows](/engineering/networking/overview).

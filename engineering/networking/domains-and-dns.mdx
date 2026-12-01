@@ -1,0 +1,97 @@
+---
+title: "Domains and DNS"
+description: "Who holds pollengiving.com, every DNS record on it, and how to change one safely."
+---
+
+Every public Pollen host is a name under `pollengiving.com`. This page says who holds the domain, lists every DNS record on it and what each is for, and gives the steps for changing DNS without breaking a site or email. The records below were checked on 2026-12-01 against Squarespace's nameserver and the dashboards. DNS isn't kept in the repo, so this table goes stale whenever someone changes a record. Check it before you rely on it.
+
+## Who holds the domain
+
+`pollengiving.com` is registered with **Squarespace Domains**, and Squarespace serves its DNS (nameservers `nsb1.squarespacedns.com` to `nsb4.squarespacedns.com`). Every change is made by hand in the Squarespace dashboard, under **Domains → pollengiving.com → DNS → Custom records**. Squarespace may ask the signed-in account to re-verify with Google before it allows a change.
+
+Some records sit in a **Domain Connect to Entri** preset: Google Workspace's MX, SPF, DKIM and site verification. You can't edit a preset's records directly.
+
+No CAA record is set, so any certificate authority may issue certificates for the domain.
+
+<Info>
+  Not written down yet: which Squarespace account holds the domain, who can sign in to it, and when the registration renews.
+</Info>
+
+## Every record
+
+| Host | Type | Points to | What it's for |
+| --- | --- | --- | --- |
+| `pollengiving.com` (`@`) | A | `216.150.1.1` | The website. It answers with `server: Vercel`, so it runs on Vercel. |
+| `www` | CNAME | `73c6936003b284d2.vercel-dns-016.com` | Vercel |
+| `demo` | CNAME | `8df2cb23c78ac7f1.vercel-dns-016.com` | Vercel, on a different target from `www` |
+| `nonprofit` | CNAME | `73c6936003b284d2.vercel-dns-016.com` | Vercel, the same target as `www` |
+| `sponsor` | CNAME | `73c6936003b284d2.vercel-dns-016.com` | Vercel, the same target as `www` |
+| `handbook` | CNAME | `cname.mintlify.builders` | This handbook, served by Mintlify behind its Private sign-in, with a certificate from Let's Encrypt |
+| `_acme-challenge.handbook` | TXT | Mintlify's value | Proves the handbook's certificate request. Keep it. |
+| `_cf-custom-hostname.handbook` | TXT | Mintlify's value | Proves the handbook's custom hostname to Mintlify. Keep it. |
+| `@` | MX | `10 smtp.google.com` | Google Workspace receives Pollen's email |
+| `@` | TXT | `v=spf1 include:_spf.google.com ~all` | SPF: Google may send mail as `pollengiving.com` |
+| `google._domainkey` | TXT | Google's DKIM key | Signs Google Workspace mail |
+| `@` | TXT | `google-site-verification=…` | Proves to Google that Pollen holds the domain |
+| `resend._domainkey.verify` | TXT | Resend's DKIM key | Signs mail Resend sends from `verify.pollengiving.com` |
+| `rsend.verify` | CNAME | `rsend.forge.rmta.net` | Likely part of the same Resend sending setup |
+| `send.verify` | CNAME | `send.forge.rmta.net` | Likely part of the same Resend sending setup |
+
+The MX, SPF, DKIM and site verification records for Google are the ones in the Entri preset.
+
+<Info>
+  Not written down yet: what `demo.`, `nonprofit.`, `sponsor.` and `www.` serve. Each points to Vercel, and that is all the sources say. Also not written down: what `rsend.verify` and `send.verify` do. They point to the same mail service as Resend's records, so they likely belong to Resend's setup for `verify.pollengiving.com`, but nobody has confirmed it.
+</Info>
+
+## Hosts that don't exist yet
+
+There are no records for `app.`, `api.` or the staff admin host. ADR 0019 puts the dashboard on `app.` and the public API on `api.`, and ADR 0020 puts Cloudflare in front of both and of the staff admin host. None of them is live. Today the API answers only at its Render `onrender.com` address. See [The Cloudflare shield](/engineering/networking/cloudflare).
+
+<Info>
+  Not written down yet: the staff admin host's name, and where the DNS for the shielded hosts will be served once Cloudflare is in front of them.
+</Info>
+
+## The handbook's move
+
+The handbook moved from `hosted.pollengiving.com` to `handbook.pollengiving.com` on 2026-12-01, and `hosted`'s records were removed. Old links to `hosted.` no longer work.
+
+## Changing DNS safely
+
+A DNS mistake can take the website, the handbook or email down for everyone, and nobody reviews a change in the Squarespace dashboard. Go slowly.
+
+<Steps>
+  <Step title="Write down what you'll change">
+    Note the record, the old value and the new one before you start, so you can put it back.
+  </Step>
+  <Step title="Add verification records first">
+    For a new custom domain, add the provider's TXT verification records first, and wait until the provider shows them as validated.
+  </Step>
+  <Step title="Then add the CNAME">
+    Add the CNAME only after verification passes. Adding it early can break HTTPS while the certificate is issued. This was learned setting up the handbook.
+  </Step>
+  <Step title="Check the answer">
+    Ask Squarespace's nameserver directly, for example `dig @nsb1.squarespacedns.com handbook.pollengiving.com CNAME +short`, then load the site over HTTPS.
+  </Step>
+  <Step title="Record it">
+    Say what you changed, and why, where the team will see it, and update the table on this page.
+  </Step>
+</Steps>
+
+Leave the Entri preset and the `_acme-challenge` and `_cf-custom-hostname` records alone unless you are retiring the service they belong to. Removing them can stop email or the handbook's certificate from renewing.
+
+## What this means for your work
+
+- Check this page against Squarespace before you rely on a record. The dashboard is the truth, not this table.
+- Add verification TXT records first, wait for them to pass, then add the CNAME.
+- Never delete a record you can't explain. Ask first, because email and certificates depend on records that look unused.
+- Record every DNS change where the team will see it, and update this table.
+- Don't point anything at `app.` or `api.` until the Cloudflare setup is decided in detail.
+
+## The full detail
+
+- [ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host): the hosts Cloudflare will shield.
+- [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): `app.` for the dashboard, `api.` for the public API.
+- [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): staff sign in with Google, limited to Pollen's Workspace domain.
+- [Glossary: Outside providers](/reference/glossary/outside-providers): provider, and the `email` provider interface.
+- [How traffic flows](/engineering/networking/overview) and [Where it's all managed](/engineering/networking/where-its-managed).
+- [Providers](/engineering/partners/overview): Resend and Google Workspace.

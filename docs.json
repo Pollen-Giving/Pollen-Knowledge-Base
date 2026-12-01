@@ -159,6 +159,16 @@
             ]
           },
           {
+            "group": "Networking",
+            "pages": [
+              "engineering/networking/overview",
+              "engineering/networking/domains-and-dns",
+              "engineering/networking/cloudflare",
+              "engineering/networking/private-network",
+              "engineering/networking/where-its-managed"
+            ]
+          },
+          {
             "group": "Practices",
             "pages": [
               "engineering/practices/planning",
