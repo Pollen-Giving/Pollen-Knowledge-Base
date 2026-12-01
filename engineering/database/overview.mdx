@@ -72,7 +72,7 @@ The tests read `DATABASE_URL`, or default to `postgres://pollen:pollen@localhost
 
 ## Reaching production by hand
 
-You can't, normally: PlanetScale's one IP rule allows only private ranges, so your laptop and `pscale` are refused. Until POL-83 builds `requestProductionAccess`, an emergency query follows the break-glass steps in `docs/runbook.md`: add your IP to the rule with who and why, query with `pscale sql` (read-only credentials by default), then put the rule back and check you're refused again. The rule covers every role, so keep the window short. See [Incidents](/engineering/practices/incidents).
+You can't, normally: PlanetScale's one IP rule allows only private ranges, so your laptop and `pscale` are refused. Until POL-83 builds `requestProductionAccess`, an emergency query follows the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass): add your IP to the rule with who and why, query with `pscale sql` (read-only credentials by default), then put the rule back and check you're refused again. The rule covers every role, so keep the window short. See [Incidents](/engineering/practices/incidents).
 
 ## What this means for your work
 
@@ -80,7 +80,7 @@ You can't, normally: PlanetScale's one IP rule allows only private ranges, so yo
 - Change the database only through a committed migration. It reaches each environment at that environment's next deploy.
 - Never set a `pollen.` setting for a session. The engine sets the scope per transaction; in tests, use the helper.
 - Run `npm run db:up` before the tests. Nothing on your laptop can reach a deployed database.
-- To query prod in an emergency, follow the runbook's break-glass steps exactly, and close the rule as soon as you're done.
+- To query prod in an emergency, follow [the runbook's](/reference/runbooks/reaching-the-database-by-hand-break-glass) break-glass steps exactly, and close the rule as soon as you're done.
 
 ## The full detail
 
@@ -92,4 +92,4 @@ You can't, normally: PlanetScale's one IP rule allows only private ranges, so yo
 - [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): the database alone separates parties.
 - [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the database is reached only through a private link.
 - [Engineering rules](/reference/engineering/agents): the stack, including hosting and the app role.
-- `docs/runbook.md` in the pollen repo: deploys, restores and break-glass.
+- [Runbooks](/reference/runbooks/index): deploys, restores and break-glass.

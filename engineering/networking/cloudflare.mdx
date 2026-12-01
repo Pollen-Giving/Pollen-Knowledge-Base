@@ -63,7 +63,7 @@ Cloudflare Pro, at about $25 a month per domain.
 
 ## What's built today
 
-Nothing. As checked on 2026-12-01: there is no Cloudflare account setup in the sources, DNS has no records for `app.`, `api.` or the staff admin host, and the API still answers at its `onrender.com` address (the runbook calls staging at `pollen-api-staging.onrender.com`). The code has no secret-header check, no rate limits and no `api.` service.
+Nothing. As checked on 2026-12-01: there is no Cloudflare account setup in the sources, DNS has no records for `app.`, `api.` or the staff admin host, and the API still answers at its `onrender.com` address ([the runbook](/reference/runbooks/index) calls staging at `pollen-api-staging.onrender.com`). The code has no secret-header check, no rate limits and no `api.` service.
 
 <Info>
   Not written down yet: the staff admin host's name; where DNS for the shielded hosts will be served once Cloudflare is in front; the secret header's name and how it is rotated without downtime; how Better Stack's `/health` checks will reach the API once `onrender.com` is off and the header is required; and which host providers' webhooks will use and how bot filtering lets them through.

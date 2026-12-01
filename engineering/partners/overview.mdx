@@ -22,7 +22,7 @@ Pollen relies on outside companies to do what it can't do itself: hold bank acco
 | Render | Runs the API and the worker | Decided (ADR 0015) | [Render](/engineering/partners/render) |
 | Cloudflare | Shields every public host: flood protection, managed firewall rules, bot filtering | Decided (ADR 0020); not set up yet | [The Cloudflare shield](/engineering/networking/cloudflare) |
 | PlanetScale | Postgres in AWS `us-east-1` | Decided (ADR 0015) | [PlanetScale](/engineering/partners/planetscale) |
-| Better Stack | Checks `/health` every minute and pages people | In use (`docs/runbook.md`) | [Incidents](/engineering/practices/incidents) |
+| Better Stack | Checks `/health` every minute and pages people | In use ([the runbook](/reference/runbooks/paging)) | [Incidents](/engineering/practices/incidents) |
 | Resend | Sends Pollen's email: the `email` provider interface, including sign-in codes and invitations from WorkOS | Chosen; not wired up yet | None yet |
 | Lob | Prints and posts mailed codes to a nonprofit's address on record: the `mail` provider interface | Under evaluation | None yet |
 | Plaid Monitor | Screens nonprofits and the people acting for them against sanctions lists: the `sanctions` provider interface | Planned; no ADR yet | None yet |
