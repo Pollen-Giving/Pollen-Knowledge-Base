@@ -6,6 +6,8 @@ title: "0016: Customers sign in through WorkOS; staff sign in through Google and
   Synced from [`docs/adr/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Amended by POL-72: becoming staff also takes a one-time enrolment code for that Google account, so a taken-over Google account can't register a passkey. The first operator's code is issued from the command line; later ones by an operator, with a second's approval. The staff host is its own Render service, with its own cookie._
+
 The sheet asks for a second factor on every sign-in (F-F2) and puts single sign-on out of the MVP (O-06), but we intend to onboard national donor-advised funds whose IT teams will require SAML. Tributary built its own passwords, sessions and emailed links, with no second factor. POL-46 compared the providers; this settles the provider part of POL-47. We split sign-in in two. Sponsor and nonprofit members sign in through WorkOS AuthKit, which gives us SAML per sponsor and an Admin Portal their IT teams set up themselves. Pollen staff never touch WorkOS: they sign in with Google, limited to Pollen's Workspace domain, and then with a passkey registered with Pollen, on a separate admin host. A flaw or phishing page on customer sign-in can't produce a staff session, and taking over a staff member's Google account isn't enough to get in.
 
 ## Considered options
