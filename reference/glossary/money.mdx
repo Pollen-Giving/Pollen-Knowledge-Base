@@ -1,0 +1,110 @@
+---
+title: "Money"
+---
+
+<Note>
+  Synced from [`GLOSSARY.md`](https://github.com/Pollen-Giving/pollen/blob/main/GLOSSARY.md#money) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Grants, batches, payments and deposits are four views of one flow. Only a payment moves money, and its deposit is the same money arriving. For example, one upload of five lines:
+
+```
+Sponsor uploads one file  ──►  1 batch
+  Food Bank   $100  ┐
+  Food Bank   $200  ├─ 3 grants ─► 1 payment to Food Bank: $350 ─► 1 deposit in Food Bank's Pollen account
+  Food Bank    $50  ┘
+  Library     $500  ┐
+  Library      $25  ┴─ 2 grants ─► 1 payment to Library:   $525 ─► 1 deposit in Library's Pollen account
+```
+
+**Grant**:
+A sponsor's decision to give one nonprofit a sum, usually because a donor asked. A grant moves no money itself; a payment carries it. Each accepted line of a sponsor's upload is one grant.
+_Avoid_: Award, disbursement, payout, line
+
+**Batch**:
+A set of grants a sponsor uploads and releases together, with one approval. A batch moves no money itself.
+_Avoid_: Run, file
+
+**Prior payment**:
+One payment a sponsor made to a nonprofit's bank account before Pollen, from the sponsor's own records. Prior payments are evidence that an account is the nonprofit's.
+_Avoid_: Payee, payee record
+
+**Release gate**:
+The fixed checks every grant must pass to be released: its nonprofit is Verified, its Pollen account is open, sanctions and standing are freshly checked, it is within the new-account limit, and no hold applies to it. The sponsor's balance must also cover every grant in the batch that passes. Unlike the KYN rules, it has no versions.
+_Avoid_: Release check, payment check
+
+**Gate result**:
+One run of the release gate on one grant: pass or fail, with reasons and the facts it read. It is never edited.
+_Avoid_: Release decision
+
+**Release**:
+Two of the sponsor's people approving a batch, one proposing and a different one approving, after which Pollen sends each payment, or gives payment instructions to a sponsor that pushes.
+_Avoid_: Send, disburse
+
+**Payment**:
+The one transfer that carries every grant in a batch to one nonprofit, from the sponsor's external account to the nonprofit's Pollen account: pulled by Pollen, or pushed by the sponsor, depending on the sponsor's rail.
+_Avoid_: Disbursement, payout, transfer (for this meaning)
+
+**Rail**:
+How a sponsor's payments are sent: pulled by Pollen from the sponsor's external account (the default), or pushed by the sponsor from its own bank. Each sponsor has one rail.
+_Avoid_: Funding method, payment method
+
+**Debit authorization**:
+A sponsor's standing permission for Pollen to pull its payments, given once and revocable. Each release is one use of it.
+_Avoid_: Mandate, ACH agreement
+
+**Hold**:
+Something that stops payments to a nonprofit, or to one grant, until it is lifted. A sponsor, Pollen, a bank change or the new-account limit can place one, and several can be open at once.
+_Avoid_: Freeze, block (Blocked is a lane)
+
+**New-account limit**:
+The most a nonprofit can be sent, across every sponsor, in its first days after it is verified. A grant that would cross it is held whole, never split.
+_Avoid_: Velocity limit, cap
+
+**Ledger entry**:
+One transaction on a Pollen account, of any kind, as the bank reports it. Deposits and transfers out are two kinds; others, such as card payments, may come later.
+_Avoid_: Bank line, transaction
+
+**Deposit**:
+A ledger entry for money arriving in a Pollen account. Pollen matches each deposit to the payment it carries.
+_Avoid_: Bank line, credit
+
+**Banking day**:
+A weekday that is not a Federal Reserve holiday, counted in Eastern Time. Every "N days" rule about money movement counts banking days.
+_Avoid_: Business day, working day
+
+**Transfer out**:
+A ledger entry for money leaving a nonprofit's Pollen account for one of its transfer destinations.
+_Avoid_: Withdrawal, payout, sweep
+
+**Transfer destination**:
+An external account a nonprofit may send money to from its Pollen account, with its own evidence that the nonprofit owns it. The first is the external account on the nonprofit's verified claim; any other is added under a change hold.
+_Avoid_: Payout destination, payout account, beneficiary
+
+**Pollen account**:
+The bank account Pollen opens for a nonprofit once it is verified, if the bank agrees to open it. The nonprofit owns it, and grants land only here.
+_Avoid_: Wallet, financial account, Pollen's account
+
+**Control person**:
+The one person the bank holds responsible for a nonprofit's Pollen account: always the claimant on the nonprofit's Verified claim. When a later claim supersedes it, the bank is told the new claimant.
+_Avoid_: Beneficial owner, account holder (the nonprofit holds the account)
+
+**External account**:
+A bank account outside Pollen. A claim's external account is evidence that the nonprofit is real and the claimant can act for it. A sponsor's external account is where its payments come from, and the only kind Pollen pulls from is a business account in the sponsor's name.
+_Avoid_: Payout account, destination, linked account
+
+**Ledger**:
+Every ledger entry of one nonprofit's Pollen account. Only nonprofits have ledgers.
+_Avoid_: Books (for this meaning), sponsor ledger
+
+**Available balance**:
+The part of a Pollen account's balance the bank lets the nonprofit move now. Money pulled from a sponsor lands at once but is available only once the bank's hold ends. Transfers out are limited to it.
+_Avoid_: Cleared balance, spendable balance
+
+**Grant history**:
+A sponsor's record of the grants, batches and payments it made through Pollen. Pollen never holds sponsor money, so this is not a ledger.
+_Avoid_: Sponsor ledger, balance
+
+**Reconciliation**:
+The daily check that each ledger matches the bank, and that every payment in a grant history is matched to a deposit.
+_Avoid_: Matching (one deposit to one payment is a match, not a reconciliation)

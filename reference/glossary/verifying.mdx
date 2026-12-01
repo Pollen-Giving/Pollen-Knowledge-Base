@@ -1,0 +1,67 @@
+---
+title: "Verifying"
+---
+
+<Note>
+  Synced from [`GLOSSARY.md`](https://github.com/Pollen-Giving/pollen/blob/main/GLOSSARY.md#verifying) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+**Claim**:
+A person's request to act for a nonprofit in Pollen and to receive its grants into a Pollen account, backed by evidence about the person, the nonprofit and its external account.
+_Avoid_: Application, enrollment, signup
+
+**Evidence**:
+A fact recorded on a claim and never edited: a person check, a bank ownership match, a match with a prior payment, a redeemed mailed code, a recent-change signal, or an operator's finding. The rules read only evidence. A person check's evidence is its outcome and the vendor's reference, never the ID images.
+_Avoid_: Proof, check result
+
+**Mailed code**:
+A single-use code posted to a nonprofit's address on record from before any recent change. Entering it records evidence on the claim.
+_Avoid_: Postcard, PIN, verification code
+
+**Invitation**:
+A sponsor's email asking a nonprofit to claim itself in Pollen so its grants can be paid.
+_Avoid_: Invite, outreach
+
+**Claim state**:
+Where a claim is in its life: open, withdrawn, or superseded by a later claim for the same nonprofit. A Verified claim stays open for as long as its external account is in use.
+_Avoid_: Status, claim status
+
+**Decision**:
+The rules' answer on a claim at one moment: its lane, tier and reasons, with the rules version and the evidence it read. A claim is in the lane of its latest decision.
+_Avoid_: Verdict, determination, ruling
+
+**Organization record**:
+A dated fact about a nonprofit from a source of record, such as the IRS files, a state registry or a sanctions list, kept with its source and release date.
+_Avoid_: Source record, IRS data (for this meaning)
+
+**Lane**:
+Where a claim's decision puts it: Verified, Review or Blocked. A claim is in exactly one lane, and a provider error or an unfinished check puts it in none (it is retried, not decided).
+_Avoid_: Status, verdict, outcome
+
+**Verified**:
+The lane in which a nonprofit can be paid. A Verified decision carries a tier.
+_Avoid_: Accepted, approved, cleared
+
+**Review**:
+The lane for a claim whose evidence is incomplete or unclear. People gather more evidence, and the rules decide again.
+_Avoid_: Manual review, pending, hold (a hold is something else)
+
+**Blocked**:
+The lane for a claim the evidence rules out, such as a clear officer mismatch or an account owned by someone else. The nonprofit is never shown it as a rejection.
+_Avoid_: Reject, rejected, denied
+
+**Tier**:
+How strong the evidence behind a Verified decision is. Tier A meets every normal check. Tier B lacks the account history and is accepted with restrictions.
+_Avoid_: Level, grade
+
+**Rules version**:
+A named, frozen set of the KYN rules, thresholds and limits. Every decision on a claim records the rules version that made it.
+_Avoid_: Policy, ruleset (as a separate term), config
+
+**Evidence snapshot**:
+The record, frozen when a sponsor releases a grant, of the lane, tier, rules version, evidence and release-gate result behind it. It belongs to that sponsor and never names another sponsor's evidence.
+_Avoid_: Audit packet, proof, record (for this meaning)
+
+**Scenario table**:
+The list of example claims, each with the lane, tier and reasons the rules must give it. A rules version is correct when every scenario passes.
+_Avoid_: Test cases, fixtures
