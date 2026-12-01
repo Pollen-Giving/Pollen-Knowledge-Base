@@ -1,0 +1,24 @@
+---
+title: "0002: Actions run serializable and never call providers"
+---
+
+<Note>
+  Synced from [`docs/adr/0002-actions-run-serializable-and-never-call-providers.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0002-actions-run-serializable-and-never-call-providers.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Every action runs in a single Postgres transaction at SERIALIZABLE isolation. On a serialization failure, the engine re-runs the whole action (load, criteria, apply) up to three times. Several pilot rules are races across rows that per-row version checks or READ COMMITTED would let through:
+
+- one bank account per charity
+- a new-account limit shared across grantmakers
+- a sponsor's balance covering a batch
+
+At pilot volume, the cost of serializable isolation doesn't matter, and "every action behaves as if it ran alone" is a rule a new engineer can trust. Unique constraints back up the uniqueness rules.
+
+An action never calls an outside provider. `apply` returns effects, which are committed to the outbox in the same transaction as the rows and the action log. Only the outbox worker calls providers, after commit, and their answers come back as new actions. So a transaction never waits on Stripe, and a retried action can't call Stripe twice.
+
+## Consequences
+
+- There is no global sequence. Log entries have ordinary ids and commit timestamps, and the outbox is claimed with `FOR UPDATE SKIP LOCKED`.
+- Idempotency lives only in the engine: a unique `(action, idempotency key)` on the action log. A repeat returns the stored answer, and a repeat with different params is refused.
+- A refused action writes no rows but is logged with its reasons. `preview()` runs read-only, is never logged, and consumes no key.
+- **Serializable conflicts are found through indexes, so every predicate an action reads is indexed.** Postgres records what a serializable transaction read by the index pages it touched. Without an index it records the whole table, and any two concurrent actions on it conflict. In the test on PlanetScale (POL-10), 20 concurrent actions reading an unindexed ledger hit about 15,000 serialization failures in 20 seconds and finished 47 actions a second. With the index they finished 135 a second. Small tables still conflict a page at a time, so retries wait a random, growing delay, and an action that uses up its three tries is retried by its caller with the same idempotency key.

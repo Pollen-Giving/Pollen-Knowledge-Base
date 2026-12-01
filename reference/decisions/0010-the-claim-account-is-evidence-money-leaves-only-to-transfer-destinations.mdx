@@ -1,0 +1,25 @@
+---
+title: "0010: A claim's external account is evidence; money leaves only to a transfer destination"
+---
+
+<Note>
+  Synced from [`docs/adr/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+The sheet (F-A3, F-A14) and [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money) tie one external account to two jobs. The bank sign-in that shows the charity owns it is the strongest proof a claimant can act for the nonprofit, and the same account is the only place money can leave the Pollen account to. We separate those jobs. A claim's **external account** is evidence: a connected bank is the default fast track, and the slow path (a mailed code, F-A7) can replace it. Money leaves a Pollen account only to a **transfer destination**, which is an external account with its own evidence that the nonprofit owns it. The claim's verified account becomes the first transfer destination automatically. Any other is added through bank-change control. We separate them because Pollen means to become the nonprofit's bank. Moving money out is allowed but not the goal, so where money may go is its own thing, governed separately from how a claim is proven. This refines [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money)'s "money leaves only to the verified external account": that account is the first destination, not the only possible one.
+
+## Considered options
+
+- **One account for both jobs (the sheet, [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money)).** A bank change then means re-verifying the claim, and the verification evidence ends up describing an account no longer in use.
+- **A bank change opens a new claim.** This keeps one account per claim, but it makes the claim, which proves who acts for the nonprofit, carry where the money goes.
+- **No transfers out in the pilot.** This matches the goal of keeping money in Pollen, but the MVP has no vendor payments or cards (O-16), so a nonprofit couldn't use its grants.
+- **Evidence account and transfer destinations kept apart (chosen).**
+
+## Consequences
+
+- **Bank data (Plaid or similar) only reads.** It confirms ownership and history for a claim and a destination, and reads a sponsor's balance at release. Every money movement goes through the Payments provider interface ([ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)).
+- **A transfer destination's lifecycle** is proposed → active | refused, then active → retired. Proposing one places a change hold on the nonprofit. Activating it needs ownership evidence in the nonprofit's name and a second admin's approval ([ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)). An email alone can't add one (F-A11).
+- **A bank change touches no claim.** Claims are superseded only when a new person must vouch for the nonprofit again (for example, account recovery, M-A4).
+- **A transfer out names exactly one active transfer destination.** A change made at Increase pauses the Pollen account (F-A14), as before.
+- **Sheet rows F-A3 and F-A14 need rewording** before the CEO review: "the only place money can leave to" belongs to transfer destinations, not to the claim's external account.
+- **Spending from the Pollen account (vendor payments, cards) is out of scope.** The ledger already records every kind of transaction, so adding them later adds kinds of ledger entry, not a new ledger.

@@ -1,0 +1,32 @@
+---
+title: "0017: What only the bank needs reaches it through a vault, and Pollen never sees it"
+---
+
+<Note>
+  Synced from [`docs/adr/0017-what-only-the-bank-needs-goes-through-a-vault.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0017-what-only-the-bank-needs-goes-through-a-vault.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Under Managed compliance (POL-22) the bank verifies the control person, and Increase's Entity API asks for their full Social Security number. [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key) says Pollen never stores an SSN. We go further: Pollen's code never receives one, not even in memory. The control person types the SSN into a field from a **vault** (Basis Theory), embedded in Pollen's page. Pollen gets back a token, and the vault's proxy swaps the token for the number on the call to Increase. The same path carries any document the bank asks for. The line is: if Pollen reads it for a rule, it's ours, encrypted under [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key). If only the bank needs it, it goes through the vault.
+
+## Considered options
+
+Research: POL-54 (`research/ssn-without-storing`).
+
+- **Increase hosted onboarding.** Keeps the SSN away from Pollen, but sends the person to an Increase screen and collects the whole Entity again, with no documented prefill. Ruled out by the standing rule that onboarding never leaves Pollen's page (an outside screen is allowed only if it opens over Pollen's page).
+- **Last four digits.** "Not all programs can use this method", and a failed check asks for the full number anyway.
+- **An identity vendor holds it, and the worker fetches it at send time.** The SSN passes through Pollen's memory. The person check (F-A2) collects no SSN, so this would mean adding an SSN step to a vendor just to fetch it back.
+- **Pass-through from the API.** Breaks [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox), and a retry after a timeout has nothing to resend.
+- **VGS or Skyflow.** VGS's outbound proxy needs its own TLS certificate and Basic auth configured in Node. Skyflow publishes no prices and must approve each destination first.
+- **Basis Theory (chosen).** A plain HTTPS proxy call, an SSN token type that checks for nine digits, and tokens that expire. $995 a month.
+
+## Consequences
+
+- **The full nine digits are sent once**, with `identification.method: social_security_number`. Whether the Program allows last four no longer matters.
+- **The SSN is asked for only when Pollen opens the Pollen account for a Verified claim**, never earlier. The token is deleted once the Entity is `valid` or the account is `refused`, and every token expires after 30 days as a backstop. If the bank asks again, or the control person changes, a Case asks them to type it again.
+- **A vault token is a provider token, not personal data.** [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox) needs no exception: the token may sit in the outbox effect and in one column on the account-opening record until it's deleted. No column may be named for an SSN ([ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key)'s schema test still applies). A retry resends the same token with the same idempotency key.
+- **Vault is a provider interface** with two jobs: forward a request to the bank with tokens swapped for their values, and delete a token. Its stateful fake turns tokens into canary values and passes the request on to the fake Increase. A test-only call stands in for the embedded field, which is UI and built later. The contract suite runs nightly against Basis Theory's test environment. The Payments interface's account-opening call takes a token, never a number.
+- **The canary sweep checks both ends.** The SSN canary must appear nowhere in Pollen (tables, logs, outbox, inbox, captured output), and it must reach the fake Increase. A guard checks that no strict request schema has a field that could carry an SSN.
+- **Documents the bank asks for go the same way.** The person uploads them into the vault's field, and the vault forwards them to Increase. Pollen keeps no ID images: the person-check vendor keeps its own, and Pollen stores the outcome and the vendor's reference as Evidence.
+- **Only the SSN and bank documents go in the vault.** Verified identity (now including the control person's home address) and the donor's sharing fields stay ciphertext under [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key), because Pollen's rules read them.
+- **Cost and risk:** about $1,000 a month and one more vendor whose SOC 2 report Pollen reviews each year (R-05).
+- **Open questions for the spec:** whether Basis Theory can forward an uploaded file to Increase's Files API (if not, the bank document goes through Persona's document capture, linked to the Entity by `third_party_verification`); and whether Basis Theory offers a free test account. The person-check vendor is Persona, whose government-ID check reads the address (POL-63).

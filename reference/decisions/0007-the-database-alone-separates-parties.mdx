@@ -1,0 +1,26 @@
+---
+title: "0007: The database alone separates parties, declared once per table"
+---
+
+<Note>
+  Synced from [`docs/adr/0007-the-database-alone-separates-parties.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0007-the-database-alone-separates-parties.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+F-F5 asks for data separation by sponsor, enforced in the data layer. Tributary filtered rows in application code after loading every row, and its views could skip the filter (`engine.reader()`). Its security plan proposed adding Postgres row-level security that mirrors those code policies. That would put the same rule in two places that drift apart. We enforce separation **only** in Postgres row-level security. Each table declares its owner once in the Drizzle schema, the RLS policies are generated from that declaration into the checked-in migrations, and application code never writes "where sponsor = …". The code only tells the database who is asking, at the start of each transaction and only for that transaction. When no one is asking, the engine says so explicitly, and the transaction sees no rows.
+
+## Considered options
+
+- **Code only (tributary).** A forgotten filter leaks another sponsor's data, and nothing in the database stops it.
+- **Code and RLS, each written by hand.** Two copies of every rule, which drift apart.
+- **RLS only, declared in the schema (chosen).** One rule in one place, and real Postgres in every test exercises it.
+
+## Consequences
+
+- **Four owners.** Every table is owned by a sponsor, owned by a nonprofit, shared by a grant's sponsor and its recipient nonprofit (grants, payments), or Pollen-wide (organization records, rules versions). A sponsor never sees a nonprofit's external account or ledger. It sees a nonprofit's lane, tier and reasons only for nonprofits on a line in its own batches. Pollen staff are a third kind of asker that the policies allow. No role the app connects as has `BYPASSRLS`, RLS is forced on every table, and the app role owns no tables.
+- **Separation is not permissions.** Who within a sponsor may approve or release (F-F3, F-B5) is checked in the action. The two rules don't overlap. Which donor fields a nonprofit sees (F-D3) is a column rule in the read path, not a row rule.
+- **Not found replaces "not yours."** An action asking for another party's row finds nothing and is refused with "no such …", which doesn't reveal that the row exists.
+- **Actions run as whoever asked.** Rules that must see across sponsors (the new-account limit, the claim registry, fraud monitoring) get their facts from narrow database functions that return only totals, counts or yes/no, never rows and never decisions. The rule itself stays in the versioned KYN code ([ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)), so changing a limit never touches the database. A new function is needed only when a rule needs a new kind of fact. Scheduled jobs act as Pollen and see everything.
+- **The logs have owners too.** Each action-log and access-log entry ([ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs)) is stamped with the parties whose data it concerns, so a sponsor or nonprofit can read the audit log about its own data.
+- **Four tests keep it honest, all on real Postgres.** The schema matches the migrations ([ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer)). The declarations match the live catalogue (`pg_class`, `pg_policies`), and the list of cross-sponsor functions is checked the same way. For every table, a row for party A and a row for party B, read as A, returns only A's. Tributary's leak sweep calls every read route with every record id, run as two sponsors, two nonprofits and staff. The staff run proves the sweep can find data at all.
+- **Who is asking is set for one transaction, every transaction.** The engine opens each transaction with `set_config('pollen.scope', …, true)`, using an empty value when no one is asking, and every policy treats an empty or missing scope as no one, never as staff. Nothing ever sets the scope for a whole session, and a guard test fails on any `SET` without `LOCAL` or `set_config(…, false)` of a `pollen.` setting. PlanetScale's pooler (port 6432) hands one server connection to many clients, so a session-level setting outlives its client: in the probe on [Does row-level security work through postgres.js and the PlanetScale pooler?](https://linear.app/pollen-giving/issue/POL-43), one stray session `SET` made 20 of 120 transactions that said nothing see another sponsor's rows. Transaction-local settings never leaked, and an explicit empty scope held on the affected connection.
+- **Tests must say who they act as**, through a helper. In tests, a query run without saying who's asking throws instead of returning nothing.

@@ -1,0 +1,33 @@
+---
+title: "0016: Customers sign in through WorkOS; staff sign in through Google and a Pollen passkey"
+---
+
+<Note>
+  Synced from [`docs/adr/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+The sheet asks for a second factor on every sign-in (F-F2) and puts single sign-on out of the MVP (O-06), but we intend to onboard national donor-advised funds whose IT teams will require SAML. Tributary built its own passwords, sessions and emailed links, with no second factor. POL-46 compared the providers; this settles the provider part of POL-47. We split sign-in in two. Sponsor and nonprofit members sign in through WorkOS AuthKit, which gives us SAML per sponsor and an Admin Portal their IT teams set up themselves. Pollen staff never touch WorkOS: they sign in with Google, limited to Pollen's Workspace domain, and then with a passkey registered with Pollen, on a separate admin host. A flaw or phishing page on customer sign-in can't produce a staff session, and taking over a staff member's Google account isn't enough to get in.
+
+## Considered options
+
+- **Better Auth, a library on our Drizzle and Postgres.** Free, keeps people and sessions in our database, and sends every email through our code. But its SAML plugin needs hardening before production (by default any signed-in user can register a provider, and its redirects aren't checked), there's no admin portal for a sponsor's IT team, and we'd own all the auth security work in the pen test.
+- **Better Auth for everyone, adding WorkOS SSO for the first enterprise sponsor.** Our data stays in our Postgres, but that's two tools for one concern.
+- **Clerk.** Cheaper SMS and built-in step-up, but its docs are written for Next.js and its enterprise features are thinner.
+- **Auth0.** $350 to $1,300 a month at our size before MFA factor packs.
+- **Stytch.** Sends its own one-time codes, which breaks [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox).
+- **Descope.** Sign-in events leave it only from $799 a month, in batches, which [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs) needs.
+- **One sign-in system for staff and customers.** Less code, but a bug in customer sign-in would also expose operator accounts.
+- **WorkOS for customers, Google and a Pollen passkey for staff (chosen).**
+
+## Consequences
+
+- **Customers' first factor:** an email code, Google or Microsoft, or a passkey. There are no passwords. A passkey counts as both factors.
+- **Customers' second factor:** a passkey, an authenticator app (TOTP), or SMS. After a sign-in by SMS or TOTP, we nudge the person to add a passkey. Hosted AuthKit offers only TOTP, so we build our own sign-in screens on WorkOS's APIs, and SMS goes through WorkOS's MFA API, which takes US numbers only. Anyone without a US number uses TOTP or a passkey.
+- **Step-up.** Some actions ask for a fresh second factor, whatever factor the person has: changing the external account (F-A11), adding or removing a member or changing a role (F-D2), approving a batch (F-B5), and resetting someone else's factors. WorkOS's tokens don't say whether MFA happened, so each fresh check is our own action, recorded against the Pollen session. Every step-up is in the action log. An action that needs one declares it, and the engine refuses the action unless the session's last step-up is under 5 minutes old (POL-47).
+- **SAML per sponsor.** A sponsor's email domain is sent to its identity provider only once that sponsor asks, at $125 a connection a month. Its members' MFA happens at their identity provider, and we accept it for sign-in. Step-up still asks for a Pollen factor at batch approval.
+- **Staff.** Google sign-in only accepts Pollen's Workspace domain, and the server checks it. Workspace enforces passkeys or security keys, with short sessions. After Google, the staff member signs in with a passkey registered with Pollen, again for every money action and factor reset they approve or carry out. Each staff member registers two passkeys. Staff never use SMS or TOTP.
+- **Resets.** Any one other admin on the same sponsor or nonprofit team can reset a member's factors. A person with no other admin contacts Pollen support, and two operators reset them ([ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)). To support, a nonprofit member proves themselves with a fresh person check whose verified name and date of birth match their stored blind index; a sponsor member is confirmed by a call back to the signatory named in the pilot contract, on the contract's number. Each such reset opens a Case, and a nonprofit reset places a change hold (POL-63). A staff member who loses both passkeys is reset by two other operators. There is no cooling-off period after a reset.
+- **Sessions and audit.** Pollen issues its own session cookie for customers and staff, on separate hosts, and checks it against our session table on every request, so removing a member (F-D2) takes effect at once whatever WorkOS caches. A successful sign-in is an action in the same request that creates the session ([ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs)). Failed sign-ins, factor changes and sessions WorkOS revokes come from its Events API through the inbox ([ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)). Those events carry the person's email, IP address and user agent. The adapter checks the signature on the raw body, then saves only the event id, type, WorkOS user id, outcome and time, so no personal data reaches the inbox (POL-47). WorkOS keeps the full events for investigation.
+- **Email.** WorkOS's own emails are turned off. Its sign-in codes and invitations reach us as events, and we send them through the outbox ([ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)).
+- **People live in two places.** WorkOS holds each customer's email, name, phone and factors, and our people table refers to them by WorkOS id. A person's verified identity ([ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key)) stays only with us.
+- **Departs from tributary**, which had passwords (`credentials.password_hash`), no second factor, and one sign-in for everyone.

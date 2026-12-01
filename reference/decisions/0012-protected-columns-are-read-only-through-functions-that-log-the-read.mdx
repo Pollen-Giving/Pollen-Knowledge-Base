@@ -1,0 +1,28 @@
+---
+title: "0012: Protected columns are read only through functions that log the read"
+---
+
+<Note>
+  Synced from [`docs/adr/0012-protected-columns-are-read-only-through-functions-that-log-the-read.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0012-protected-columns-are-read-only-through-functions-that-log-the-read.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Extended by [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): protected columns hold ciphertext, so read functions return ciphertext and the app decrypts it. [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault) sends the SSN and bank documents through a vault, so they never reach Pollen._
+
+[ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs) says every read of protected data writes an access entry in the same transaction and fails closed, but leaves open who enforces it. A read seam in code, checked by a test over every read, would still let a query written outside the seam through, and no tributary or sheet precedent covers it. We make the database enforce it, as [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) does for separating parties: the app role has no column-level SELECT on protected columns, and they can be read only through read functions that return the rows and insert the access entry in the same statement. A query that skips the seam fails with "permission denied" instead of leaking quietly.
+
+## Considered options
+
+- **A read seam in code, with a test that every catalogued read logs.** Catches only the reads someone remembered to catalogue.
+- **Read functions, with column privileges revoked (chosen).** Forgetting the seam is an error, not a silent leak.
+
+## Consequences
+
+- **Read functions run as the table owner but stay inside row-level security**, which is forced on every table ([ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties)), so they see only what the caller could.
+- **Every read is listed in a reads catalogue**, as actions are, saying which owner kind it serves and which protected columns it returns. A guard test fails when a read function is missing from it. The leak sweep ([ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties)) and the access-log checks both iterate over it.
+- **Personal data never enters any log.** Action params hold personal data only as the id of the row that now holds it, so a batch upload's donor fields live in their table, behind RLS and the access log, not in the action log, which can never be edited ([ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs)). App output goes through one typed logger that accepts ids, enums, counts and durations, and a lint rule bans `console.*` elsewhere.
+- **No full account number is stored, the Pollen account's included.** External accounts are kept as provider tokens and last four digits. Anything that must show a full number fetches it through the outbox ([ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)). Prior payments keep a blind index and last four ([ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key)). Mailed codes are stored only as a hash.
+- **CI proves all of it on real Postgres**, in `test/security/`:
+  - reading each protected column directly as the app role fails, and each read function writes exactly one access entry holding no values;
+  - a **canary sweep**: fakes and fixtures produce personal data with recognisable canary values, the whole fake suite runs with output captured, and no canary may appear in the output, the action log, access log, outbox, inbox, or any table column outside the ones that hold it;
+  - a schema test forbids columns holding account or routing numbers, except last-four and provider-token columns;
+  - a final guard fails if any check ran over nothing: the leak sweep must cover at least one read per owner kind, the canary sweep must find a canary in a table, and every protected column must be probed.

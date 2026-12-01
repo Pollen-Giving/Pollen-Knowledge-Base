@@ -1,0 +1,27 @@
+---
+title: "0008: Providers are reached only through the outbox and answer only through the inbox"
+---
+
+<Note>
+  Synced from [`docs/adr/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+[ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers) says an action never calls a provider: it writes effects to the outbox, and the outbox worker calls providers after commit. We extend that to every exchange with a provider, reads included. Each call on a provider interface is a typed outbox effect that names the one action recording its answer, and the worker turns the provider's direct answer into that action. Webhooks are verified, saved raw to an append-only **inbox**, and acknowledged; a worker then translates each one into an action keyed by the provider's event id. So nothing a provider says changes Pollen except through an action, and nothing in a request handler or an action waits on a provider.
+
+## Considered options
+
+- **Synchronous reads inside actions** (read the sponsor's balance during release). Breaks [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): a serializable transaction would wait on a bank-data provider, and a retried action would read twice.
+- **Webhooks applied inside the request (tributary).** Tributary verified, translated and ran the action in the webhook request, kept no raw copy, and answered out-of-order events with 409 so the provider would resend. Ordering then depends on each provider's resend schedule, and reconciliation has nothing raw to compare against.
+- **Outbox out, inbox in (chosen).** One path in each direction, both recorded.
+
+## Consequences
+
+- **Release is two steps.** `prepareRelease` queues every outside fact the release gate needs (the sponsor's balance, sanctions re-screens). Their answers come back as actions. Release passes only when each fact is present and fresher than its limit (15 minutes for the balance). Which facts and which limits belong to the release gate's interface.
+- **Every call ends one of three ways:** answered, declined (a final no, with a reason) or unavailable (retried with backoff). Answers and declines come back as actions. Calls that stay unavailable are dead-lettered and page someone.
+- **The effect id is the provider's idempotency key,** so a retry after a timeout never sends a transfer twice.
+- **Effects carry ids and provider tokens, never personal data or account numbers.** The worker loads what it needs at send time, and its reads of protected data go in the access log ([ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs)). The outbox attempts and the inbox together are the provider call log, holding metadata only. A vault token is a provider token: an effect that carries one is sent through the vault's proxy, which swaps in the value on the way to the bank, so Pollen never sees it ([ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault)).
+- **Inbox refusals are "not yet" or final.** An event refused as too early stays pending and retries, then dead-letters. One refused for a final reason is marked handled, with the refusal in the action log.
+- **No bypass for speed.** The worker wakes on `NOTIFY` when an effect commits, so email, sign-in links included, goes through the outbox too.
+- **IRS data is a source, not a provider interface.** A scheduled job downloads it, archives the exact bytes with a hash, release date and parser version, and loads it through an action.
+- **Fakes are stateful and steered by tests** (a control surface and a fake clock, not magic values), and they deliver signed webhooks through the real inbox route. Each provider interface has one contract suite, run against its fake in every CI run and against the vendor's sandbox nightly and at prod approval. Production refuses fakes, demo uses only fakes, and live keys are refused outside production.
+- **Two workers can run at once.** A Render deploy starts the new worker before stopping the old one, and in the test (POL-10) they overlapped for about 76 seconds. So nothing assumes a single worker: effects are claimed with `FOR UPDATE SKIP LOCKED` under a lease that expires, the effect id stops a provider call from repeating, and on SIGTERM the worker finishes its current effect, stops claiming, and exits.

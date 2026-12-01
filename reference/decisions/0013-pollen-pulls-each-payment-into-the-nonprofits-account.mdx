@@ -1,0 +1,39 @@
+---
+title: "0013: Pollen pulls each payment into the nonprofit's own account; a sponsor can push instead"
+---
+
+<Note>
+  Synced from [`docs/adr/0013-pollen-pulls-each-payment-into-the-nonprofits-account.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0013-pollen-pulls-each-payment-into-the-nonprofits-account.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Partly supersedes [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): Pollen still never holds sponsor money, but it now moves it._
+
+A sponsor uses Pollen for everything, including paying. So by default, once a batch is released, Pollen sends each payment as an Increase ACH debit that pulls the money from the sponsor's external account straight into the nonprofit's Pollen account. No Pollen-owned account touches the money. A sponsor whose **rail** is set to `push` instead sends each payment from its own bank, as [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money) described. The rail is a per-sponsor setting, `pull` by default, set by Pollen in config and changed only by a two-person Pollen action. A batch takes its sponsor's rail at release.
+
+This depends on an inference that hasn't been confirmed. Under Increase Bank's agreement, the owner of the account a debit lands in is probably its Originator (D.2, D.5), and the bank won't approve a Third-Party Sender (D.6). **Pull ships only once Increase confirms in writing** that it can originate these debits into its customers' accounts on Pollen's instruction, and once counsel confirms that sending the instruction doesn't change Pollen's money-transmission position. Until both confirm, or if either says no, every sponsor is set to `push`. That needs no code change, because both rails are built.
+
+## Considered options
+
+- **The sponsor pushes every payment ([ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money), the sheet's F-C4).** There's no debit return window, but the sponsor leaves Pollen to pay, once per nonprofit per batch. Kept as the `push` rail.
+- **Debit into a Pollen-owned account, then a book transfer to each nonprofit.** Returns are simpler, but Pollen holds sponsor money, which probably needs money-transmitter licences ([ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money), POL-8).
+- **Dwolla.** The money always passes through Dwolla's pooled accounts, Pollen covers every late return, business transfers are capped at $10,000 by default, and deposits arrive from Dwolla's bank, so they can't be matched by sender.
+- **Pull straight into the nonprofit's account, with push as an option (chosen).**
+
+## Consequences
+
+- **Authorization.** At onboarding, the sponsor signs one standing debit authorization covering debits Pollen sends for its released batches, saying how to revoke it. Each two-person release ([ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)) is the instance it covers. Revoking it switches the sponsor to `push` and doesn't touch payments already sent. Asking the sponsor's bank to allowlist Increase's Company ID is a setup step.
+- **Only business accounts are pulled from.** A sponsor's external account qualifies for `pull` only if the bank-data provider reports it as a business account in the sponsor's name. This removes the 60-day R05 tail and leaves R01/R29 for 2 banking days, plus late-return requests.
+- **Available balance.** Increase holds a debit's money until its 2-day return window closes. A pulled deposit marks its grants arrived when it lands. The ledger copies both the bank's current and available balances, and the transfer-out check ([ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations)) uses available. Pollen adds no hold of its own.
+- **Late returns are Pollen's loss, never the nonprofit's.** If money comes back after the hold, Pollen sends the same amount from its own operating account into the nonprofit's Pollen account and recovers it from the sponsor under the pilot contract. The daily invariant check counts a late return as settled only once that make-whole credit is matched to it.
+- **Returned payments.** A return sends the payment's grants back to released-but-not-arrived, opens a sponsor Case and tells the nonprofit. R01 is retried only through a new two-person release. R29 or R07 switches the sponsor to `push` until a Pollen Case clears it.
+- **Fees.** Pollen pays every Increase debit and return fee from its own account. Whether Increase can bill Program fees only to Pollen's account must be confirmed in writing (R-07).
+- **Unchanged:**
+  - The 15-minute balance check before release applies on both rails (F-C3).
+  - The release gate runs once, in `releaseBatch` ([ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment)). The effect it queues is the debit for `pull`, and payment instructions for `push`.
+  - Matching follows each rail: by effect id, which is also Increase's idempotency key, for `pull`; by sender, amount and payment reference for `push`.
+- **Sheet rows to reword:**
+  - F-C3 and F-C4: rail-aware.
+  - F-C5: matching by effect id for `pull`.
+  - F-C6: debit returns.
+  - R-04: the debit authorization and recovery of late returns from the sponsor.
+  - R-07: written confirmation of the Originator question, D.6 and who pays fees.

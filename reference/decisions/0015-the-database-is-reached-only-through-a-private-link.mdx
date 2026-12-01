@@ -1,0 +1,24 @@
+---
+title: "0015: The database is reached only through a private link"
+---
+
+<Note>
+  Synced from [`docs/adr/0015-the-database-is-reached-only-through-a-private-link.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0015-the-database-is-reached-only-through-a-private-link.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+The hosting requirements (POL-10) say a leaked connection string alone must be useless: the database accepts connections only from our services. PlanetScale runs in AWS `us-east-1` and offers an AWS PrivateLink endpoint, and Render can connect to one with a Render Private Link. We reach PlanetScale only that way. Its IP rule allows only private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), so every connection from the internet is refused: Render's public route, our laptops, and PlanetScale's own `pscale` CLI. In the test (POL-10, 2026-11-17), every check that passed over the public route passed over the link, and the public routes were refused with `28000 connection not allowed for branch`.
+
+## Considered options
+
+- **Render dedicated IPs plus a PlanetScale IP rule allowing only them.** Works (tested), but costs about $100/month, and the database still listens on the internet.
+- **Render Postgres on Render's private network.** Free and private, but its standby is asynchronous and leaving Render means a database migration. We chose PlanetScale for those reasons (POL-24, POL-25).
+- **A Render Private Link to PlanetScale's PrivateLink endpoint (chosen).** $30/month covers up to 3 links, and needs a Render Pro workspace. No connection to the database crosses the internet, and the same endpoint serves our own VPC if we move to AWS.
+
+## Consequences
+
+- **The endpoint belongs to the PlanetScale host, not the database.** A branch's private service name comes from the host it lands on. The point-in-time restore in the test landed on a different host (`aws-us-east-1-4`, not `-5`) with a new service name, so the existing link couldn't reach it. Restoring prod therefore includes creating a new Render Private Link to the restored branch (dashboard only, a few minutes) before the app can use it. Staging and demo may need their own links for the same reason.
+- **Each link is limited to its environment when created.** A link's access (all environments, or chosen ones) can't be changed afterwards, and prod's link allows only prod.
+- **TLS names the PlanetScale host.** The app connects to the link's DNS name (`vpce-….vpce.amazonaws.com`), so postgres.js sets `ssl.servername` to the branch's private host (`aws-us-east-1-5.private-pg.psdb.cloud`) to keep full certificate verification.
+- **Nothing outside Render reaches the database.** Migrations run from Render (a pre-deploy command), not from CI. How a person queries production isn't settled; until it is, the only way in is a temporary IP rule added in the PlanetScale dashboard and removed afterwards.
+- **It costs about 0.7 ms per query.** Over the link a query took about 2.6 ms against about 1.9 ms on the public route, and an action about 18 ms against 13 ms.
+- **It doesn't give us fixed outbound IPs.** Whether a bank partner needs to allowlist our IPs is a separate question, answered with Render dedicated IPs if one does.

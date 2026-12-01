@@ -1,0 +1,21 @@
+---
+title: "0005: The audit log is two append-only logs: actions and access"
+---
+
+<Note>
+  Synced from [`docs/adr/0005-the-audit-log-is-two-append-only-logs.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0005-the-audit-log-is-two-append-only-logs.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+F-F4 asks for one append-only audit log covering sign-ins, views of donor data, releases, holds, decisions and exports. Tributary's action log was its audit trail, but it never recorded reads, and nothing stopped a row being edited. We keep the action log for changes and add an **access log** for reads of protected data. The **audit log** is the two read together through a database view, not a third table.
+
+Reads aren't actions. Making a page view an action would push every read through the serializable engine ([ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers)) and stretch "action" to cover things that change nothing. Two tables also let the read path hold INSERT on the access log only, so a bug or an attacker there can't write a row that looks like a release. One table with a kind column would save a `UNION` and little else: its rows have different shapes (an action carries params, edits, effects and an idempotency key; an access entry carries record ids and field classes), and reads would far outnumber the actions the engine looks up on every call.
+
+## Consequences
+
+- **Sign-in, sign-out and session revocation are actions**, because they change access (principle 1). A failed sign-in is a refusal with its reason. If a vendor provides identity, its answer arrives as an action. This departs from tributary, where sign-in sat outside the engine.
+- **Protected data** is the donor's sharing fields and a person's verified identity. That goes beyond F-F4's "donor data".
+- **Reads are logged at the read seam and fail closed.** A query that returns protected data declares it and writes its access entry in the same transaction. If the write fails, the read returns nothing. Exports are reads with their own entry. A read denied by roles or sponsor isolation is logged as a denial with its reason.
+- **An access entry never holds the values**: actor, time, route or export, record ids and field classes only (no PII in logs).
+- **Action params hold no personal data**, only ids of the rows that hold it, because the action log can never be edited. Who enforces the read seam, and how CI proves both, is [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read).
+- **The database enforces append-only.** The app role has INSERT and SELECT only on both logs, a trigger rejects UPDATE and DELETE from any role, and a CI test tries both as the app role and expects failure. There is no hash chain, because it would need the global order [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers) dropped. A write-once copy off-site is undecided.
+- **Neither log is ever deleted** in the pilot.
