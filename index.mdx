@@ -1,8 +1,51 @@
 ---
-title: "What Pollen is"
-description: "What Pollen does, in one page: grants from sponsors to nonprofits, after verifying the nonprofit, the person and the bank account."
+title: "About this handbook"
+sidebarTitle: "About this handbook"
+description: "How Pollen works, from Pollen's point of view, and how to use, edit and trust this site."
 ---
 
-**Sources of truth:** [Glossary](https://github.com/Pollen-Giving/pollen/blob/main/GLOSSARY.md)
+This is Pollen's internal handbook: how the company and the product work, written for the people who build and run them. Start with [What Pollen is](/company/what-pollen-is) if you are new.
 
-{/* TODO: write this page. Explain in plain language and link to the sources above rather than restating them. */}
+## What's where
+
+<CardGroup cols={2}>
+  <Card title="Company" icon="building" href="/company/what-pollen-is">
+    What Pollen is, who we serve, the glossary, the market and how the team works.
+  </Card>
+  <Card title="Product" icon="box" href="/product/grant-flow/overview">
+    The parties, how a grant flows, trust and safety (KYN), money and banking.
+  </Card>
+  <Card title="Operations" icon="headset" href="/operations/operator-role">
+    The operator's job, runbooks, support resets and exceptions.
+  </Card>
+  <Card title="Engineering" icon="code" href="/engineering/architecture/stack">
+    Architecture, practices, security, partners and the engineering rules.
+  </Card>
+  <Card title="Decisions" icon="scale-balanced" href="/reference/decisions/index">
+    Every architecture decision record, newest first.
+  </Card>
+  <Card title="Glossary" icon="book" href="/reference/glossary">
+    The words Pollen uses, and the ones it avoids.
+  </Card>
+</CardGroup>
+
+## Two kinds of page
+
+| | Handbook pages | Reference pages |
+| --- | --- | --- |
+| **What they are** | Explanations: how things work and why, in plain language | The exact rules: the glossary, the ADRs, the engineering rules |
+| **Where they come from** | Written here | Synced from the `pollen` codebase |
+| **Who edits them, and where** | Anyone with editor access, right here | Engineers, in the `pollen` repo only |
+| **How to tell** | No banner | A banner at the top: _Synced from … in the pollen repo_ |
+
+When a handbook page and a reference page disagree, the reference page is right, and the handbook page needs fixing.
+
+## Finding things
+
+- **Search** with <kbd>⌘</kbd> <kbd>K</kbd> across every page.
+- **Ask the assistant.** It answers from every page on this site, handbook and reference alike, and cites the pages it used. It cannot see anything outside the site, such as GitHub, Linear or meeting notes.
+
+## Changing things
+
+- To fix or write a handbook page, see [Editing the handbook](/handbook/editing).
+- To learn how reference pages stay current, see [Keeping it in sync](/handbook/keeping-in-sync).

@@ -1,0 +1,33 @@
+---
+title: "Keeping it in sync"
+description: "How reference pages follow the codebase, and what stops them drifting."
+---
+
+The glossary, the ADRs and the engineering rules live in the `pollen` codebase, because they change together with the code they describe. This site shows a copy of them under `reference/`, so you can read them, search them and ask the assistant about them without leaving the handbook.
+
+## How a change reaches the handbook
+
+<Steps>
+  <Step title="An engineer changes the source in pollen">
+    For example, a new ADR in `docs/adr/` or a new term in `GLOSSARY.md`, committed to `main`.
+  </Step>
+  <Step title="The sync runs">
+    The `sync-handbook` workflow in `pollen` rebuilds every reference page from its source and replaces `reference/` in this repo whole.
+  </Step>
+  <Step title="The handbook deploys">
+    The sync commits as `pollen-sync`, and Mintlify publishes the change within a minute or two.
+  </Step>
+</Steps>
+
+The sync runs for changes to `GLOSSARY.md`, `AGENTS.md`, `docs/adr/` and `docs/agents/`. An engineer can also start it by hand from the workflow's page in GitHub Actions.
+
+## What stops drift
+
+- **Overwrite.** Every sync replaces `reference/` whole, so an edit made on this side cannot outlast the next sync.
+- **Guard.** A check in this repo fails any change to `reference/` that did not come from `pollen-sync`, so a stray edit is flagged the moment it lands.
+- **Banner.** Every reference page names its source file and links to it.
+- **One authority.** When a handbook page disagrees with a reference page, the reference page wins, and the assistant says so.
+
+## What is not synced
+
+Handbook pages are written here and live only here. Nothing flows from the handbook back into `pollen`. If writing a handbook page shows that a rule is wrong, change the rule in `pollen`.

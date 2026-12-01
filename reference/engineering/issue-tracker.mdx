@@ -1,0 +1,54 @@
+---
+title: "Issue tracker: Linear"
+---
+
+<Note>
+  Synced from [`docs/agents/issue-tracker.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/agents/issue-tracker.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Issues and specs for this repo live in Linear: workspace **Pollen**, team **Pollen** (key `POL`, so issues are `POL-12` etc.), project **Foundation**. Use the Linear MCP tools (`mcp__claude_ai_Linear__*`). GitHub Issues are not used; the GitHub repo `Pollen-Giving/pollen` holds code only.
+
+## Conventions
+
+- **Create an issue**: `save_issue` with `team: "POL"`, `project: "Foundation"`, a `title` and a markdown `description` (real newlines, no escapes). Check `list_issues` with a `query` for an existing match first.
+- **Read an issue**: `get_issue` for the description, plus `list_comments` for the discussion (`get_issue` omits comments).
+- **List issues**: `list_issues` with `team: "POL"` and `label` / `state` / `project` / `query` filters. Continue with `cursor` while `hasNextPage` is true.
+- **Make an issue a sub-issue of a parent**: `save_issue` with `parentId: "POL-n"`.
+- **Comment on an issue**: `save_comment`.
+- **Apply / remove labels**: `save_issue` with `addLabels` / `removeLabels`. Never use `labels`; it replaces the whole set.
+- **Close**: comment with the outcome, then `save_issue` with `state: "Done"`. For ruled-out work use `state: "Canceled"`.
+- **Long agent detail** (plans, file lists, repro logs) goes in a collapsible section at the end of the description, opened with `+++ Agent notes` and closed with `+++` on its own line.
+
+## Statuses
+
+Backlog → Todo → In Progress → Done. **Canceled** is for ruled-out work. **In Review** is for an issue whose pull request is waiting for its approval.
+
+## Commits close issues
+
+Commits on `Pollen-Giving/pollen` reach `main` through a pull request with one approval; only Arjun may push to `main` directly. Linear's GitHub integration links them by issue ID:
+
+- The commit that finishes an issue says **`Fixes POL-n`** in its message. Landing it on `main` moves the issue to Done.
+- A bare `POL-n` mention only links the commit; it does not close the issue.
+
+## Pull requests as a triage surface
+
+**PRs as a request surface: no.** _(This repo doesn't use PRs; `/triage` reads this flag.)_
+
+## When a skill says "publish to the issue tracker"
+
+Create a Linear issue in team POL, project Foundation.
+
+## When a skill says "fetch the relevant ticket"
+
+Read it as in **Read an issue** above.
+
+## Wayfinding operations
+
+Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
+
+- **Map**: a single POL issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body.
+- **Child ticket**: a sub-issue of the map (`save_issue` with `parentId: "<map>"`), labelled `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Blocking**: Linear's native "blocked by" relation: `save_issue` with `id: "<child>"` and `blockedBy: ["POL-n"]` (`removeBlockedBy` to undo). A ticket is unblocked when every blocker is Done or Canceled.
+- **Frontier query**: list the map's open children (`list_issues` with `parentId` set to the map, state not Done/Canceled), drop any with an open blocker or an assignee; first in map order wins.
+- **Claim**: `save_issue` with `assignee: "me"` and `state: "In Progress"`, the session's first write.
+- **Resolve**: `save_comment` with the answer, then `save_issue` with `state: "Done"`, then append a context pointer (gist + link) to the map's Decisions-so-far with `save_issue` `patch`.

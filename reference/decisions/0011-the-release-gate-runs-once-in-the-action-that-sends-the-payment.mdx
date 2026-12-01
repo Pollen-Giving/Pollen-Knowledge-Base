@@ -1,0 +1,24 @@
+---
+title: "0011: The release gate runs once, in the action that sends the payment, and records what it read"
+---
+
+<Note>
+  Synced from [`docs/adr/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+F-A12 asks for the release gate to run "when the payment is created and again before it's sent", and tributary did run it twice: at `approveRelease`, then again in `executePayout`, because a scheduler (`payReadyGrants`) paid approved grants later and anything could change in between. We run the gate once, inside `releaseBatch`, in the same serializable transaction that writes the payment as an outbox effect ([ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers)). Passing the gate and queuing the payment commit together or not at all, so no code path queues a payment without a pass. The outbox worker sends within seconds of commit, so a second run would almost always repeat the first, and it would add a "released but not sent" state, two gate results per grant, and a payment both approvers said yes to that still didn't go. This holds whoever sends the money: the effect is a payment instruction if the sponsor's bank pushes it, and the transfer itself if Pollen does.
+
+## Considered options
+
+- **Check at release and again at send (tributary, the sheet's wording).** Needed only when sending is delayed after release.
+- **Check only at send.** Approvers would approve a batch without knowing which grants can go.
+- **One run in the sending action (chosen).**
+
+## Consequences
+
+- **Changes in the seconds before sending** are handled by events, not a second run: a new hold or a lane drop cancels a payment whose effect the worker hasn't sent yet, and opens a sponsor Case. After sending, Pollen asks the provider to cancel where it can; otherwise the money lands and is the nonprofit's ([ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money)).
+- **Delayed sends would bring the second run back.** If payments are ever scheduled for later than release, the send becomes its own action that runs the gate again, and the invariant "every payment has a passing gate result" must say which run.
+- **A gate result records references to every fact it read**: the decision giving the lane, the sanctions and standing organization records, the holds, the balance, and the new-account limit with the rules version it came from. A test and the daily invariant check rerun the gate on those facts and expect the same result, as [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code) does for decisions. Gate results written without those references could never be replayed, which is why this is decided before the first one is written.
+- **Every release freezes an evidence snapshot** for each grant (F-A13), holding its gate result. Tributary wrote its `ReleaseDecision` only on some paths.
+- **`prepareRelease` and the readiness a sponsor sees (F-B3)** call the same gate read-only, so they can't disagree with it.
+- **A guard test** checks that only `releaseBatch` creates payments.

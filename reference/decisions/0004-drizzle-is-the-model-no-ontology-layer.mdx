@@ -1,0 +1,21 @@
+---
+title: "0004: Drizzle is the model; there is no ontology layer"
+---
+
+<Note>
+  Synced from [`docs/adr/0004-drizzle-is-the-model-no-ontology-layer.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0004-drizzle-is-the-model-no-ontology-layer.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Tributary describes its world in its own ontology language (`objectType`, `p.*` props, links, machines, actions) and generates `schema.sql`, diagrams and an actions catalogue from it, with migrations kept by hand beside it. We don't rebuild that language. The Drizzle schema is the only description of what is stored. Lifecycles (state machines) and actions are plain TypeScript next to it. Nothing generates code.
+
+The ontology language did two jobs. Drizzle already does one of them, describing what's stored, and does it better: real Postgres types, indexes, check constraints, RLS policies, generated migrations and inferred TypeScript types. The other job, lifecycles and actions, is the part [ADR 0001](/reference/decisions/0001-rewrite-the-action-pattern-not-port-tributary) carries over. Rebuilding the language on top of Drizzle would mean maintaining a code generator, plus a second schema language that every Postgres feature has to be added to first. The cost of this choice is that an object has no single place for its prose. Instead, the glossary says what an object is, schema comments explain its columns, and each action's `doc` says how it changes things.
+
+## Consequences
+
+- **"Ontology" is retired.** Nothing in this repo is called that.
+- **Types come from Drizzle** (`$inferSelect`, `$inferInsert`). No type files are generated.
+- **Migrations:** `drizzle-kit generate` writes them and they are committed. `drizzle-kit push` is never used. Backfills are `--custom` migrations, and generated migrations are never edited by hand. CI fails if `drizzle-kit generate` would write a new file. Tests build their database by running the real migrations against Postgres.
+- **Lifecycle states** are stored as `text`, with a `CHECK` built from the machine's states. Only the engine checks moves between states, never a database trigger.
+- **Action params** are checked at runtime by Zod schemas built from the Drizzle columns with `drizzle-zod`, so a column change reaches the params. That makes Zod and drizzle-zod the type system for both stored fields and action parameters.
+- **Generated docs** are only `docs/generated/actions.md` and `docs/generated/lifecycles.md` (Mermaid), written by `npm run docs:gen` and held to a staleness test. There is no ER diagram and no `schema.sql`, because the migrations are the SQL.
+- **Code uses glossary words.** A test fails if any table, column, lifecycle state or action name uses a term the glossary lists under _Avoid_ (for example, `payout` or `disbursement`).

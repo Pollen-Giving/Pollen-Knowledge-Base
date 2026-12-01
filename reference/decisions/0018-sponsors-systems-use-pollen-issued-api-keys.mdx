@@ -1,0 +1,29 @@
+---
+title: "0018: Sponsors' systems use Pollen-issued API keys, not WorkOS"
+---
+
+<Note>
+  Synced from [`docs/adr/0018-sponsors-systems-use-pollen-issued-api-keys.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0018-sponsors-systems-use-pollen-issued-api-keys.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Large sponsors want to send grants from their own systems (Customer API map, POL-84). People sign in through WorkOS ([ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)), but a sponsor's system authenticates with an **API key** that Pollen issues: a long random secret sent as `Authorization: Bearer`, checked against a hash in our own database. Each key acts as an **API client** for exactly one sponsor, with one role, so row-level security ([ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties)) and every action's "who may run it" apply exactly as they do for a person. Issuing and revoking a key are actions, so both land in the audit log.
+
+## Considered options
+
+Research: POL-85 (`research/machine-client-auth`).
+
+- **WorkOS API keys.** Customers manage them in a WorkOS widget, but every request needs a call to WorkOS to check the key. If WorkOS is down, the API is down; caching the check lets a revoked key keep working. WorkOS also sees every secret. The price isn't published.
+- **WorkOS M2M (OAuth client credentials).** Tokens last an hour, but the client secret behind them never expires, and it puts a second vendor between every call and the engine. Unpriced.
+- **Pollen-issued keys (chosen).** What tributary did, and the norm at Stripe, Increase and Modern Treasury. A leaked key is no worse than a leaked WorkOS key, a leaked database holds only hashes, and nothing outside Pollen sits in the request path.
+
+## Consequences
+
+- **A key is 32 random bytes** with a prefix of `pollen_live_` or `pollen_test_`, so gitleaks and GitHub secret scanning can spot a leaked one. It's shown once. Pollen stores only its SHA-256 (the secret is random enough to need no slow hash) and its last four characters.
+- **Scope:** one sponsor, and the role `grants` or `viewer`. Never admin: members, keys and transfer destinations are managed on screen. A key may carry an IP allowlist, and calls from elsewhere are refused.
+- **Issuing a `grants` key takes two people:** a sponsor admin with step-up, approved by a second admin through the Approval ([ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)). A `viewer` key needs one admin with step-up. Any admin can revoke a key alone, effective at once. A key belongs to the sponsor, so removing the admin who issued it doesn't revoke it.
+- **Rotating** issues a new key. The old one keeps working for up to 7 days, then is revoked automatically.
+- **No expiry.** A key unused for 90 days opens a Case for the sponsor instead. Last use is recorded outside the action log, so routine reads don't flood it.
+- **Each key works in one environment.** Production refuses `pollen_test_` keys, and the sandbox refuses `pollen_live_` ones.
+- **The action log names the API client** by key id and label, along with the admin who issued it.
+- **A stolen key still can't move money alone.** Releasing a batch always needs a person's approval (decided on POL-91).
+- **The upgrade path,** if a sponsor's security review asks for it: short-lived or bound credentials (OAuth client credentials, mTLS or `private_key_jwt`). None of the vendors researched requires them, so they aren't built now.

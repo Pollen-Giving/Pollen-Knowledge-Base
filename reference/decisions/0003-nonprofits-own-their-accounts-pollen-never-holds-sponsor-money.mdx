@@ -1,0 +1,29 @@
+---
+title: "0003: Nonprofits own their accounts; Pollen never holds sponsor money"
+---
+
+<Note>
+  Synced from [`docs/adr/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Refined by [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): the verified external account is a nonprofit's first transfer destination, not the only place money can ever leave to._
+
+_Partly superseded by [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): by default Pollen pulls each payment by ACH debit straight into the nonprofit's Pollen account, and pushing from the sponsor's bank is an option. Pollen still never holds sponsor money, but it now moves it._
+
+Each nonprofit that passes KYN gets a Pollen account at Increase. The nonprofit owns the account, and Pollen opens and operates it through Increase's API. A sponsor approves grants in Pollen, then pays each nonprofit from its own bank into that account: one payment per nonprofit per batch, carrying a payment reference. Pollen never holds or moves sponsor money. During the pilot, money leaves a Pollen account only to that nonprofit's own verified external account.
+
+We considered three other models:
+
+- A Stripe Treasury account per sponsor that Pollen paid out from (the original sheet). It's in private preview, and the sponsor would have to hold an account with us.
+- A pooled FBO account at Increase. That makes Pollen's books the only thing separating sponsors' money, and it raises the money-transmission question.
+- Pulling from sponsors by ACH debit at release.
+
+The nonprofit-owned account is the option Increase recommends ("each customer owns its own Account"). It keeps Pollen out of the flow of funds, and it gives the nonprofit a real bank account that later features can build on.
+
+## Consequences
+
+- **"Ledger" means the nonprofit's ledger:** its Pollen account's transactions, copied from Increase, with each deposit linked to its payment and grants. A sponsor has a grant history, not a balance. Daily reconciliation checks two things: that our copy matches Increase, and that every payment in a grant history is matched to a deposit.
+- **Release is the sponsor's two-person approval of a batch.** The uploader can't approve, and above the sponsor's threshold a second approver is needed too. At release, Pollen reads the balance of the sponsor's linked external account, and the batch is refused if the balance doesn't cover it. A matched deposit is the only proof a grant arrived.
+- **Pollen enforces the money-out rules in its own actions:** transfers go only to the active external account, and changes to that account follow bank-change control (F-A11). Neither Increase nor Stripe enforces these for API calls.
+- **Matching is by sender, amount and payment reference,** not by one account number per grant, so the model also works on Stripe, which allows one number per account. Stripe Treasury stays possible behind the payments seam. But Stripe discourages third parties paying in, and its money sits in a pooled custodial account, so Increase is the rail.
+- Which compliance model Pollen runs (Managed or Customized) is decided separately. Counsel still confirms the regulatory position. Decided in POL-22 (Which compliance model does Pollen run?): Managed for the pilot, so the bank runs the identity checks and monitoring and decides whether each Pollen account opens.

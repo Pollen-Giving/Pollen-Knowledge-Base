@@ -43,12 +43,20 @@
         "icon": "building",
         "groups": [
           {
-            "group": "Start here",
+            "group": "This handbook",
             "pages": [
               "index",
+              "handbook/editing",
+              "handbook/keeping-in-sync"
+            ]
+          },
+          {
+            "group": "Pollen",
+            "pages": [
+              "company/what-pollen-is",
               "company/mission",
               "company/who-we-serve",
-              "company/glossary"
+              "reference/glossary"
             ]
           },
           {
@@ -174,20 +182,24 @@
               "engineering/partners/render",
               "engineering/partners/planetscale"
             ]
+          },
+          {
+            "group": "Engineering rules",
+            "pages": [
+              "reference/engineering/agents",
+              "reference/engineering/issue-tracker",
+              "reference/engineering/triage-labels",
+              "reference/engineering/domain"
+            ]
           }
         ]
       },
       {
         "tab": "Decisions",
         "icon": "scale-balanced",
-        "groups": [
-          {
-            "group": "Decisions",
-            "pages": [
-              "decisions/index"
-            ]
-          }
-        ]
+        "groups": {
+          "$ref": "./reference/navigation.json"
+        }
       }
     ]
   },

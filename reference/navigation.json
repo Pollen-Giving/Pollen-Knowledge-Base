@@ -1,0 +1,26 @@
+[
+  {
+    "group": "Decisions",
+    "pages": [
+      "reference/decisions/index",
+      "reference/decisions/0001-rewrite-the-action-pattern-not-port-tributary",
+      "reference/decisions/0002-actions-run-serializable-and-never-call-providers",
+      "reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money",
+      "reference/decisions/0004-drizzle-is-the-model-no-ontology-layer",
+      "reference/decisions/0005-the-audit-log-is-two-append-only-logs",
+      "reference/decisions/0006-kyn-rules-are-frozen-versions-of-code",
+      "reference/decisions/0007-the-database-alone-separates-parties",
+      "reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox",
+      "reference/decisions/0009-two-person-actions-go-through-one-approval",
+      "reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations",
+      "reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment",
+      "reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read",
+      "reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account",
+      "reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key",
+      "reference/decisions/0015-the-database-is-reached-only-through-a-private-link",
+      "reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey",
+      "reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault",
+      "reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys"
+    ]
+  }
+]

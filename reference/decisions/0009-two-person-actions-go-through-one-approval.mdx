@@ -1,0 +1,26 @@
+---
+title: "0009: Two-person actions go through one Approval"
+---
+
+<Note>
+  Synced from [`docs/adr/0009-two-person-actions-go-through-one-approval.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0009-two-person-actions-go-through-one-approval.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Amended by POL-47: Pollen staff have one role, operator, so a reviewer's Tier B sign-off below is an operator's._
+
+The sheet asks for two people in several places: releasing a batch (F-B5), operators' money actions such as lifting a Pollen hold, matching a deposit by hand, or resuming or closing a Pollen account (F-G2), and adding a transfer destination (F-A11, [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations)). Tributary gave each object its own pair of fields (`releasePreparedBy`/`releaseApprovedBy` on Grant, `proposedBy`/`approvedBy` on PayoutDestination, and similar pairs on Expense and GrantReport), each with its own "different person" check. We use one **Approval** object instead. An action declared as two-person is first _proposed_: the engine stores its name and params and runs nothing. It runs, as the person who proposed it, only when a different, allowed person approves. One mechanism means the "never the same person" rule is written and tested once, and F-G2 alone doesn't add four more field pairs. The cost is that every two-person action runs a step after it was asked for, so its params must still make sense when the approval arrives.
+
+## Considered options
+
+- **Field pairs on each object (tributary).** Simple for one case, but the rule is repeated per object, and an action with no natural object (lifting a Pollen hold) has nowhere to put the pair.
+- **Two-person approval only for batch release.** Doesn't cover F-G2, which the sheet requires for every money action.
+- **One Approval for every two-person action (chosen).**
+
+## Consequences
+
+- **Lifecycle:** proposed → approved | declined. "Waiting for a second approver" is the Approval's state, never the batch's or the hold's.
+- **The action declares it is two-person, and who may approve.** The engine refuses an approval by the proposer, by anyone not allowed, or of an Approval that is already decided. Refused approvals go in the action log like any refusal.
+- **The proposed action runs through the engine as normal when approved,** in its own serializable transaction ([ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers)). Its guards are checked again then, so an Approval for a batch whose balance no longer covers it is approved and the release is refused, with both in the action log.
+- **A sponsor's threshold for a second approver (F-B5) is a rule about who may approve,** not a separate mechanism. Where it lives is part of the release gate's interface.
+- **A reviewer's Tier B sign-off is not an Approval.** It is evidence the rules read ([ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)); reviewers never set lanes, so there is no action for them to approve.
+- **Proposed and approved are both in the audit log,** each with its person, so an auditor sees both people on every two-person action.

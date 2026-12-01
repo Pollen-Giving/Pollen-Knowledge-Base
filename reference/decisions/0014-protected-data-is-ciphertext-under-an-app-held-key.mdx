@@ -1,0 +1,29 @@
+---
+title: "0014: Protected data is ciphertext under an app-held key, and the SSN is never stored"
+---
+
+<Note>
+  Synced from [`docs/adr/0014-protected-data-is-ciphertext-under-an-app-held-key.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0014-protected-data-is-ciphertext-under-an-app-held-key.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Extended by [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): the SSN reaches the bank through a vault, the verified identity includes the control person's home address, and a second blind index covers prior payments._
+
+F-F6 asks for personal data to be encrypted. PlanetScale already encrypts disks and backups, but that does nothing against a leaked database credential, a dump or branch, or anyone holding the `postgres` role, which bypasses [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read)'s column privileges. So every protected column (the verified identity from the person check and the donor's sharing fields) holds ciphertext under a key only the app holds. Other personal data relies on disk encryption and row-level security. "Protected" now means two things that always go together: every read is logged ([ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read)), and the stored value is ciphertext. The control person's Social Security number is never stored anywhere, encrypted or not. That supersedes POL-22's "stored until the bank accepts the Entity". How it reaches the bank is decided separately.
+
+## Considered options
+
+- **Disk encryption only (tributary).** Protects only against stolen disks and backups at the provider.
+- **Encrypt only the SSN.** That's moot now that the SSN is never stored.
+- **Encrypt all personal data (the sheet's F-F6 wording).** Every sign-in lookup and email would need a decrypt or an index, for data already behind row-level security.
+- **Encrypt protected data (chosen).**
+- **A KMS (AWS or GCP).** Envelope encryption and audited key use, but it adds a vendor and a cloud account. Deferred; the format below allows it later.
+
+## Consequences
+
+- **The database never sees the key.** The app encrypts with AES-256-GCM (`node:crypto`) before writing. [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read)'s read functions still log the read but return ciphertext, and the app decrypts it.
+- **The key is a Render secret.** Every ciphertext starts with its key's version. Rotating adds a key; old keys only decrypt, and a job re-encrypts. Moving to a KMS later changes no stored format.
+- **Protected columns are `bytea`.** A schema test checks that every protected column is ciphertext. The canary sweep fails if a plaintext canary appears in any column, protected columns included.
+- **Matching uses a blind index, and only where a rule needs one.** Today there are two, each an HMAC-SHA-256 under its own key. One covers the normalized verified name and date of birth, so F-A8 can spot one person behind several charities. The other covers routing plus account number, so F-A4 can tell whether a claim's external account is one the sponsor paid before: a sponsor's payment history is stored as that index plus last four, and the raw file is never kept. Nothing else is indexed. A new index needs a rule that reads it.
+- **No SSN column exists.** A schema test forbids one, and the canary sweep includes an SSN canary that must never appear in any table, log, outbox or inbox. How it reaches the bank is [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault).
+- **The verified identity includes the control person's home address,** which Increase needs for the beneficial owner. It comes from the person check if the vendor returns one, otherwise the control person types it.
+- **F-F6 needs rewording** from "personal data is encrypted" to "protected data is encrypted, and the SSN is never stored".

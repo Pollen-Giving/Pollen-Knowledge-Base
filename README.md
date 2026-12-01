@@ -2,6 +2,6 @@
 
 How Pollen works, from Pollen's point of view. Built with [Mintlify](https://mintlify.com): pages are MDX, navigation lives in `docs.json`.
 
-Preview locally with `npx mint dev` and open `http://localhost:3000`. Pushes to the default branch deploy automatically.
+Preview locally with `npx mint dev` and open `http://localhost:3000`. Pushes to `main` deploy automatically.
 
-The handbook explains; it does not decide. The authorities live in the `pollen` repo: `GLOSSARY.md` for words, `docs/adr/` for decisions, `AGENTS.md` for engineering rules. Pages link to them instead of restating them. Pages under `decisions/` are synced from `pollen/docs/adr/`: edit them there.
+Everything outside `reference/` is written here. `reference/` (the glossary, the ADRs and the engineering rules) is synced from the `pollen` repo by its `sync-handbook` workflow: edit those there, never here. The site's own [About this handbook](index.mdx), [Editing the handbook](handbook/editing.mdx) and [Keeping it in sync](handbook/keeping-in-sync.mdx) pages explain the rest.

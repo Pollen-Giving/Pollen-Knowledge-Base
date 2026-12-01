@@ -1,0 +1,37 @@
+---
+title: "Engineering rules"
+---
+
+<Note>
+  Synced from [`AGENTS.md`](https://github.com/Pollen-Giving/pollen/blob/main/AGENTS.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+## Stack
+
+One tool per concern. Adding a dependency or vendor needs a one-line reason in its commit.
+
+| Concern              | Choice                                                                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language             | TypeScript everywhere, run by Node 24's type stripping (no build step). No `.js`, `.mjs`, `.cjs` or `.jsx`: a guard test fails the build, and exceptions are listed with a reason.                                                 |
+| Data                 | Postgres through Drizzle on postgres.js. The schema is TypeScript; drizzle-kit generates the SQL migrations. There is no ontology layer ([ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer)).                                                                                |
+| Validation           | Zod, with schemas built from Drizzle columns by drizzle-zod.                                                                                                                                                                       |
+| HTTP                 | Hono on `@hono/node-server`. Routes mirror the catalogues: `POST /actions/<name>` and `GET /reads/<name>`. Actions and reads marked public are also served under `/v1/` by stable public names, with a generated OpenAPI document. |
+| Money                | Integer cents in `bigint` columns (Drizzle `mode: 'number'`), USD only.                                                                                                                                                            |
+| Tests                | `node --test`. Tests that touch the database run against real Postgres (Docker locally, a service container in CI).                                                                                                                |
+| Formatting and types | Prettier; strict `tsc` with `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`.                                                                                                                      |
+| Hosting              | Render (API and worker, one Docker image) and PlanetScale Postgres in us-east-1, reached only through a Render Private Link ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). The app connects as its own role, never as `postgres`.                                     |
+| Deploys              | `main` deploys to staging. Prod and demo deploy together through a manual workflow; starting it is the one approval, so only the deployers named in `scripts/deploy.ts` may start it.                                              |
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in Linear: workspace Pollen, team Pollen (`POL`), project Foundation, through the Linear MCP tools. Commits reach `main` through a pull request with one approval, except Arjun's, which may go straight to `main`. Either way, they close issues with `Fixes POL-n`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) are team labels on POL. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
