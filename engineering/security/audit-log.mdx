@@ -6,7 +6,7 @@ description: "The two append-only logs and what they record."
 Pollen must be able to show an auditor, or a sponsor's compliance team, everything that happened to their data: every change and every look at protected data. That record is the **audit log**. It is not one table but two append-only logs read together as one timeline: the **action log** for changes and the **access log** for reads. Nothing in either is ever edited or deleted.
 
 <Note>
-  **What exists today.** The action log is built: the `action_log` table in `src/database/schema.ts`, written by the engine for every action, done or refused. The access log and the audit log view are not built yet, because nothing reads protected data so far. Until the logs ticket stamps entries with their parties, the action log is Pollen-only: sponsors and nonprofits can't read any of it.
+  **What exists today.** The action log is built: the `action_log` table in `src/database/schema.ts`, written by the engine for every action, done or refused. Since POL-69 each entry, and each outbox effect, is stamped with the party that asked, and that party can read it. The access log and the audit log view are not built yet, because nothing reads protected data so far. No read serves the action log over HTTP yet.
 </Note>
 
 ## Two logs, one view
@@ -19,7 +19,11 @@ Pollen must be able to show an auditor, or a sponsor's compliance team, everythi
 
 A database view joins the two into the audit log. There is no third table.
 
-An action log entry, as the engine writes it, has the action's name, the idempotency key, the actor (for example `{"kind":"operator","id":"stub-operator"}`), the params as checked, the outcome (`done` or `refused`), the reasons (each a code and a sentence), the edits with each table by name, the answer, and when it was asked for. Params that didn't fit the action's schema are stored as null, so a bad request can't put arbitrary data in the log.
+An action log entry, as the engine writes it, has the action's name, the idempotency key, the actor (for example `{"kind":"operator","id":"stub-operator"}`), who asked as one string (`asked_by`, such as `member:<id>` or `person:<id>`), the party stamp, the params as checked, the outcome (`done`, `refused` or `repeated`), the reasons (each a code and a sentence), the edits with each table by name, the answer, and when it was asked for. Params that didn't fit the action's schema are stored as null, so a bad request can't put arbitrary data in the log.
+
+**Repeats are entries too.** When a request repeats an idempotency key with the same params, the engine first checks the asker again, then answers with the stored answer and logs a `repeated` entry whose `repeat_of` points at the original. So every request leaves a trace, even one that changed nothing.
+
+**Personal params are redacted.** An action lists the params that hold personal data (`personal: ["email"]` on `inviteMember`). The log stores `[personal]` in their place, in the params and anywhere the same value appears in the edits. The effect carries only the member id, and the worker reads the address from the member row when it sends.
 
 Reads are not actions. Making every page view an action would push every read through the serializable engine and stretch "action" to cover things that change nothing. Two tables also let the read path hold only `INSERT` on the access log, so a bug there can't write a row that looks like a release.
 
@@ -27,7 +31,7 @@ Reads are not actions. Making every page view an action would push every read th
 
 Take a sponsor member who opens a grant, sees the donor's sharing fields, and then approves the batch.
 
-- Signing in is an **action**, because it changes access. A failed sign-in is a refusal with its reason.
+- Signing in is an **action** (`signIn`), because it changes access. A failed sign-in reaches Pollen as a WorkOS event and is logged as a refusal with its reason; a request with a bad code writes nothing.
 - Opening the grant reads protected data, so it writes an **access entry**: who, which grant, which field classes, when. Not the donor's name.
 - Approving the batch is an **action**, with its step-up.
 
@@ -43,9 +47,19 @@ The app role has only `INSERT` and `SELECT` on both logs. A trigger rejects `UPD
 
 For the action log this is built. Migration `0002` grants `pollen_app` only `SELECT` and `INSERT` on `action_log`, and triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` from every role, the tables' owner included. `test/action-log.test.ts` tries each and expects the refusal.
 
+## Who can read an entry
+
+Today each action log entry and each outbox effect carries one stamp, `sponsor_id`, `nonprofit_id` or `person_id`: the party that asked. A sponsor member's entries carry their sponsor; a person acting for no team, or refused before the engine read their member row, carries their person; Pollen's own (operators, jobs, providers, signing in) carry none. Each party may read only its own entries, and no one can change an entry once written.
+
+The database holds the stamp to the truth. Anyone who says who they are may insert an entry, but the restrictive policy `stamped_by_asker` requires every stamp column to equal the asker's scope exactly, so no party can write an entry into another party's view, or an unstamped one into Pollen's alone (migration `0007`).
+
+<Info>
+  The code stamps the party that **asked**. [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) calls for stamping the parties whose data an entry **concerns**, such as the nonprofit on a grant a sponsor released. The schema notes that this comes later; the ADR remains the rule.
+</Info>
+
 ## What this means for your work
 
-- Never put personal data in action params. Pass the id of the row that holds it, because the action log can never be edited.
+- Never put personal data in action params. Pass the id of the row that holds it, because the action log can never be edited. Where a param must carry it (an invitee's address), list it in `personal` so the log stores `[personal]`.
 - Never write code that updates or deletes a log row. It will fail, and that is the point.
 - When you add a read of protected data, use a read function so the access entry is written for you.
 - Neither log is ever deleted in the pilot. Don't design cleanup jobs for them.

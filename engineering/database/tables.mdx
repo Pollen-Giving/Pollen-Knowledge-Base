@@ -6,7 +6,7 @@ description: "Every table in Pollen's database today, who owns its rows, and the
 This page lists every table that exists in Pollen's database, from `src/database/schema.ts` and the migrations in `migrations/`. For each one: what it's for, its columns, who owns its rows and what row-level security that gives, which actions write it and which reads read it, and the constraints and triggers that matter. The second half lists the tables the decisions and the glossary call for that aren't built yet. How the schema is written and changed is on [Data model](/engineering/database/data-model); where the database runs is on [The database](/engineering/database/overview).
 
 <Note>
-  **What exists today.** Five tables: `sponsors`, `action_log`, `outbox`, `inbox` and `test_emails`. There are seven migrations, `0000` to `0006`; `0000` is empty. No table holds money, personal data or protected data yet, and nothing is owned by a nonprofit, a person, or shared. Four actions (`addSponsor`, `sendTestEmail`, `recordTestEmailAnswer`, `recordTestEmailDelivery`) and two reads (`sponsor`, `testEmail`) use them, along with the worker and the inbox route.
+  **What exists today.** Eight tables: `sponsors`, `people`, `sessions`, `sponsor_members`, `action_log`, `outbox`, `inbox` and `test_emails`. There are nine migrations, `0000` to `0008`; `0000` is empty. No table holds money or protected data yet. The only personal data is an invited member's email address, kept on `sponsor_members` until they join. Nothing is owned by a nonprofit yet. Thirteen actions and four reads use these tables, along with the worker, the inbox route and the session check on every request.
 </Note>
 
 ## How to read the owner column
@@ -17,14 +17,16 @@ Each table declares its owner once with `ownedBy` (`src/database/owners.ts`), an
 | --- | --- | --- |
 | `sponsor` | `asked_by_sponsor` | The sponsor named in the owning column |
 | `nonprofit` | `asked_by_nonprofit` | The nonprofit named in the owning column |
-| `shared` | both | A grant's sponsor and its nonprofit |
+| `person` | `asked_by_person` | The person named in the owning column |
+| `shared` | one for each party it names | Each party named in its column, such as a member row's team and its person |
 | `pollen` | none | No one but Pollen |
 
-Each policy applies to reads and writes alike (`for all`, with the same rule in `using` and `with check`), so a party can neither see nor write another party's row. An empty or missing scope matches no policy and sees nothing. RLS is enabled by the policies and forced by a custom migration, so the tables' owner obeys it too. The reasons are on [Separating parties](/engineering/security/separating-parties).
+Each policy applies to reads and writes alike (`for all`, with the same rule in `using` and `with check`), so a party can neither see nor write another party's row. Two options change that:
 
-<Info>
-  ADR 0007 now names a fifth owner, a **person** (their sessions and factors), and makes a member row shared by its team and its person. `src/database/owners.ts` has only the four kinds above; the fifth arrives with POL-69, with the first person-owned table.
-</Info>
+- **`readOnly`** makes a party's policy `for select`: it reads its rows but never writes them. A person is read-only on `people` and `sponsor_members`.
+- **`stamped`** (on `action_log` and `outbox`) makes every party read-only and adds two insert policies: `asked_by_anyone` (permissive: any non-empty scope may insert) and `stamped_by_asker` (restrictive: the `sponsor_id`, `nonprofit_id` and `person_id` stamps must each equal the asker's scope, null where the asker isn't that kind). So a row always names exactly the party that wrote it.
+
+A few tables add hand-written policies for sign-in: `signing_in:<WorkOS user id>` and `session:<token hash>` scopes, described under `people` and `sessions` below. An empty or missing scope matches no policy and sees nothing. RLS is enabled by the policies and forced by a custom migration, so the tables' owner obeys it too. `test/security/isolation.test.ts` compares the declared policies with `pg_policies`, by name, command and kind. The reasons are on [Separating parties](/engineering/security/separating-parties).
 
 ## `sponsors`
 
@@ -51,6 +53,64 @@ A sponsor: a donor-advised fund or a foundation that sends grants through Pollen
 - `pollen_app` holds only `SELECT` and `INSERT` on it, so no action can change or remove a sponsor yet.
 - `rail` defaults to `push` until Increase confirms in writing who originates a pull debit ([ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account)).
 
+## `people`
+
+One human who uses Pollen, known by the WorkOS user id that signs them in. WorkOS keeps their email, name and factors ([ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)); this table holds none of them.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `uuid`, primary key | The person's id, made by the action that adds them. The owning column. |
+| `workos_user_id` | `text`, not null, unique | WorkOS's id for them. |
+| `joined_at` | `timestamptz`, not null, default `now()` | When they were added. |
+
+**Owner:** `person`, read-only: a person reads their own row and nothing else. A hand-written policy, `asked_by_signing_in` (`for all`), lets the `signing_in:<WorkOS user id>` scope see and add only the row with that WorkOS user id.
+
+**Written by** `signIn`, which adds the person on their first sign-in, and `recordMemberJoined`, which adds them if WorkOS's `invitation.accepted` arrives first. **Read by** both, to find the person by `workos_user_id`, and by the session insert policy below.
+
+**Constraints that matter:** `people_workos_user` is a unique index on `workos_user_id`. `pollen_app` holds only `SELECT` and `INSERT`: a person is added once and never changed or removed (migration `0008`).
+
+## `sessions`
+
+A Pollen session ([ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)). The cookie holds a random token; this table keeps only its SHA-256. Every cookie request is checked against it, so ending a session takes effect at once.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `uuid`, primary key | The session's id. |
+| `person_id` | `uuid`, not null | Whose session it is. The owning column. |
+| `token_hash` | `text`, not null, unique | The SHA-256 of the cookie's token, in hex. |
+| `workos_session_id` | `text`, not null | WorkOS's session, so its `session.revoked` event finds this one. |
+| `started_at` | `timestamptz`, not null, default `now()` | When it started. |
+| `expires_at` | `timestamptz`, not null | 12 hours after it started. |
+| `revoked_at` | `timestamptz`, nullable | When it was ended, by signing out or by WorkOS. |
+
+**Owner:** `person`: a person sees their own sessions. Two hand-written policies add to it. `asked_by_session` (`for select`) lets the `session:<token hash>` scope see only the row with that hash; `src/api/askers.ts` uses it on every request to check the session is live (not revoked, not expired). `started_by_signing_in` (`for insert`) lets the signing-in scope start a session only for the person with its WorkOS user id.
+
+**Written by** `signIn` (insert), and `signOut` and `revokeSession`, which set `revoked_at`. **Read by** the session check on every request, and by those two actions.
+
+**Constraints that matter:** `sessions_token` is unique on `token_hash`; `sessions_workos` indexes `workos_session_id` and `sessions_person` indexes `person_id`. `pollen_app` holds `SELECT`, `INSERT`, and `UPDATE` only on `revoked_at`, so a session can be ended but never extended (migration `0008`).
+
+## `sponsor_members`
+
+A person's place on a sponsor's team, with a role ([Glossary: Parties](/reference/glossary/parties)). It starts as an invited address and becomes a person when they join. Nonprofit members arrive with nonprofits (POL-75).
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `uuid`, primary key | The member's id: what the `Pollen-Member` header names. |
+| `sponsor_id` | `uuid`, not null | The team. An owning column. |
+| `person_id` | `uuid`, nullable | The person, once they join. An owning column. |
+| `role` | `text`, not null | `admin`, `grants` or `viewer`. |
+| `state` | `text`, not null | `invited`, then `active` or `removed`; `active` can become `removed` (`memberMachine`). |
+| `email` | `text`, nullable | The invitee's address, lowercased, until they join or are removed. Personal data. |
+| `workos_invitation_id` | `text`, nullable, unique | WorkOS's invitation, so its `invitation.accepted` event finds the member. |
+| `invited_at` | `timestamptz`, not null, default `now()` | When they were invited. |
+| `joined_at` | `timestamptz`, nullable | When they joined. |
+
+**Owner:** `shared` by the sponsor and the person, with the person read-only. The team sees and changes all its members; a person sees every member row of theirs, on any team, but can't change one.
+
+**Written by** `inviteMember` (a sponsor admin; inserts an `invited` row and queues the WorkOS invitation), `recordMemberInvitation` (a provider; saves WorkOS's invitation id and queues Pollen's own email, or removes the member if WorkOS declined), `recordMemberJoined` (a provider, from `invitation.accepted`; moves it to `active`, links the person and clears the email), `changeMemberRole` and `removeMember` (a sponsor admin; removing clears the email). The worker reads `email`, as Pollen, only when it sends the invitation and the email. **Read by** the engine, which reads the asker's active member row in every request that names one; the `teamMembers` and `memberships` reads; and the member actions.
+
+**Constraints that matter:** `sponsor_members_role` and `sponsor_members_state` check the role and state. `sponsor_members_sponsor` indexes (`sponsor_id`, `state`), `sponsor_members_person` indexes `person_id`, and `sponsor_members_invitation` is unique on `workos_invitation_id`. `pollen_app` holds `SELECT`, `INSERT` and `UPDATE`, never `DELETE`.
+
 ## `action_log`
 
 The [action log](/reference/glossary/changing-anything): every action asked for, done or refused, with who asked, what changed or why it was refused, and when. It is half of the audit log; the access log is the other half and isn't built yet. See [Audit log](/engineering/security/audit-log).
@@ -61,25 +121,28 @@ The [action log](/reference/glossary/changing-anything): every action asked for,
 | `action` | `text`, not null | The action's name, such as `addSponsor`. |
 | `idempotency_key` | `text`, nullable | The caller's idempotency key, if it sent one. |
 | `actor` | `jsonb`, not null | Who asked, such as `{"kind":"operator","id":"stub-operator"}`. |
-| `params` | `jsonb`, nullable | The params as checked. Null when they didn't fit the action's schema. Only ids, never personal data. |
-| `outcome` | `text`, not null | `done` or `refused`. |
+| `asked_by` | `text`, not null, default `unrecorded` | Who asked, as one string: `member:<id>`, `person:<id>`, `operator:<id>`, `provider:<name>`, `job:<name>`, `signing_in:<WorkOS user id>` or `api_client:<key id>`. Entries from before POL-69 say `unrecorded`. |
+| `sponsor_id`, `nonprofit_id`, `person_id` | `uuid`, nullable | The stamp: the party that asked. A sponsor member's entries carry the sponsor, a person's the person, Pollen's none. |
+| `repeat_of` | `uuid`, nullable | For a repeat, the entry whose stored answer it returned. |
+| `params` | `jsonb`, nullable | The params as checked. Null when they didn't fit the action's schema. Personal params are stored as `[personal]`. |
+| `outcome` | `text`, not null | `done`, `refused` or `repeated`. |
 | `reasons` | `jsonb`, not null, default `[]` | For a refusal, each reason as `{ code, sentence }`. |
 | `edits` | `jsonb`, not null, default `[]` | For a done action, the edits it wrote, each naming its table, then any effects it put in the outbox (`kind: "effect"`). |
 | `answer` | `jsonb`, nullable | What a done action answered. |
 | `requested_at` | `timestamptz`, not null, default `now()` | When the action was asked for. |
 
-**Owner:** `pollen`. Only Pollen sees it. A sponsor or nonprofit sees none of it until each entry is stamped with the parties it concerns, which [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) calls for and the logs ticket will build.
+**Owner:** `shared` across sponsor, nonprofit and person, and `stamped`. Pollen sees every entry; each party reads only the entries stamped with it, and `stamped_by_asker` makes the stamp equal the asker. [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) calls for stamping the parties an entry concerns; the code stamps only the party that asked so far.
 
-**Written by** the engine (`src/engine/engine.ts`), once for every action it runs, in the same serializable transaction as the action's edits: a done entry with its edits and answer, or a refused entry with its reasons. A repeated request with a reused key and different params is logged as a refusal, `idempotency_key_reused`. A preview writes nothing.
+**Written by** the engine (`src/engine/engine.ts`), once for every action it runs, in the same serializable transaction as the action's edits: a done entry with its edits and answer, a refused entry with its reasons, or a `repeated` entry pointing at the original. A repeated request with a reused key and different params is logged as a refusal, `idempotency_key_reused`. A preview writes nothing.
 
-**Read by** the engine only, at the start of each action that has an idempotency key, to find an earlier done entry and return its answer instead of running again. No read in the reads catalogue serves it yet.
+**Read by** the engine, after it has checked the asker, to find an earlier done entry with the same action, asker and key and return its answer instead of running again. No read in the reads catalogue serves it yet.
 
 **Constraints and triggers that matter:**
 
 - **Append-only** ([ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs)). Migration `0002` grants `pollen_app` only `SELECT` and `INSERT`. Two triggers, `action_log_append_only` (before `UPDATE` or `DELETE`, each row) and `action_log_no_truncate` (before `TRUNCATE`), call `refuse_action_log_change()`, which raises "The action log is append-only" for every role, the tables' owner included. `test/action-log.test.ts` tries each.
-- `action_log_outcome` checks that `outcome` is `done` or `refused`.
-- `action_log_idempotency` is a unique index on (`action`, `idempotency_key`) **only where** `outcome = 'done'` and the key is set. So a refusal doesn't use a key up, and two runs racing on one key can't both commit: the loser hits the index, and the engine reruns it to find the winner's entry.
-- `action_log_requested_at` indexes `requested_at`.
+- `action_log_outcome` checks that `outcome` is `done`, `refused` or `repeated`.
+- `action_log_idempotency` is a unique index on (`action`, `asked_by`, `idempotency_key`) **only where** `outcome = 'done'` and the key is set. So a refusal doesn't use a key up, one asker's key never collides with another's, and two runs racing on one key can't both commit: the loser hits the index, and the engine reruns it to find the winner's entry.
+- `action_log_requested_at` indexes `requested_at`; `action_log_sponsor` and `action_log_person` index the stamps.
 
 ## `outbox`
 
@@ -92,6 +155,7 @@ Every call to a provider that an action asked for, written in the action's own t
 | `effect` | `text`, not null | The kind of call, from `src/outbox/effects.ts`, such as `testEmail`. |
 | `params` | `jsonb`, not null | Ids and provider tokens only, never personal data. |
 | `answered_by` | `text`, not null | The action that records the answer or decline. |
+| `sponsor_id`, `nonprofit_id`, `person_id` | `uuid`, nullable | The stamp: the party whose action queued it, as on the action log. |
 | `state` | `text`, not null, default `pending` | `pending`, `answered`, `declined` or `dead` (`effectMachine` in `src/database/machines.ts`). |
 | `attempts` | `integer`, not null, default `0` | How many times the worker has claimed it. |
 | `next_attempt_at` | `timestamptz`, not null, default `now()` | When it may next be claimed. |
@@ -100,7 +164,7 @@ Every call to a provider that an action asked for, written in the action's own t
 | `queued_at` | `timestamptz`, not null, default `now()` | When the action wrote it. |
 | `settled_at` | `timestamptz`, nullable | When it was answered, declined or dead-lettered. |
 
-**Owner:** `pollen`. Only Pollen sees it.
+**Owner:** `shared` across sponsor, nonprofit and person, and `stamped`, as on the action log. A party only reads the effects its own actions queued; only Pollen (the worker, and the provider actions that settle an effect) changes one.
 
 **Written by** the engine, which inserts each effect an action's `apply` returns; by the worker, which claims, retries and dead-letters; and by the answering action's transaction, which marks it `answered` or `declined`. **Read by** the worker only.
 
@@ -160,9 +224,9 @@ These are the tables the decisions and the glossary imply. None exists yet, and 
 **Parties and sign-in**
 
 - **Nonprofits**: each US charity, known by its EIN. [Glossary: Parties](/reference/glossary/parties); owner kind `nonprofit` in [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
-- **People**: one row per person, referring to WorkOS by id. [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey) ("our people table"); [Glossary: Parties](/reference/glossary/parties).
-- **Members**: a person's place on one sponsor's or nonprofit's team, with a role; shared by its team and its person. [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties); [Glossary: Parties](/reference/glossary/parties).
-- **Sessions**: Pollen's own sessions, checked on every request; owned by a person. [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey) ("our session table"); [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
+- **Nonprofit members**: a person's place on a nonprofit's team, shared by the nonprofit and the person, like `sponsor_members` (POL-75). [Glossary: Parties](/reference/glossary/parties).
+- **Staff sessions**: on a separate admin host (POL-72). [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey).
+- **Step-ups**: each fresh second factor is recorded against the session (POL-79); whether that is a table of its own isn't decided. [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey).
 - **Factors**: owned by a person, per [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties); staff passkeys are registered with Pollen, per [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey).
 - **API keys**: a sponsor's keys, stored as a hash and last four characters. [ADR 0018](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys); [Glossary: Changing anything](/reference/glossary/changing-anything).
 
@@ -207,7 +271,8 @@ These are the tables the decisions and the glossary imply. None exists yet, and 
 - Before adding a table, check this list and the glossary for its name. Name it with the glossary word.
 - Declare the owner with `ownedBy` and add its `FORCE ROW LEVEL SECURITY` line in a custom migration. Grant `pollen_app` only the privileges your actions need.
 - Never write an `UPDATE` or `DELETE` on `action_log`, or change an inbox event's own columns. The database refuses it.
-- Never filter `sponsors` (or any table) by party in code. Say who is asking, and let row-level security answer.
+- If an action param must carry personal data, list it in the action's `personal` so the log stores `[personal]`, and keep the value only as long as it's needed, as `sponsor_members.email` is cleared on joining.
+- Never filter any table by party in code. Say who is asking, and let row-level security answer.
 - When you add, change or remove a table, update this page in the same change.
 
 ## The full detail

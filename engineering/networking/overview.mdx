@@ -38,7 +38,7 @@ flowchart TB
 Solid lines exist today. Dashed lines are decided or only partly built.
 
 <Note>
-  **What exists today vs decided** (checked 2026-12-01). Live: Squarespace DNS, the website and four other hosts on Vercel, the handbook on Mintlify, and on Render the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link. The API answers at its `onrender.com` address; staging's, `pollen-api-staging.onrender.com`, is the only one the sources name. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: Cloudflare in front of every public host, the custom domains `app.`, `api.` and the staff admin host, and turning the `onrender.com` addresses off (ADRs 0019 and 0020). DNS has no records for those hosts yet.
+  **What exists today vs decided** (checked 2026-12-01). Live: Squarespace DNS, the website and four other hosts on Vercel (planned to move to Render behind Cloudflare), the handbook on Mintlify, and on Render the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link. The API answers at its `onrender.com` address; staging's, `pollen-api-staging.onrender.com`, is the only one the sources name. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: Cloudflare in front of every public host, the custom domains `app.`, `api.` and the staff admin host, and turning the `onrender.com` addresses off (ADRs 0019 and 0020). DNS has no records for those hosts yet.
 </Note>
 
 ## DNS: Squarespace
@@ -84,6 +84,12 @@ A provider's webhook arrives at `POST /inbox/<provider>` on the API. The route c
 ## The website and other Vercel hosts
 
 The apex `pollengiving.com` answers with `server: Vercel`, so the website runs on Vercel. `www.`, `demo.`, `nonprofit.` and `sponsor.` point to Vercel too. What each of the last four serves isn't written down.
+
+Pollen plans to move off Vercel entirely: every host it serves today, the website included, moves to Render behind Cloudflare, so the whole public surface runs on one host and one shield. When a host moves, its DNS record changes from a Vercel target to the Render service behind Cloudflare, following the safe order on [Domains and DNS](/engineering/networking/domains-and-dns).
+
+<Info>
+  Not written down yet: an ADR recording the move off Vercel, its order and timing, and what each Vercel host becomes on Render.
+</Info>
 
 ## What this means for your work
 

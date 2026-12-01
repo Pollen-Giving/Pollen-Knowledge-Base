@@ -12,17 +12,17 @@ Pollen moves money for more than one sponsor, so it has to be able to say exactl
 The pattern comes from tributary, Pollen's earlier codebase, but none of its code was copied. Its engine loaded every table into memory and put every write behind one global sequence number, which doesn't fit a system serving many sponsors. So the pattern was rewritten here, and each rule came over as a new test.
 
 <Note>
-  **What exists today.** The engine is built in `src/engine/` (`action.ts`, `engine.ts`, `lifecycle.ts`). There are four actions: `addSponsor`; `sendTestEmail`, which an operator runs to prove the outbox end to end; and `recordTestEmailAnswer` and `recordTestEmailDelivery`, which record the Email provider's answer and its later events. There are two reads, `sponsor` and `testEmail`. The actors so far are an operator, stubbed by a shared secret on local and staging until staff sign in (POL-72), a scheduled job, and a provider's answer, which the worker runs (see [Outbox and inbox](/engineering/architecture/outbox-and-inbox)).
+  **What exists today.** The engine is built in `src/engine/` (`action.ts`, `engine.ts`, `lifecycle.ts`). Every actor kind is built: a person acting as a member or as no one, someone signing in, an API client (refused until keys exist), a provider's answer, a scheduled job, and an operator, stubbed by a shared secret on local and staging until staff sign in (POL-72). Step-up is declared but not yet enforced (POL-79). The catalogues are below.
 </Note>
 
 ## How an action runs
 
 <Steps>
   <Step title="Someone asks">
-    An actor asks for an action by name, with its params and an idempotency key. The actor can be a person, an API client, a provider's answer or a scheduled job. Params hold ids, never personal data.
+    An actor asks for an action by name, with its params and an idempotency key. The actor can be a person (acting as one of their members or as no one), someone signing in, an API client, a provider's answer, a scheduled job or an operator. Params hold ids; the rare param that must carry personal data is declared `personal` and logged as `[personal]`.
   </Step>
   <Step title="Check params and actor">
-    The engine opens one Postgres transaction at SERIALIZABLE isolation and first says who is asking (see [Separating parties](/engineering/security/separating-parties)). It checks the params against the action's Zod schema, and the actor against the action's `needsAPerson` declaration and its `mayRun` list. Any of these can refuse the action (`invalid_params`, `needs_a_person`, `not_allowed`); the actor is checked even before a repeated key returns its saved answer.
+    The engine opens one Postgres transaction at SERIALIZABLE isolation and first says who is asking (see [Separating parties](/engineering/security/separating-parties)). It checks the params against the action's Zod schema and the actor against `needsAPerson`. For a person acting as a member, it then reads their member row, as the person, in this transaction: it must be theirs and active, and gives the role. Only then does it check `mayRun` and switch the transaction to the member's team. Any of these can refuse the action (`invalid_params`, `needs_a_person`, `not_a_member`, `no_such_api_key`, `not_allowed`). All of it happens before a repeated key returns its saved answer.
   </Step>
   <Step title="Load and check criteria">
     `load` reads the facts the action needs. Each criterion looks at the facts and params and returns a reason, or nothing.
@@ -49,6 +49,17 @@ criteria: [
 ],
 ```
 
+**Who may run it** is declared on every action, never checked in a route. From `src/actions/members.ts`:
+
+```ts
+needsAPerson: true,
+mayRun: [{ sponsor: ["admin"] }],
+stepUp: true,
+personal: ["email"],
+```
+
+`mayRun` lists actor kinds (`"operator"`, `"provider"`, `"job"`, `"signing in"`, and `"person"` for a person acting as no one) or member roles (`{ sponsor: [...] }`). The role is never passed in: the engine reads it from the member row. `needsAPerson` is required on every action, and `defineAction` throws if it is true while `mayRun` admits a provider or a job. `stepUp` is declared on the member actions and enforced once POL-79 builds step-up. See [How auth works](/engineering/security/auth).
+
 A **reason** carries a plain sentence for people and a stable code for programs. A reason missing either is a bug, and the engine throws instead of refusing.
 
 A refused action writes no rows but is still logged with its reasons. `preview()` runs everything but the commit: it writes the edits inside the transaction, rolls it back, logs nothing and uses no idempotency key.
@@ -57,7 +68,7 @@ A refused action writes no rows but is still logged with its reasons. `preview()
 
 **Serializable** means every action behaves as if it ran alone. Some rules are races across rows, such as a nonprofit's new-account limit shared across sponsors, or a sponsor's balance covering a whole batch. Serializable isolation catches them. When Postgres reports a conflict, the engine re-runs the whole action up to three times, with a random, growing delay.
 
-**Idempotency** lives only in the engine, as a unique `(action, idempotency key)` on the action log, among actions that happened. A repeat with the same key returns the stored answer, and a repeat with different params is refused (`idempotency_key_reused`). A refusal doesn't use up its key.
+**Idempotency** lives only in the engine, as a unique `(action, asker, idempotency key)` on the action log, among actions that happened. Keys belong to their asker, so the same key sent by two teams never collides. A repeat is answered only after the asker has been checked as above: with the same params it returns the stored answer and is logged as its own `repeated` entry pointing at the original; with different params it is refused (`idempotency_key_reused`). A refusal doesn't use up its key.
 
 **An action never calls a provider.** It returns effects, the engine writes them to the outbox, and the worker calls the provider after commit. The provider's answer comes back as the action the effect names, run with the actor `provider`. That action also settles the effect in its own transaction. Here is `sendTestEmail`'s `apply`, from `src/actions/test-emails.ts`:
 
@@ -78,6 +89,30 @@ return {
 
 A test fails if any action, read, engine or effect module imports a provider adapter. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
 
+## The catalogues
+
+| Action | Who may run it | What it does |
+| --- | --- | --- |
+| `addSponsor` | operator | Adds a sponsor |
+| `sendTestEmail` | operator | Queues a test email, to prove the outbox |
+| `recordTestEmailAnswer`, `recordTestEmailDelivery` | provider | Record the Email provider's answer and later events |
+| `signIn` | signing in, provider | Starts a session, adding the person on first sign-in; WorkOS's failed sign-in is a refusal |
+| `signOut` | person | Ends the request's session |
+| `revokeSession` | provider | Ends a session WorkOS revoked |
+| `inviteMember` | sponsor admin | Invites an address with a role; queues WorkOS's invitation |
+| `recordMemberInvitation`, `recordMemberInvitationEmail` | provider | Record WorkOS's answer (then queue Pollen's email) and the Email provider's |
+| `recordMemberJoined` | provider | From WorkOS's `invitation.accepted`: the member joins as that person |
+| `changeMemberRole`, `removeMember` | sponsor admin | The last active admin can't be demoted or removed |
+
+| Read | Asked as | Answers |
+| --- | --- | --- |
+| `sponsor` | anyone | One sponsor, if the asker may see it |
+| `testEmail` | anyone | One test email (Pollen only, in practice) |
+| `teamMembers` | a member | The members of the team they act for, with an invitee's address until they join |
+| `memberships` | a person acting as no one | The teams they belong to, to choose one with the `Pollen-Member` header |
+
+`signIn` and `signOut` are also served at `POST /sign-in` and `POST /sign-out`, which handle the cookie.
+
 ## Routes
 
 Routes mirror the catalogues: every action in `src/actions/catalogue.ts` is served as `POST /actions/<name>`, and every read in `src/reads/catalogue.ts` as `GET /reads/<name>`. A test fails on any other route.
@@ -88,7 +123,8 @@ An action needs an `Idempotency-Key` header, and its body is the params. The ans
 | --- | --- |
 | 200 `{ answer }` | Done, or a repeat of a done action |
 | 400 | No `Idempotency-Key` |
-| 401 | No one is asking |
+| 401 | No one is asking, or the session cookie isn't live |
+| 403 | A cookie request from another site's page (`csrf_refused`) |
 | 404 | No such action, or a refusal whose code begins `no_such_` |
 | 422 `{ reasons }` | Refused, each reason a code and a sentence |
 | 503 | Conflicted on every try: retry with the same key |
@@ -105,7 +141,8 @@ Reads are not actions. Making a page view an action would push every read throug
 - Give each reason a plain sentence and a stable code. Begin the code `no_such_` when the thing asked about doesn't exist or isn't the asker's to see.
 - Index every column an action or read filters on. Serializable conflicts are tracked through indexes, and `test/schema.test.ts` fails on an unindexed query.
 - Never call a provider inside an action. Return an effect, and write the action that records its answer.
-- Declare `needsAPerson` on every action: `defineAction` throws without it.
+- Declare `needsAPerson` and `mayRun` on every action, and `stepUp` where ADR 0016 asks for one. `defineAction` throws without `needsAPerson`.
+- Never pass a role in, or check who is asking in a route. The engine resolves the asker inside the transaction.
 - When an action gives up after three tries (503), retry it with the same idempotency key.
 
 ## The full detail
@@ -116,4 +153,5 @@ Reads are not actions. Making a page view an action would push every read throug
 - [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs): why reads aren't actions, and what the action log holds.
 - [Glossary: Changing anything](/reference/glossary/changing-anything): action, actor, reason, refusal, approval and action log.
 - [Engineering rules](/reference/engineering/agents): the route shapes and the `/v1/` public names.
-- `test/engine.test.ts`, `test/sponsors.test.ts`, `test/needs-a-person.test.ts` and `test/outbox.test.ts` in the pollen repo: each rule above as a test.
+- [How auth works](/engineering/security/auth): sign-in, the session cookie and the actor kinds.
+- `test/engine.test.ts`, `test/sponsors.test.ts`, `test/needs-a-person.test.ts`, `test/actors.test.ts`, `test/members.test.ts` and `test/outbox.test.ts` in the pollen repo: each rule above as a test.
