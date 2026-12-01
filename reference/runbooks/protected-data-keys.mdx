@@ -1,0 +1,23 @@
+---
+title: "Protected data keys"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#protected-data-keys) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Protected data (the verified identity) is AES-256-GCM ciphertext under keys only the app holds ([ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key)). Each environment has its own, set on its API and worker services as Render secrets, and Arjuna keeps a copy in `~/.config/pollen/<environment>-protected-keys.env`:
+
+- `POLLEN_DATA_KEYS`: `<version>:<base64 32 bytes>` pairs, comma-separated. The highest version encrypts; older ones only decrypt.
+- `POLLEN_BLIND_INDEX_KEY`: base64 32 bytes, never one of the data keys. Changing it changes every blind index, so it isn't rotated.
+
+A deployed process refuses to start without both. Local runs fall back to fixed development keys, which deployed environments refuse.
+
+Rotating the data key:
+
+1. Generate a key (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`) and append it as the next version, such as `1:<old>,2:<new>`, on the environment's API and worker. Update the local copy.
+2. Deploy, so both run with the new version.
+3. Run `node src/protected/reencrypt.ts` from the worker's shell. It re-encrypts every identity under an older version, through the access log as `job:reencrypt`, and logs how many. Run it again until it reports 0.
+4. Only then drop the old version from `POLLEN_DATA_KEYS`.
+
+Reading protected data by hand is not possible: the app role has no SELECT on protected columns, and `read_verified_identity` logs every read.
