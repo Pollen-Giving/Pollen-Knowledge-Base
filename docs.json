@@ -1,13 +1,41 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
+  "theme": "maple",
   "name": "Pollen Handbook",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#2F4A43",
+    "light": "#79B648",
+    "dark": "#1E3530"
   },
-  "favicon": "/favicon.svg",
+  "appearance": {
+    "default": "light",
+    "strict": true
+  },
+  "background": {
+    "color": {
+      "light": "#F7F6F2",
+      "dark": "#1B2725"
+    }
+  },
+  "fonts": {
+    "heading": {
+      "family": "Geist Serif",
+      "source": "/fonts/geist-serif.woff2",
+      "format": "woff2",
+      "weight": 400
+    },
+    "body": {
+      "family": "Geist",
+      "source": "/fonts/geist.woff2",
+      "format": "woff2",
+      "weight": 400
+    }
+  },
+  "logo": {
+    "light": "/logo/pollen-wordmark.png",
+    "dark": "/logo/pollen-wordmark.png"
+  },
+  "favicon": "/favicon.png",
   "navigation": {
     "tabs": [
       {

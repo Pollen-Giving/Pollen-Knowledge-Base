@@ -1,0 +1,16 @@
+/* Pollen tokens from Pollen-Giving/ui-kit (pollen-react-ui/src/theme/tokens.css). */
+:root {
+  --pollen-paper: #f7f6f2;
+  --pollen-ink: #1b2725;
+  --pollen-secondary: #5f6b67;
+  --pollen-border: #dedede;
+}
+
+body {
+  color: var(--pollen-ink);
+}
+
+h1, h2, h3 {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
