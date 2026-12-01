@@ -1,6 +1,70 @@
 ---
 title: "Tools"
-description: "The tools we use (Linear, Granola, GitHub, Render and the rest) and what each is for."
+description: "The tools we work in every day, what each is for, and how we sign in to them and keep passwords."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+These are the tools you'll use at Pollen, and what each one is for. Two rules cover all of them: **sign in with your Pollen email**, and **keep every password in 1Password**. Both come first, because they're how we keep Pollen's accounts in Pollen's hands.
+
+## Signing in: your Pollen email
+
+Your `@pollengiving.com` account is a Google Workspace account. It's your email, your calendar, and the identity you use for every work tool.
+
+- **Sign in to every work tool with your Pollen email.** Where a tool offers **Sign in with Google**, use it with your Pollen account. Where it doesn't, create the account with your Pollen email address.
+- **Never use a personal email for a work account.** An account under a personal address belongs to that person, not to Pollen: if they leave, or lose access, so does Pollen.
+- **Staff sign in to Pollen itself with Google too.** Operators will sign in to Pollen's own staff host with their Pollen Google account and then a passkey ([How auth works](/engineering/security/auth)), so your Pollen account matters inside the product as well as around it.
+
+## Passwords and secrets: 1Password
+
+Pollen keeps every password and secret in 1Password.
+
+- **Every work password lives in 1Password**, including any account that can't use Sign in with Google. Let 1Password generate it, so each one is long and used once.
+- **Shared accounts are shared through 1Password,** never by pasting a password to someone.
+- **Secrets never go in Slack, Linear, email, a document, a commit or a chat with an AI tool.** That includes API keys and tokens. If one ends up somewhere it shouldn't, treat it as exposed: replace it, and revoke the old one.
+- **Secrets the running system needs** go in the place built for them, not in 1Password alone: Render's environment settings for the app, and GitHub's secrets for workflows. See [Where it's all managed](/engineering/networking/where-its-managed).
+
+<Info>
+  Not written down yet: how 1Password is organized (which vaults exist and who can see each), who administers it, and whether two-step sign-in is required on every work account.
+</Info>
+
+## Everyone
+
+| Tool | What it's for |
+| --- | --- |
+| **Google Workspace** | Your `@pollengiving.com` email and calendar, and the account you sign in with everywhere |
+| **Google Drive** | Shared documents and spreadsheets, such as the shared drive for Product & Engineering |
+| **Slack** | Day-to-day conversation, and announcements |
+| **Linear** | Every piece of work, as an issue in the Pollen workspace. See [Workflow](/engineering/practices/workflow) |
+| **Granola** | Meeting notes, in the Pollen workspace |
+| **1Password** | Every password and secret, above |
+| **This handbook** | How Pollen works. Built on Mintlify, at `handbook.pollengiving.com` |
+
+## Engineering
+
+| Tool | What it's for |
+| --- | --- |
+| **GitHub** | Code, in the `Pollen-Giving` organization: `pollen` (the app) and `Pollen-Knowledge-Base` (this handbook). Changes reach `main` through a pull request |
+| **Claude Code** | Our coding agent, with Matt Pocock's skills for planning and building. See [How we plan](/engineering/practices/planning) and [Working with agents](/engineering/practices/working-with-agents) |
+| **Greptile** | Reviews every pull request on `pollen`. See [Code review](/engineering/practices/code-review#how-we-use-greptile) |
+| **Render** | Runs the API and the worker for staging, demo and prod. See [Render](/engineering/partners/render) |
+| **PlanetScale** | Pollen's Postgres database. See [PlanetScale](/engineering/partners/planetscale) |
+| **Better Stack** | Checks that each environment is up and pages someone when prod isn't. See [Incidents](/engineering/practices/incidents) |
+| **Squarespace** | Holds the `pollengiving.com` domain and its DNS. See [Domains and DNS](/engineering/networking/domains-and-dns) |
+
+The services the product itself depends on, such as the bank, WorkOS, Persona, Resend and Cloudflare, are on [Partners & vendors](/engineering/partners/overview).
+
+<Info>
+  Not written down yet: who to ask for access to each tool, and who administers it.
+</Info>
+
+## What to remember
+
+- Sign in to everything with your `@pollengiving.com` account, using Sign in with Google where you can.
+- Keep every password in 1Password, and share accounts through it, never in a message.
+- A secret pasted anywhere else is exposed: replace it and revoke the old one.
+- Work lives in Linear, code in GitHub, documents in Google Drive, and how things work here.
+
+## The full detail
+
+- [Where it's all managed](/engineering/networking/where-its-managed): every dashboard and setting behind Pollen's hosts and services.
+- [How auth works](/engineering/security/auth): how people sign in to Pollen itself.
+- [Partners & vendors](/engineering/partners/overview): the services the product depends on.
