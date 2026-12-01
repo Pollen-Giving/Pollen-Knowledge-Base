@@ -1,37 +1,27 @@
-> **First-time setup**: Customize this file for your project. Prompt the user to customize this file for their project.
-> If you can run shell commands, run `mint instructions` before any Mintlify task. It prints current guidance for this CLI version. Check it before:
-> - building automations, CI, or scripts for these docs (Mintlify has built-in automations, Autopilot, and CI checks)
-> - changing who can read the docs, publishing, custom domains, or AI and agent features (MCP, llms.txt, skill.md, assistant)
->
-> If `mint` is not installed or says "Unknown command", run `npx mint@latest instructions`.
-> For broader Mintlify product knowledge, install the Mintlify skill: `npx skills add https://mintlify.com/docs`
+# Pollen Handbook: agent guide
 
-# Documentation project instructions
+Run `npx mint@latest instructions` before any Mintlify task (automations, publishing, access, AI features).
 
-## About this project
+## What this is
 
-- This is a documentation site built on [Mintlify](https://mintlify.com)
-- Pages are MDX files with YAML frontmatter
-- Configuration lives in `docs.json`
-- Use the Mintlify MCP server, `https://mcp.mintlify.com`, to edit content and settings via MCP
-- Use the Mintlify docs MCP server, `https://www.mintlify.com/docs/mcp`, to query information about using Mintlify via MCP
+Pollen's internal handbook, built with Mintlify. Pages are MDX with `title` and `description` frontmatter. Navigation lives in `docs.json`: five tabs (Company, Product, Operations, Engineering, Decisions), each with sidebar groups. A new page needs an entry there.
 
-## Terminology
+## Sources of truth
 
-{/* Add product-specific terms and preferred usage */}
-{/* Example: Use "workspace" not "project", "member" not "user" */}
+The handbook explains in plain language and links out; it never restates a rule. The authorities live in the private `Pollen-Giving/pollen` repo:
 
-## Style preferences
-
-{/* Add any project-specific style rules below */}
-
-- Use active voice and second person ("you")
-- Keep sentences concise — one idea per sentence
-- Use sentence case for headings
-- Bold for UI elements: Click **Settings**
-- Code formatting for file names, commands, paths, and code references
+- `GLOSSARY.md`: the words. Use its terms and avoid the ones it lists under _Avoid_.
+- `docs/adr/`: the decisions. `decisions/` here is synced from there; never edit it here.
+- `AGENTS.md` and `docs/agents/`: the engineering rules.
 
 ## Content boundaries
 
-{/* Define what should and shouldn't be documented */}
-{/* Example: Don't document internal admin features */}
+- Customer conversations are out of scope for now.
+- Team syncs and recruiting calls stay out. A decision from a sync goes into the page it changes, or into an ADR.
+- Partner and vendor calls become evaluation notes under Engineering, Partners & vendors.
+- Investor conversations contribute only market and competitor insight, on Company, Market & competitors.
+
+## Style
+
+- Active voice, short sentences, sentence case headings.
+- Code formatting for file names, commands and paths.
