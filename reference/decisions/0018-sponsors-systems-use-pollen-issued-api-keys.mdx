@@ -25,5 +25,5 @@ Research: POL-85 (`research/machine-client-auth`).
 - **No expiry.** A key unused for 90 days opens a Case for the sponsor instead. Last use is recorded outside the action log, so routine reads don't flood it.
 - **Each key works in one environment.** Production refuses `pollen_test_` keys, and the sandbox refuses `pollen_live_` ones.
 - **The action log names the API client** by key id and label, along with the admin who issued it.
-- **A stolen key still can't move money alone.** Releasing a batch always needs a person's approval (decided on POL-91).
+- **A stolen key still can't move money alone.** Releasing a batch always needs a person, and the engine refuses it for an API client ([ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine)).
 - **The upgrade path,** if a sponsor's security review asks for it: short-lived or bound credentials (OAuth client credentials, mTLS or `private_key_jwt`). None of the vendors researched requires them, so they aren't built now.

@@ -20,7 +20,9 @@
       "reference/decisions/0015-the-database-is-reached-only-through-a-private-link",
       "reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey",
       "reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault",
-      "reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys"
+      "reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys",
+      "reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine",
+      "reference/decisions/0020-cloudflare-shields-every-public-host"
     ]
   }
 ]

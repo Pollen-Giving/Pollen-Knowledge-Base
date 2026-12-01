@@ -1,0 +1,26 @@
+---
+title: "0019: The dashboard and the public API are two front doors on one engine"
+---
+
+<Note>
+  Synced from [`docs/adr/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Large sponsors want to send grants from their own systems (Customer API map, POL-84), but we don't yet know enough to design that product, so its questions are paused. What we settle now is how a public API fits the foundation, so it can grow as features ship. The dashboard and the public API both call the same actions and reads, with the same rules, permissions and audit log. Each has its own routes, host, credential and rate limits. An action can be public with no screen, so the API can lead the dashboard. A read built for one page stays internal, so the dashboard can change freely.
+
+## Considered options
+
+- **One API, which the dashboard calls exactly as customers do** (Stripe's dashboard). Rules are written once, but every dashboard need becomes a public promise, and the contract slows the screens down.
+- **Two APIs: a public layer or service calling into Pollen like any client.** Each side moves freely, but rules and permissions are written twice and drift, a gap in one is a security hole, and there are two audit trails to reconcile.
+- **One engine, two front doors (chosen).** Rules are written once and both sides can move at their own pace. The cost: an action can't behave differently for the API than for the dashboard.
+
+## Consequences
+
+- **The public API is a versioned promise.** An action or read is internal unless it is marked public, with a stable public name. Its OpenAPI document is generated from the Zod schemas, and CI fails on a change that would break a public caller unless it comes with a new version.
+- **Credentials act for one party with one role.** Sponsors come first ([ADR 0018](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys)), but nothing assumes sponsors only.
+- **Needs a person.** An action that is two-person, approves an Approval, needs a step-up, or changes keys, members or transfer destinations declares that a person must run it. The engine refuses it for any other actor (API client, job, provider) with the stable code `needs_a_person`, and the actions catalogue prints the column. This is built with the engine, before any key exists.
+- **Two services from one image.** The dashboard runs on `app.`. The public API will run as a second Render service on `api.`, from the same image and database, so a flood of API calls can't slow the dashboard and each can be scaled or paused alone. Until the API launches there is no `api.` service, and `/v1/` isn't mounted anywhere.
+- **Each host accepts only its own credential.** `app.` takes session cookies with CSRF protection and refuses API keys. `api.` takes bearer keys only, ignores cookies, and allows no browser calls (no CORS).
+- **Rate limits differ by caller.** The dashboard limits per person and per IP on sign-in, step-up, factor resets and the vault field, as before. The public API limits per key, with separate read and write budgets set per role as constants, and tells the caller what is left. Both keep their counters in Postgres until traffic says otherwise.
+- **A request log per key** (time, route, status, refusal code, no bodies, kept 30 days) is built with the API, for sponsors and support. It is not part of the audit log.
+- **Bulk traffic is the shield's job** ([ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host)). The app never trusts the shield for who a caller is.

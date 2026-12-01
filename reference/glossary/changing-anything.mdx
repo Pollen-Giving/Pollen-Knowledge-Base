@@ -18,6 +18,14 @@ _Avoid_: Integration, bot, service account
 The secret Pollen issues to a sponsor so its system can act as an API client. It belongs to the sponsor, carries one role (grants or viewer, never admin), and works in one environment only.
 _Avoid_: Secret key, credential (as a defined term)
 
+**Dashboard**:
+Pollen's own screens, where people sign in and act for their sponsor, their nonprofit or Pollen. It may change at any time without notice.
+_Avoid_: Portal, web app, UI (as a defined term)
+
+**Public API**:
+The actions and reads Pollen promises to outside systems, under stable names and a version. Changing one in a way that breaks a caller needs a new version and notice. Everything not in it is internal.
+_Avoid_: External API, integration API, v1 (as a name for the whole)
+
 **Action**:
 A named change that someone (a person, a provider's answer, or a scheduled job) asks for. It is the only way anything in Pollen changes, and it either happens whole or not at all.
 _Avoid_: Command, mutation, operation
