@@ -3,7 +3,7 @@ title: "Outbox and inbox"
 description: "How Pollen talks to providers without calling them inside an action."
 ---
 
-Pollen depends on outside providers: the bank that holds Pollen accounts, identity checks, bank data, print-and-mail, sanctions screening and email. Every exchange with them takes one of two paths. Pollen asks through the **outbox**, and providers speak to Pollen through the **inbox**. Nothing a provider says changes Pollen except through an action, and nothing in a request handler or an action ever waits on a provider.
+Pollen depends on outside providers: the bank that holds Pollen accounts, identity checks, bank data, print-and-mail, sanctions screening and email. Every exchange with them takes one of two paths. Pollen asks through the **outbox**, and providers speak to Pollen through the **inbox**. Nothing a provider says changes Pollen except through an action, and nothing in a request handler or an action waits on a provider, with one exception: signing in.
 
 ## Why not just call the provider
 
@@ -45,6 +45,10 @@ The worker turns each event into an action keyed `inbox:<provider>:<event id>`. 
 <Note>
   **The code and ADR 0008 disagree.** The ADR says a webhook is "saved raw". The code saves only the stripped event, never the raw body, so the inbox holds no personal data, as the glossary requires.
 </Note>
+
+## The one exception: signing in
+
+A person signing in is waiting for their session, so they can't wait on the outbox. `POST /sign-in` (`src/api/sessions.ts`) calls the Sign-in provider interface to verify the code from WorkOS's sign-in, then runs the `signIn` action, which stays pure. It writes nothing unless WorkOS verified the code. Failed sign-ins arrive later as WorkOS events through the inbox. A guard test keeps every other route and every action from calling a provider (ADR 0008, amended by POL-69).
 
 ## Fakes, the contract suite and the guard
 
