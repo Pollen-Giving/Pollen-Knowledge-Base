@@ -55,8 +55,7 @@
             "pages": [
               "company/what-pollen-is",
               "company/mission",
-              "company/who-we-serve",
-              "reference/glossary"
+              "company/who-we-serve"
             ]
           },
           {
@@ -191,6 +190,18 @@
               "reference/engineering/issue-tracker",
               "reference/engineering/triage-labels",
               "reference/engineering/domain"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Glossary",
+        "icon": "book",
+        "groups": [
+          {
+            "group": "Glossary",
+            "pages": [
+              "reference/glossary"
             ]
           }
         ]
