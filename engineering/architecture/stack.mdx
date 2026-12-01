@@ -32,12 +32,12 @@ There are no `.js`, `.mjs`, `.cjs` or `.jsx` files. A guard test (`test/guards/n
 
 Postgres is the only store. The Drizzle schema in `src/database/schema.ts` is the one description of what is stored, and drizzle-kit generates the SQL migrations from it. See [Data model](/engineering/architecture/data-model).
 
-Zod checks what comes in at runtime. Its schemas are built from the Drizzle columns by drizzle-zod, so a column change flows through to the parameters an action accepts.
+Zod checks what comes in at runtime. Its schemas are built from the Drizzle columns by drizzle-zod, so a column change flows through to the parameters an action accepts. `addSponsor` builds its params with `createInsertSchema(sponsors, …)`, picking `name` and `rail`. Zod and drizzle-zod came in with the action engine, with their one-line reason in that commit.
 
-Hono serves HTTP. Routes mirror the catalogues of actions and reads: `POST /actions/<name>` and `GET /reads/<name>`. See [The action pattern](/engineering/architecture/action-pattern).
+Hono serves HTTP. `src/api/app.ts` serves `/health`, then a route for every action and read in the catalogues: `POST /actions/<name>` and `GET /reads/<name>`. See [The action pattern](/engineering/architecture/action-pattern).
 
 <Note>
-  The app is early. On `main` today the API serves only `/health`, the schema declares no tables yet, and Zod and drizzle-zod are not yet in `package.json`. The table above is the agreed stack the engine is being built on.
+  **What exists today.** Every tool in the table is in use. The API serves `/health`, `POST /actions/addSponsor` and `GET /reads/sponsor`, and the schema has two tables, `sponsors` and `action_log`. The `/v1/` public API and the OpenAPI document are not built yet. Until people sign in, the only asker a deployed app knows is a stubbed operator, by a shared secret (`POLLEN_STUB_OPERATOR_SECRET`) on local and staging; demo and prod answer every action with 401.
 </Note>
 
 ## Money, tests and hosting
@@ -46,7 +46,7 @@ Money is always integer cents in a `bigint` column, read into TypeScript as a nu
 
 Tests use Node's built-in runner, `node --test`. Any test that touches the database runs against real Postgres: a Docker container from `compose.yaml` locally, and a service container in CI. There is no in-memory stand-in. `npm run check` runs the same checks CI runs: Prettier, `tsc` and the tests.
 
-The API and the worker run on Render from one Docker image. The database is PlanetScale Postgres in us-east-1, reached only through a Render Private Link, so nothing outside Render can connect to it. The app connects as its own role, never as `postgres`.
+The API and the worker run on Render from one Docker image. The database is PlanetScale Postgres in us-east-1, reached only through a Render Private Link, so nothing outside Render can connect to it. The app connects as its own role, never as `postgres`, and that role's grants come from `pollen_app`, a role that can't log in (see [PlanetScale](/engineering/partners/planetscale)).
 
 ## What this means for your work
 
@@ -54,7 +54,7 @@ The API and the worker run on Render from one Docker image. The database is Plan
 - Don't add a library for a concern that already has one. If you add any dependency, give a one-line reason in the commit.
 - Store and pass money as integer cents. Never use a float for money.
 - Run `npm run check` before you push. It needs Docker, because tests run against real Postgres.
-- Expect not to reach the production database from your laptop. Its only routes are from Render.
+- Expect not to reach the production database from your laptop. Its only routes are from Render, apart from the break-glass steps in `docs/runbook.md` for an emergency.
 
 ## The full detail
 

@@ -43,7 +43,7 @@ A webhook is verified, saved raw to the append-only inbox, and acknowledged. A w
 Keeping the raw message means reconciliation always has the original to compare against.
 
 <Note>
-  The outbox and inbox are designed but not built yet. On `main` today the worker process starts and idles, and the outbox worker arrives with the outbox.
+  **What exists today.** The outbox and inbox are designed but not built. The action engine is built (`src/engine/engine.ts`), but an action's `apply` returns only edits and an answer: there is no effect type, no outbox or inbox table, and no webhook route. The worker process (`src/worker/main.ts`) starts and idles; the outbox worker arrives with the outbox. Pollen's fakes aren't built either: each provider interface is named in `src/environment.ts` with its mode (`fake`, `sandbox` or `live`) and the rules for each environment, and that is all so far.
 </Note>
 
 ## What this means for your work
@@ -51,7 +51,7 @@ Keeping the raw message means reconciliation always has the original to compare 
 - Never call a provider from an action or a request handler. Return an effect, and write the action that records its answer.
 - Put ids and provider tokens in an effect, never personal data or account numbers. The worker loads what it needs at send time, and those reads go in the access log.
 - Never assume one worker. Anything the worker does must be safe if a second worker is running.
-- Test against Pollen's fakes. They are stateful, steered by tests, and deliver signed webhooks through the real inbox route. Demo uses only fakes, and live keys are refused outside production.
+- Test against Pollen's fakes once they exist. They will be stateful, steered by tests, and will deliver signed webhooks through the real inbox route. Demo uses only fakes, and live keys are refused outside production.
 
 ## The full detail
 

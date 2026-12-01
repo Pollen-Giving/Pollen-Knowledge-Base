@@ -17,7 +17,7 @@ Two things follow:
 The link costs about 0.7 ms per query. In a test a query took about 2.6 ms over the link, against about 1.9 ms over the public route.
 
 <Info>
-  Not written down yet: how a person queries production. Until it is settled, the only way in is a temporary IP rule added in the PlanetScale dashboard and removed afterwards (ADR 0015).
+  Not built yet: a recorded way for a person to query production (POL-83, `requestProductionAccess`). Until then, `docs/runbook.md` has the break-glass steps: add your IP to the database's one IP rule with `pscale database ip-restriction update`, query with `pscale sql` (read-only by default), then put the rule back to private ranges only. PlanetScale allows one rule for every role, so while your IP is in it, the database is open to it for every role. See [Incidents](/engineering/practices/incidents).
 </Info>
 
 ## Roles
@@ -29,7 +29,7 @@ The app never connects as `postgres`. That role can bypass row-level security, w
 | `MIGRATION_DATABASE_URL` | The role that owns the tables | Run migrations (API pre-deploy only) |
 | `DATABASE_URL` | The app role | Run the app. Owns no tables, has no `BYPASSRLS`, is not a superuser |
 
-When a deployed API or worker starts, it checks that it connected as a role like that. If not, it refuses to start.
+The app role's grants all belong to `pollen_app`, a role that can't log in, because PlanetScale names each branch's login role differently. After the migrations, the pre-deploy command makes `DATABASE_URL`'s user a member of `pollen_app`, so a new or restored branch needs no hand step. When a deployed API or worker starts, it checks that it connected as a role like that, and a member of `pollen_app`. If not, it refuses to start.
 
 PlanetScale's pooler (port 6432) hands one server connection to many clients. A session-level setting can therefore leak to someone else's transaction. In a probe, one stray session `SET` let other transactions see another sponsor's rows. So Pollen sets who is asking only for one transaction at a time.
 
@@ -59,7 +59,7 @@ Staging and demo work the same way, with their own links.
 - Never connect the app as `postgres`, and never give the app role `BYPASSRLS` or ownership of a table.
 - Never use a session-level `SET` of a `pollen.` setting. Use `set_config(…, true)` inside the transaction; a guard test fails otherwise.
 - Index every predicate an action reads. Serializable transactions find conflicts through indexes, and an unindexed read conflicts with everything.
-- Don't expect to reach the database from your laptop. Local tests run against Postgres in Docker (`compose.yaml`).
+- Don't expect to reach the database from your laptop. Local tests run against Postgres in Docker (`compose.yaml`). In an emergency, follow the break-glass steps and close the IP rule as soon as you're done.
 - Follow `docs/runbook.md` step by step for a restore. Skipping the new link leaves prod unable to reach its data.
 
 ## The full detail
@@ -69,4 +69,4 @@ Staging and demo work the same way, with their own links.
 - [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): serializable actions and why every predicate needs an index.
 - [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): why disk encryption at PlanetScale isn't enough for protected data.
 - [Separating parties](/engineering/security/separating-parties): the handbook page on row-level security.
-- `docs/runbook.md` in the pollen repo: the exact restore steps.
+- `docs/runbook.md` in the pollen repo: the exact restore steps and break-glass commands.
