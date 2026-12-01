@@ -21,7 +21,7 @@ Hosted AuthKit offers only TOTP as a second factor. So Pollen builds its own sig
 
 **Step-up.** Some actions ask for a fresh second factor: changing the external account, changing members or roles, approving a batch, and resetting someone else's factors. WorkOS's tokens don't say whether MFA happened. So each step-up is Pollen's own action, and the engine refuses an action that needs one unless the last step-up is under 5 minutes old.
 
-**Email.** WorkOS's own emails are turned off. Its sign-in codes and invitations reach Pollen as events, and Pollen sends them through the outbox.
+**Email.** WorkOS's own emails are turned off. Its sign-in codes and invitations reach Pollen as events, and Pollen sends them through the outbox, by email through respond.io.
 
 **Audit.** A successful sign-in is an action in the request that creates the session. Failed sign-ins, factor changes and revoked sessions come from WorkOS's Events API through the inbox. Those events carry the person's email and IP address, so the adapter saves only the event id, type, WorkOS user id, outcome and time.
 

@@ -22,9 +22,11 @@ Pollen relies on outside companies to do what it can't do itself: hold bank acco
 | Render | Runs the API and the worker | Decided (ADR 0015) | [Render](/engineering/partners/render) |
 | PlanetScale | Postgres in AWS `us-east-1` | Decided (ADR 0015) | [PlanetScale](/engineering/partners/planetscale) |
 | Better Stack | Checks `/health` every minute and pages people | In use (`docs/runbook.md`) | [Incidents](/engineering/practices/incidents) |
+| respond.io | Sends Pollen's email: the `email` provider interface, including sign-in codes and invitations from WorkOS | In use | None yet |
+| Greptile | Reviews every pull request on the pollen repo and posts its findings | In use | [Code review](/engineering/practices/code-review#how-we-use-greptile) |
 
 <Info>
-  Not written down yet: which providers will do print-and-mail (mailed codes), sanctions screening and email. The interfaces exist in `src/environment.ts`, but no ADR names a provider for them.
+  Not written down yet: which providers will do print-and-mail (mailed codes) and sanctions screening. The interfaces exist in `src/environment.ts`, but no ADR names a provider for them.
 </Info>
 
 ## How Pollen talks to a provider

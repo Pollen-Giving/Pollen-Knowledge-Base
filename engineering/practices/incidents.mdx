@@ -51,8 +51,12 @@ Staging and demo work the same way, with their own links.
 - **Roll back** by deploying an earlier green commit through **deploy-production**. A migration that already ran stays in place. See [Deploys](/engineering/practices/deploys).
 - **Querying prod by hand** isn't settled. Until it is, the only way in is a temporary IP rule added in the PlanetScale dashboard and removed afterwards ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). `docs/research/production-access.md` on the `research/production-access` branch looks at recorded access paths. It is research, not a decision.
 
+## Who's in charge
+
+Arjun owns everything to do with incidents: leading the response while it happens, deciding what to do, and the follow-up afterwards. Arjun is also first on the prod escalation policy. If you notice something wrong and nobody has been paged, tell Arjun.
+
 <Info>
-  Not written down yet: who leads an incident, how and where it is communicated (internally, and to sponsors or nonprofits), severity levels, and a postmortem process.
+  Not written down yet: how and where an incident is communicated (internally, and to sponsors or nonprofits), severity levels, and a postmortem process. Arjun decides these.
 </Info>
 
 ## What this means for your work
