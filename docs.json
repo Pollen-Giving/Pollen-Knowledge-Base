@@ -197,14 +197,9 @@
       {
         "tab": "Glossary",
         "icon": "book",
-        "groups": [
-          {
-            "group": "Glossary",
-            "pages": [
-              "reference/glossary"
-            ]
-          }
-        ]
+        "groups": {
+          "$ref": "./reference/glossary-navigation.json"
+        }
       },
       {
         "tab": "Decisions",
