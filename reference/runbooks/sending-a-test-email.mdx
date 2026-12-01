@@ -1,0 +1,17 @@
+---
+title: "Sending a test email"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#sending-a-test-email) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+`sendTestEmail` proves the outbox end to end: the action queues an effect, the worker sends it through the environment's Email provider, and the answer comes back as `recordTestEmailAnswer`. Read its progress with `GET /reads/testEmail?id=<testEmailId>`: queued, then sent or declined, then delivered or bounced.
+
+```sh
+curl -X POST https://pollen-api-staging.onrender.com/actions/sendTestEmail \
+  -H "Authorization: Bearer $(cat ~/.config/pollen/staging-stub-operator-secret)" \
+  -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" -d '{}'
+```
+
+The worker reads the recipient from `POLLEN_TEST_EMAIL_RECIPIENT`, only when it sends: the address is never stored, queued or logged. Without it, the test email is declined with `test_email_recipient_missing`, which still shows the round trip. Staging and demo use the fake Email provider, so nothing leaves Pollen. Prod has no live Email adapter yet, so its worker leaves email effects pending (`worker.unserved` at start).

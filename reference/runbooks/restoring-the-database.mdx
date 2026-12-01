@@ -1,0 +1,17 @@
+---
+title: "Restoring the database"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#restoring-the-database) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+A point-in-time restore in PlanetScale **lands on a new host**, and the Private Link belongs to the host, so the existing link can't reach it ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). To bring prod up on a restored branch:
+
+1. Restore in PlanetScale, and note the new branch's private host (`aws-us-east-1-N.private-pg.psdb.cloud`) and its PrivateLink service name.
+2. In Render, create a **new Private Link** to that service name, limited to the prod environment (access can't be changed afterwards). This is dashboard-only and takes a few minutes.
+3. In both prod services, set the host in `DATABASE_URL` (and `MIGRATION_DATABASE_URL` on the API) to the new link's DNS name, the branch id in each role name to the restored branch's, and `DATABASE_TLS_SERVERNAME` to the new private host.
+4. Redeploy prod through **deploy-production** with the commit that is already live, and check that `/health` answers `ok`.
+5. Delete the old Private Link once nothing uses it.
+
+The same applies to staging and demo with their own links.

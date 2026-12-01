@@ -1,0 +1,27 @@
+---
+title: "Asking for an action on staging"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#asking-for-an-action-on-staging) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Until staff sign in (POL-72), a shared secret stands in for an operator, on staging only (`POLLEN_STUB_OPERATOR_SECRET`; Arjuna keeps a copy in `~/.config/pollen/staging-stub-operator-secret`). Demo and prod answer every action with 401.
+
+```sh
+curl -X POST https://pollen-api-staging.onrender.com/actions/addSponsor \
+  -H "Authorization: Bearer $(cat ~/.config/pollen/staging-stub-operator-secret)" \
+  -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" \
+  -d '{"name": "Example Foundation", "rail": "push"}'
+```
+
+Reads work the same way, as `GET /reads/<name>` with the params in the query string. The stubbed operator reads as Pollen, so it sees every sponsor; an id that doesn't exist is 404 "no such sponsor", exactly as another sponsor's would be once sponsors sign in (POL-69):
+
+```sh
+curl "https://pollen-api-staging.onrender.com/reads/sponsor?id=<sponsor id>" \
+  -H "Authorization: Bearer $(cat ~/.config/pollen/staging-stub-operator-secret)"
+```
+
+### Two-person actions
+
+A two-person action, such as `setSponsorRail`, is only proposed when asked for: it answers 202 with an `approvalId`, and nothing changes ([ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)). A different operator then approves it with `POST /actions/approve` and `{"approvalId": "…"}`, and the action runs as its proposer, with its guards checked again. The answer's `action` says whether it ran or was refused. `POST /actions/decline` declines it instead, and its proposer may decline their own to withdraw it. The stubbed operator can't approve its own proposals, so on staging this needs a real operator (POL-95).

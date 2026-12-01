@@ -1,0 +1,9 @@
+---
+title: "Paging"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#paging) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Better Stack checks `/health` on each environment's API every minute, from the US and the EU, for the word `ok`. A prod failure goes to the **Pollen API** escalation policy: it calls Arjuna first, then the whole team (Arjuna and Paul) after 10 minutes without an acknowledgement. Staging and demo failures send email and a push notification, never a call. Each person who can be paged takes a responder license; anyone who only watches joins as a Member, which isn't billed. `/health` answers 503 when the database doesn't answer within 3 seconds.

@@ -1,0 +1,17 @@
+---
+title: "The staff host"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#the-staff-host) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Operators sign in on each environment's staff service (`pollen-staff-<environment>`), never on the customer API (POL-72): Google with Pollen's Workspace account, then a passkey registered with Pollen. It is the same image with `POLLEN_DOOR=staff`, its own host and its own cookie. A customer session never works there, nor a staff session on the customer host.
+
+Setting one up:
+
+1. Add the staff service to `render.yaml` (POL-72 left it out until there is a Google OAuth client: the Blueprint auto-syncs, so adding it creates the service). Set its secrets: `DATABASE_URL` and `DATABASE_TLS_SERVERNAME` as the API's; `POLLEN_STAFF_DOMAIN` (Pollen's Workspace domain); `POLLEN_GOOGLE_CLIENT_ID` (a Google OAuth client whose authorized JavaScript origin is the staff host); and `POLLEN_STAFF_ORIGIN` (the staff host's `https://` origin, which passkeys are bound to: changing it means registering passkeys again).
+2. Add the service's id to the environment's deploy variable after the API's (`RENDER_SERVICES` for staging; `RENDER_PROD_SERVICES` and `RENDER_DEMO_SERVICES`), so it deploys after the API has migrated.
+3. Enrol the first operator from the staff service's shell: `node src/staff/enrol.ts someone@<Workspace domain>`. It prints a one-time code, good for 24 hours; give it to them directly. They sign in with that Google account, enter the code, and register a passkey. It refuses once any staff exist: after that, operators will enrol the next one as a two-person action with a second operator's approval ([ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)), which isn't built yet.
+
+Each operator may register a second passkey once signed in. Until Google's adapter exists, the staff host answers sign-in with 503 in staging and prod; the stubbed operator secret stays on the customer API in local and staging until then.

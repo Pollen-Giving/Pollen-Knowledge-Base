@@ -1,0 +1,31 @@
+---
+title: "Reaching the database by hand (break-glass)"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#reaching-the-database-by-hand-break-glass) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+PlanetScale lets in only private ranges, so nothing outside Render reaches the database, `pscale` included. Until POL-83 builds `requestProductionAccess`, an emergency query goes like this:
+
+1. Find your IP: `curl -s https://checkip.amazonaws.com`.
+2. Add it to the one IP rule, keeping the private ranges, and say who and why in the description. The rule's id is `q8ejoldz5oh8` (`pscale database ip-restriction list prod --org pollen`):
+
+   ```sh
+   pscale database ip-restriction update prod q8ejoldz5oh8 --org pollen \
+     --cidrs "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,&lt;your-ip>/32" \
+     --description "BREAK-GLASS OPEN: &lt;who>, &lt;why>, &lt;time>. Remove it."
+   ```
+
+3. Query with ephemeral credentials. They default to read-only; ask for more only if you must: `pscale sql prod <branch> --org pollen --query "…"`, or `pscale shell prod <branch> --org pollen`.
+4. **Close it** as soon as you're done, and check that `pscale sql` is refused again:
+
+   ```sh
+   pscale database ip-restriction update prod q8ejoldz5oh8 --org pollen \
+     --cidrs "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16" \
+     --description "Private ranges only: Render reaches PlanetScale through Private Links ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link))"
+   ```
+
+5. Note what you ran, and why, where the team will see it.
+
+PlanetScale allows one rule covering every role, so this opens the database to your IP for every role while it's open. Keep the window short.

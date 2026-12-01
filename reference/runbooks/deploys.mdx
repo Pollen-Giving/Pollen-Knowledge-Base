@@ -1,0 +1,13 @@
+---
+title: "Deploys"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#deploys) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+- **Staging** deploys itself: each push to `main` goes to staging once it is green on both `ci` and `gitleaks` (`deploy-staging.yml`).
+- **Prod and demo** deploy together by hand. Run **deploy-production** from the Actions tab on `main`, with the commit's full SHA or `main`. The first job checks that the commit is on `main` and green on both. Starting the run is the one approval: both jobs refuse anyone not in `productionDeployers` in `scripts/deploy.ts` (now only Arjun, `aiyer07`). Adding a deployer takes a pull request. GitHub offers an environment's required reviewers on a private repo only on Enterprise, which is why the check is ours.
+- **Migrations** run as each API service's Render pre-deploy command. If one fails, the deploy stops before going live and the old version keeps serving. Fix forward with a new migration; never edit one that has been committed.
+- **pollen_app.** The migrations grant everything to `pollen_app`, a role that can't log in, because PlanetScale names each branch's login role differently. After the migrations, the pre-deploy command makes `DATABASE_URL`'s user a member, so a new or restored branch needs no hand step. The API and worker refuse to start if their role isn't a member.
+- **Rolling back** is a deploy of an earlier green commit, through the same workflow. A migration that already ran is not undone by it.
