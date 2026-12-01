@@ -25,9 +25,10 @@ An action or read that can't go ahead comes back as a [refusal](/reference/gloss
 | --- | --- | --- |
 | 200 | `{ answer }` | Done, or a repeat of a done action with the same key and params |
 | 400 | `idempotency_key_missing` | No `Idempotency-Key` header, or one over 200 characters |
-| 401 | `sign_in_required` | No actor. On demo and prod, every action and read answers this until people sign in |
+| 401 | `sign_in_required` | No actor: no live session cookie and no stubbed operator's secret. On demo and prod, no one can sign in yet, so every action and read answers this |
+| 403 | `csrf_refused` | A cookie request that changes something, whose `Origin` doesn't match its `Host` |
 | 404 | `{ reasons }` | A `no_such_` reason: it doesn't exist, or it isn't the asker's to see. The two look the same on purpose |
-| 422 | `{ reasons }` | Refused: `invalid_params`, `needs_a_person`, `not_allowed`, `idempotency_key_reused`, or one of the action's own criteria |
+| 422 | `{ reasons }` | Refused: `invalid_params`, `needs_a_person`, `not_a_member`, `not_allowed`, `idempotency_key_reused`, or one of the action's own criteria |
 | 503 | `try_again` | The action conflicted on every try. Retry with the same key |
 
 Anything else, such as a 500, means the code threw. That is a bug, not a refusal.
@@ -36,7 +37,7 @@ Anything else, such as a 500, means the code threw. That is a bug, not a refusal
 
 Every action asked for writes one entry in the **action log**, done or refused, in the same transaction as its rows. It holds the action, the idempotency key, the actor, the params as checked (ids only, never personal data), the outcome, the reasons, the edits, the answer and `requested_at`. A refusal is logged with its reasons but writes no rows. `preview()` is never logged.
 
-The action log belongs to Pollen, so only Pollen's scope sees its rows. No read serves it over HTTP yet.
+Each entry is stamped with the party that asked, and that party can read it; Pollen's scope sees all of them. No read serves it over HTTP yet. A repeat is its own `repeated` entry, with `repeat_of` pointing at the original, and an invitee's address shows as `[personal]`.
 
 <Note>
   The access log and the audit log view are not built yet. See [Audit log](/engineering/security/audit-log).
@@ -47,7 +48,7 @@ The action log belongs to Pollen, so only Pollen's scope sees its rows. No read 
 - **`/health`** answers `ok` when the database answers within 3 seconds, and `503 database unreachable` when it doesn't. Better Stack checks it every minute on each environment.
 - **Render's logs** for each service. Each line is one JSON object with ids, names, counts and codes only. The API writes `api.listening`. The worker writes `worker.unserved` (the interfaces it has no adapter for), `worker.started` (what it `sends` and `receives`), `worker.listening`, then one line per effect or event (`outbox.answered`, `outbox.declined`, `outbox.unavailable`, `outbox.dead`, `inbox.handled`, `inbox.pending`, `inbox.dead`), `worker.error` if a loop fails, and `worker.stopped`. A process that won't start prints `Refusing to start:` and every reason.
 - **The deploy workflows** in GitHub Actions say which commit went where, and why a deploy stopped. A failed migration stops the deploy, and the old version keeps serving.
-- **Staging** takes actions and reads with the stubbed operator's secret. `docs/runbook.md` has the `curl` commands. Demo and prod can't be asked anything yet.
+- **Staging** takes actions and reads with the stubbed operator's secret. `docs/runbook.md` has the `curl` commands. Demo and prod can't be asked anything yet: their only Sign-in provider is the fake (demo) or none (prod).
 
 <Info>
   Not written down yet: Render's logs aren't streamed anywhere, and there is no error tracking. `docs/research/alerting.md` on the `research/alerting` branch compares options. It is research, not a decision.
@@ -75,6 +76,22 @@ To reproduce any of this, use `emailSetup()` in `test/support/outbox.ts`: a fres
   Not written down yet: how to re-send a dead effect or re-run a dead inbox event. Neither the code nor the runbook provides a way.
 </Info>
 
+## A member's sign-in, or a 401 or 403
+
+Sign-in and the session check are in `src/api/sessions.ts` and `src/api/askers.ts`. Work down the request:
+
+- **`POST /sign-in` answers 403 `csrf_refused`.** The request's `Origin` host isn't its `Host`. The route checks this before anything else.
+- **400 `sign_in_code_missing`.** The body has no `code`, or it is over 500 characters.
+- **401 `sign_in_failed`.** WorkOS didn't verify the code, and nothing was written. WorkOS's `authentication.failed` event later lands in the inbox, and the action log holds a refused `signIn` for it. On staging and demo the fake WorkOS issues no codes, so every sign-in ends here.
+- **503 `sign_in_unavailable`.** No Sign-in adapter (prod, until the live WorkOS adapter exists), or WorkOS was unavailable.
+- **401 `sign_in_required` on a later request.** No `pollen_session` cookie, a token that isn't 43 URL-safe characters, a session that is revoked or past its 12 hours, or a `Pollen-Member` header that isn't a uuid. The session table keeps only the token's SHA-256, so to find the row, hash the cookie's token: `sessions.token_hash`, then `revoked_at` and `expires_at`. A `revokeSession` entry in the action log means WorkOS revoked it; a `signOut` entry means the person signed out.
+- **403 `csrf_refused` on an action or on sign-out.** Every cookie request to `/actions/…` and `/sign-out` needs a matching `Origin`. Reads (`GET`) don't. A `curl` with a cookie must send `Origin` itself.
+- **422 `not_a_member`.** The `Pollen-Member` id isn't the person's, or the member isn't `active` (removed, or still invited). The engine reads the row inside the transaction, so a removed member is refused on their very next request. `GET /reads/memberships`, without the header, lists the person's teams.
+- **422 `not_allowed`.** The asker's kind or role isn't in the action's `mayRun`: a viewer asking for `inviteMember`, or a person acting as no one asking for a team's action. The sentence names who they were, such as "A sponsor viewer can't ask for inviteMember."
+- **An invited member never joins.** Follow the member's effects: `memberInvitation` (WorkOS), answered by `recordMemberInvitation`, then `memberInvitationEmail` (Pollen's email). The member joins only when WorkOS's `invitation.accepted` reaches the inbox and `recordMemberJoined` runs; Pollen never matches a person by email. A declined invitation removes the member.
+
+To reproduce, use `membersSetup()` in `test/support/members.ts`: the app with the fake WorkOS and the fake Email provider, a worker, and helpers that play a person in the browser (`signIn`, `act`, `read`, `sponsorWithAdmin`, `invitedAndJoined`). `test/members.test.ts` and `test/actors.test.ts` have a test for each case above.
+
 ## Reaching the database by hand
 
 Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)), and there is no recorded way in until POL-83 builds `requestProductionAccess`. The break-glass steps in `docs/runbook.md` (summarised in [Incidents](/engineering/practices/incidents)) open the database to your IP, for every role, until you close the rule again. A test that reproduces the bug tells you more, and opens nothing.
@@ -94,6 +111,8 @@ Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([AD
 | A test fails | `node --test` on that file, with `npm run db:up` |
 | An action is refused | The reason codes in the response, then the action log |
 | A read returns 404 | The scope it ran as: someone else's row looks like no row |
+| A member gets 401 or 403 | The cookie's session row, the `Pollen-Member` header, and `Origin` |
+| A member gets `not_a_member` | Their member row's `state` and `person_id` |
 | 503 `try_again` | Indexes on what the action reads |
 | An effect stays pending | `worker.unserved`, then `outbox.unavailable` lines |
 | A test email never reaches `sent` | Its `testEmail` read, then the worker's logs |

@@ -19,7 +19,7 @@ Render already runs on Cloudflare, and it supports a Cloudflare-proxied custom d
 | The staff admin host | Operators' sign-in and screens | From its first deploy |
 | `api.` | The public API, as a second Render service | When the public API exists |
 
-The handbook (on Mintlify) and the website and other hosts on Vercel are not part of this decision.
+The handbook (on Mintlify) is not part of this decision. The website and the other hosts on Vercel aren't either, but the plan is to move them to Render behind Cloudflare too, which would put every Pollen host behind this shield. See [How traffic flows](/engineering/networking/overview#the-website-and-other-vercel-hosts).
 
 ```mermaid
 flowchart LR

@@ -22,12 +22,29 @@ The rules that hold on both sides:
 
 - **A new admin counts only once an operator approves.**
 - Adding or removing a member, or changing a role, asks for a fresh second factor.
-- Removing a member takes effect at once.
+- A team always keeps at least one active admin: the last one can't be removed or made a grants member or viewer.
+- Removing a member takes effect at once: their very next request is refused, even if they are still signed in.
 - In a two-person action, the person who proposes can never be the one who approves.
 
 <Info>
   Not written down yet: exactly what grants members, finance members and viewers may each do.
 </Info>
+
+## Adding someone to a team
+
+**Example.** Dana, an admin at a donor-advised fund, wants her colleague Sam on the team as a grants member. She enters Sam's email address and picks the role.
+
+1. Pollen records Sam as invited, with that role, and asks WorkOS to let Sam's address sign in.
+2. Pollen sends Sam the email itself. WorkOS's own emails are turned off.
+3. Sam signs in with that address. WorkOS tells Pollen that Sam accepted, and only then does Sam join the team. If this is Sam's first time, Pollen adds Sam as a person too.
+
+Pollen never joins someone to a team just because an email address matches. The join comes only from WorkOS confirming that the person invited is the person who signed in. The address is kept only until Sam joins, and never appears in Pollen's records of what happened.
+
+An admin can change a member's role, or remove a member, at any time. Removing someone who hasn't joined yet cancels their place before they ever sign in. A person who belongs to several teams sees all of them after signing in, and chooses which one to act for.
+
+<Note>
+  **Built so far:** inviting, joining, changing roles and removing, for sponsor teams, run by a sponsor's admins. Still to come: nonprofit teams, the fresh second factor these steps ask for, an operator's approval for a new admin, and the screens themselves.
+</Note>
 
 ## Signing in
 
@@ -49,6 +66,8 @@ Large sponsors want to send grants from their own systems. Such a system acts fo
 - Person: one human. Member: that person's place on one team, with a role. Never say user or seat.
 - Sponsor roles are admin, grants member and viewer. Nonprofit roles are admin, finance member and viewer.
 - A new admin counts only once an operator approves.
+- A team always keeps at least one active admin.
+- A member joins only when WorkOS confirms the invited person signed in, never by matching an email.
 - An operator is never a member.
 - An API client acts for one sponsor with one role, and can never release a batch alone.
 

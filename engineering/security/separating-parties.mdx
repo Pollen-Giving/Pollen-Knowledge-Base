@@ -6,7 +6,7 @@ description: "How the database alone keeps one party's data from another."
 Many sponsors and nonprofits share one Pollen database. One sponsor must never see another sponsor's grants, and a sponsor must never see a nonprofit's external account. In Pollen, only Postgres enforces that, through row-level security. Application code never filters rows by party, so you will never write "where sponsor = …" yourself. The database itself is also locked down: it is reached only through a private link, and the app connects as its own role.
 
 <Note>
-  **What exists today.** All of this page is built for the five tables so far: `sponsors`, owned by the sponsor, and `action_log`, `outbox`, `inbox` and `test_emails`, which are Pollen-only. Sponsors can't sign in yet (POL-69), so in a deployed app the only asker is a stubbed operator, who asks as Pollen. Tests ask as sponsors to prove the separation. No nonprofit-owned or shared table exists yet, and there are no cross-sponsor functions.
+  **What exists today.** All of this page is built for the eight tables so far: `sponsors`, owned by the sponsor; `people` and `sessions`, owned by a person; `sponsor_members`, shared by a team and its person; `action_log` and `outbox`, shared and stamped with the party that asked; and `inbox` and `test_emails`, which are Pollen-only. Members sign in since POL-69, but the Sign-in interface has only its fake so far, so in a deployed app the only working asker is still a stubbed operator, who asks as Pollen. Tests ask as two sponsors and two people to prove the separation. No nonprofit-owned table exists yet, and there are no cross-sponsor functions.
 </Note>
 
 ## One rule in one place
@@ -25,21 +25,38 @@ Every table has one of five owners:
 
 - **A sponsor** owns it.
 - **A nonprofit** owns it. A sponsor never sees a nonprofit's external account or ledger.
-- **Shared** by a grant's sponsor and its nonprofit, such as grants and payments.
+- **Shared** by two or more parties: a grant's sponsor and its nonprofit, such as grants and payments, or a team and its person, such as a member row.
 - **A person** owns it, such as their sessions and factors, so a signed-in person can see their own before acting for any team.
 - **Pollen-wide**, such as organization records. Only Pollen sees these rows.
 
-The code has every owner but the person today (`src/database/owners.ts`). The person owner arrives with member sign-in (POL-69).
+The code has all five (`src/database/owners.ts`). `people` and `sessions` are owned by a person. `sponsor_members` is shared by the team and its person, so a team sees all its members and a person sees every team they belong to:
 
-Pollen staff, scheduled jobs and providers' answers are a third kind of asker that the policies allow: they ask as Pollen and see everything. The worker and the inbox route, which touch the outbox and inbox outside the engine, also ask as Pollen, through `withScope` in `src/database/scope.ts`. Separation is not permissions: whether a member may approve a batch is checked in the action, not by RLS.
+```ts
+...ownedBy(
+  { kind: "shared", sponsor: t.sponsorId, person: t.personId },
+  { readOnly: ["person"] },
+),
+```
+
+**Read-only parties.** `readOnly` turns a party's policy into `for select`. A person reads their own `people` row and their member rows but can't change them; only the team's admins change a member, acting as the sponsor. Signing in adds the person, through its own `signing_in` policy.
+
+**Stamped tables.** `action_log` and `outbox` are shared across sponsor, nonprofit and person, with `{ stamped: true }`. Each row is stamped with the party that asked, and each party only reads its own. Anyone who says who they are may insert, but the restrictive policy `stamped_by_asker` makes the stamps equal the asker exactly, so no party can write a row into another party's view, or an unstamped one that only Pollen would see.
+
+**Signing in and the session check** get narrow scopes of their own. `signing_in:<WorkOS user id>` sees, and may add, only the person with that WorkOS user id and their new session. `session:<token hash>` sees only the session row with that hash, which is how every cookie request is checked before anyone acts.
+
+Pollen staff, scheduled jobs and providers' answers are another kind of asker that the policies allow: they ask as Pollen and see everything. The worker and the inbox route, which touch the outbox and inbox outside the engine, also ask as Pollen, through `withScope` in `src/database/scope.ts`. Separation is not permissions: whether a member may approve a batch is checked in the action, not by RLS.
 
 ## Telling the database who is asking
 
-At the start of every transaction the engine sets `pollen.scope` with `set_config('pollen.scope', …, true)` (`src/database/scope.ts`). The `true` makes it last only for that transaction. The value is `pollen`, `sponsor:<id>` or `nonprofit:<id>`. When no one is asking, the scope is empty, and an empty or missing scope sees no rows, never everything. Actions ask as their actor; reads run in a read-only transaction as whoever asked over HTTP.
+At the start of every transaction the engine sets `pollen.scope` with `set_config('pollen.scope', …, true)` (`src/database/scope.ts`). The `true` makes it last only for that transaction. The value is `pollen`, `sponsor:<id>`, `nonprofit:<id>`, `person:<id>`, `signing_in:<WorkOS user id>` or `session:<token hash>`. When no one is asking, the scope is empty, and an empty or missing scope sees no rows, never everything. Actions ask as their actor; reads run in a read-only transaction as whoever asked over HTTP.
+
+A person acting as a member starts the transaction as `person:<id>`. The engine reads their member row as the person, and only once it is theirs and active does it switch the same transaction to `sponsor:<id>`. So the team's rows are never visible to a person who isn't an active member of it.
 
 This matters because PlanetScale's pooler hands one server connection to many clients. In a probe (POL-43), one stray session-level `SET` let 20 of 120 transactions see another sponsor's rows. Transaction-local settings never leaked.
 
 If a person asks for another party's row, they get "no such …", which doesn't reveal that it exists. `GET /reads/sponsor` for another sponsor's id answers 404 `no_such_sponsor`, exactly as for an id that doesn't exist.
+
+**The tests that keep it honest** (`test/security/isolation.test.ts`, on real Postgres): every table in the schema declares an owner; every table in the database is declared, with RLS enabled and forced; the live policies in `pg_policies` are exactly the declared ones, by name, command and kind (permissive or restrictive); and, for every table, each of two sponsors and two people sees exactly its own rows. Further tests check that no party can write a stamped row for another, that a person can't change their member rows, that a session can be ended but never extended, and that signing in sees only the verified person and a cookie only its session.
 
 ## Locking down the database itself
 
@@ -57,7 +74,7 @@ If a person asks for another party's row, they get "no such …", which doesn't 
 
 ## What this means for your work
 
-- Never filter by sponsor or nonprofit in application code. Declare the table's owner in the schema.
+- Never filter by sponsor, nonprofit or person in application code. Declare the table's owner in the schema, with `readOnly` for a party that may only read its rows.
 - Never set a `pollen.` setting with plain `SET` or `set_config(…, false)`. A guard test fails on it.
 - In tests, always say who you act as, through the helper. A query that doesn't throws.
 - If a rule must see across sponsors, add a narrow database function that returns only a total, count or yes/no.
