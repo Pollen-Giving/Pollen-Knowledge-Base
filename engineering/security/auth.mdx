@@ -29,7 +29,7 @@ Three kinds of actor sign in, each in a different way. Keeping the paths apart m
 | --- | --- | --- |
 | Sponsor or nonprofit member | WorkOS sign-in, then a second factor (or the sponsor's SAML) | Their member role on that team, step-up, and the sponsor's or nonprofit's rows |
 | Operator | Google Workspace, then a Pollen passkey | The operator role, a second operator's approval for money actions; sees every row |
-| API client | A Pollen-issued API key, optionally limited to listed IP addresses | The key's one role (`grants` or `viewer`) and its one sponsor's rows; releasing a batch still needs a person |
+| API client | A Pollen-issued API key, optionally limited to listed IP addresses | The key's one role (`grants` or `viewer`) and its one sponsor's rows; releasing a batch needs a person, and the engine refuses it for an API client |
 
 ## In technical terms
 
