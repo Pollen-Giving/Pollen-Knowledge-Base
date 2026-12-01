@@ -1,0 +1,27 @@
+---
+title: "Outside providers"
+---
+
+<Note>
+  Synced from [`GLOSSARY.md`](https://github.com/Pollen-Giving/pollen/blob/main/GLOSSARY.md#outside-providers) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+**Provider**:
+An outside company Pollen depends on to do or check something: the bank holding Pollen accounts, identity checks, bank data, print-and-mail, sanctions screening, email. Pollen asks a provider only after an action has happened, and the provider's answer comes back as a new action.
+_Avoid_: Vendor, integration, partner (reserved for the bank partner)
+
+**Provider interface**:
+What Pollen asks one kind of provider, in Pollen's own words, so that one provider of that kind can replace another without the rest of Pollen noticing.
+_Avoid_: Seam, rail, adapter (an adapter is one provider's side of the interface)
+
+**Vault**:
+The provider that holds what only the bank needs (the control person's Social Security number, and any document the bank asks for) and passes it to the bank, so Pollen never sees it. Pollen holds only a token for it.
+_Avoid_: Tokenizer, safe, secure storage
+
+**Outbox**:
+The calls to providers that actions have asked for. Each is made only after its action has happened, and names the action that will record the provider's answer.
+_Avoid_: Queue, job queue
+
+**Inbox**:
+Where every message a provider sends Pollen on its own, such as a webhook, is kept before it changes anything. Each message then becomes an action. The inbox never holds personal data.
+_Avoid_: Webhook log, event store

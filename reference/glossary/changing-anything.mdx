@@ -1,0 +1,43 @@
+---
+title: "Changing anything"
+---
+
+<Note>
+  Synced from [`GLOSSARY.md`](https://github.com/Pollen-Giving/pollen/blob/main/GLOSSARY.md#changing-anything) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+**Actor**:
+Who asked for an action: a person (acting as one of their members, as an operator, or as no one in particular), an API client, a provider's answer, or a scheduled job.
+_Avoid_: User, principal, caller
+
+**API client**:
+A sponsor's own system acting for that sponsor through Pollen's API, with one role, identified by the API key it presents.
+_Avoid_: Integration, bot, service account
+
+**API key**:
+The secret Pollen issues to a sponsor so its system can act as an API client. It belongs to the sponsor, carries one role (grants or viewer, never admin), and works in one environment only.
+_Avoid_: Secret key, credential (as a defined term)
+
+**Action**:
+A named change that someone (a person, a provider's answer, or a scheduled job) asks for. It is the only way anything in Pollen changes, and it either happens whole or not at all.
+_Avoid_: Command, mutation, operation
+
+**Reason**:
+A plain sentence saying why an action was refused, or why a decision came out as it did.
+_Avoid_: Error, failure code
+
+**Refusal**:
+An action that was asked for and didn't happen because at least one reason stood in its way. It is recorded like any other action.
+_Avoid_: Rejection (reserved for what a nonprofit never sees), error
+
+**Approval**:
+A second, different person's go-ahead for an action that needs two people, such as releasing a batch or lifting a Pollen hold. Until it is given, the action is only proposed.
+_Avoid_: Countersignature, sign-off (an operator's sign-off is evidence on a claim)
+
+**Case**:
+Something a person must look at and settle: a claim in Review, an unmatched deposit, a return, a fraud flag, a question, a request from the bank, or a decision waiting on a sponsor. Each case says whether Pollen or the sponsor must act. A case about unusual activity reported to the bank is seen only by Pollen staff.
+_Avoid_: Ticket, issue, exception, task
+
+**Action log**:
+The permanent record of every action asked for: who asked, what changed or why it was refused, and when.
+_Avoid_: Event log, history

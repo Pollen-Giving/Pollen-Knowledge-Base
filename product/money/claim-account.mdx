@@ -1,8 +1,61 @@
 ---
 title: "The claim account"
-description: "The claim account as evidence, and where money is allowed to leave to."
+description: "A claim's external account as evidence, and the transfer destinations that are the only place money can leave to."
 ---
 
-**Sources of truth:** [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations)
+When a person claims a nonprofit, they usually connect the nonprofit's existing bank account, its **external account**. That account does two separate jobs. On the claim, it is **evidence** that the nonprofit is real and that this person can act for it. After verification, it becomes the nonprofit's first **transfer destination**: a place money may leave the Pollen account to. Pollen keeps these two jobs apart on purpose, and the rules for changing where money goes follow from that.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## The account as evidence
+
+A bank sign-in that shows the nonprofit owns the account is the strongest proof a claimant can act for it. It is the default fast track. A bank-data provider (Plaid or similar) reads the account: who owns it and its history. It never moves money. If the account belongs to someone other than the nonprofit, the claim lands in **Blocked**. A claimant who can't connect a bank can take the slow path, where a code posted to the nonprofit's address on record stands in for it.
+
+Evidence is never edited. A bank change later on doesn't touch the claim at all.
+
+## Where money can leave to
+
+Money leaves a Pollen account only to an active transfer destination. Each destination has its own evidence that the nonprofit owns it. The external account on the verified claim becomes the first one automatically. Every **transfer out** names exactly one active destination, and it can move only the **available balance**: the part of the balance the bank lets the nonprofit move now.
+
+The bank doesn't enforce this rule. Pollen does.
+
+## Changing the bank account
+
+Pollen controls every change to where a nonprofit's money can go. This is **bank-change control**. Adding a destination works like this:
+
+<Steps>
+  <Step title="Propose">
+    One of the nonprofit's admins proposes a new destination. That places a change **hold** on the nonprofit: payments to it stop until the hold is lifted.
+  </Step>
+  <Step title="Show ownership">
+    The new account needs its own evidence that it is in the nonprofit's name. An email alone can never add a destination.
+  </Step>
+  <Step title="Second admin approves">
+    A different admin of the nonprofit approves. Only then does the destination become active.
+  </Step>
+</Steps>
+
+A destination can later be retired. Adding one opens no new claim: a claim proves who acts for the nonprofit, not where its money goes.
+
+**A change made at the bank pauses the account.** If someone changes the account directly at the bank, outside Pollen, the Pollen account is paused, so no money can leave it. Resuming it is a money action that takes two operators.
+
+_Example:_ a food bank switches banks. Its finance lead, an admin, proposes the new account in Pollen. A hold stops new payments to the food bank. She connects the new account, which shows the food bank as owner, and the executive director, the other admin, approves. The new destination is active, and the old one can be retired.
+
+<Info>
+  Not written down yet: how a nonprofit verified through the slow path, without a connected bank, gets ownership evidence for its first transfer destination; and what a nonprofit with only one admin does to add a destination. The planned nonprofit app strongly prompts every nonprofit to add a second admin for this reason.
+</Info>
+
+## What to remember
+
+- The claim's external account is evidence. Transfer destinations are where money may go. They are separate things.
+- Money leaves a Pollen account only to one active transfer destination, and only from the available balance.
+- A new destination needs ownership evidence and a second admin. Proposing one places a hold.
+- A bank change never reopens or changes a claim.
+- A change made directly at the bank pauses the Pollen account.
+
+## The full detail
+
+- [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): why the evidence account and transfer destinations are separate, and the destination lifecycle.
+- [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval): how two-person approvals work.
+- [Glossary: Money](/reference/glossary/money): external account, transfer destination, transfer out, hold, available balance.
+- [Glossary: Verifying](/reference/glossary/verifying): claim, evidence, mailed code, Blocked.
+- [Claims](/product/grant-flow/claims) and [Two-person approvals](/product/trust-and-safety/two-person-approvals): related product pages.
+- The MVP feature list (pollen-mvp-features sheet, rows F-A3, F-A11, F-A14, F-D2): what the pilot plans to build.

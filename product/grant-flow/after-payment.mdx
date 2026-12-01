@@ -1,6 +1,63 @@
 ---
 title: "After payment"
-description: "What happens once a grant is paid: records, notices and follow-up."
+description: "What happens once a grant's deposit lands: grants marked arrived, what each side sees, returns, sponsor decisions and reconciliation."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+A grant isn't done when it is released. It is done when its deposit lands in the nonprofit's Pollen account and is matched to the payment that carried it: a matched deposit is the only thing that shows a grant arrived. This page covers what happens from that moment on, what the nonprofit and the sponsor each see, what happens when money comes back, and how Pollen checks every day that the books and the bank agree.
+
+## Grants marked arrived
+
+When a deposit is matched to its payment, every grant in that payment is marked arrived. A deposit that can't be matched goes to a person as a case. Pulled money lands at once, but the nonprofit can move it only once the bank's hold ends (its 2-day return window). After that, the nonprofit can send money out of its Pollen account, but only to one of its transfer destinations, the first of which is the external account on its verified claim.
+
+## What each side sees
+
+The MVP feature list plans these views for the pilot.
+
+**The nonprofit** gets emails when a grant is on its way, when it has arrived, and when action is needed. In Pollen it sees:
+
+- **Grant detail**, showing only what the donor chose to share. Anonymous grants are labelled plainly, the purpose is shown, and there is guidance not to issue a tax receipt.
+- **Deposit detail**, listing every grant inside each deposit, with a total that matches the bank deposit.
+- **A CSV export**, again with only the fields the donor allowed.
+- **"Question about this?"** on every grant and deposit, which sends the question to Pollen support with the context attached.
+
+The donor's sharing fields are protected data: stored encrypted, with every read recorded.
+
+**The sponsor** sees a list of its batches with dollar totals, can search its grants by its own grant ID, EIN or name, and can export the evidence behind one grant or a whole batch: what was checked, the result, the source, the time and the rules version. A sponsor has a grant history, not a balance: Pollen never holds its money. A sponsor can also read the audit log about its own data.
+
+## Returns, reversals and decisions
+
+Sometimes money comes back.
+
+- **A returned debit (pull).** The payment's grants go back to released but not arrived. The sponsor gets a case, and the nonprofit is told. Where the payment can be tried again, that takes a new two-person release. Some return reasons switch the sponsor to push until Pollen clears it.
+- **A late return.** If a debit comes back after the bank's hold has ended, it is Pollen's loss, never the nonprofit's. Pollen pays the same amount into the nonprofit's Pollen account from its own operating account and recovers it from the sponsor.
+- **A reversal (push).** A sponsor's bank may reverse a deposit made in error within 5 banking days. That reopens its grants and alerts the sponsor and the nonprofit.
+
+A case always says whether Pollen or the sponsor must act. The MVP feature list plans a list of decisions waiting on the sponsor: returns, grants held over the new-account limit, unverified nonprofits past the release date, and payments that haven't landed after a set number of banking days. After a return, the sponsor decides and operations carries it out. There are no refunds to sponsors.
+
+<Info>
+  Not written down yet: how many banking days a payment may take before it becomes a sponsor decision.
+</Info>
+
+## Reconciliation
+
+Every day, reconciliation checks two things: that each nonprofit's ledger matches the bank, and that every payment in each sponsor's grant history is matched to a deposit. The MVP feature list also plans a daily check that every payment equals its grants and that no fee ever touches a nonprofit. Pollen pays the bank's debit and return fees itself. Before the pilot batch, the plan is five clean days in a row on every Pollen account.
+
+## What to remember
+
+- Only a matched deposit shows that a grant arrived.
+- A nonprofit sees only the donor fields the donor allowed, and is told not to issue a tax receipt.
+- A late return is Pollen's loss, never the nonprofit's.
+- Nothing is resent automatically after a return: trying again takes a new two-person release.
+- Reconciliation runs daily: every ledger against the bank, every payment against a deposit.
+
+## The full detail
+
+- [Glossary: Money](/reference/glossary/money): deposit, ledger, available balance, grant history, transfer destination, reconciliation.
+- [Glossary: Changing anything](/reference/glossary/changing-anything): case, approval.
+- [Glossary: Seeing anything](/reference/glossary/seeing-anything): protected data, audit log.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): returns, late returns and fees.
+- [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): ledgers, grant histories and reconciliation.
+- [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): transfer destinations.
+- [Reconciliation](/product/money/reconciliation) and [Banking days](/product/money/banking-days).
+- [Protected data](/engineering/security/protected-data) and [Audit log](/engineering/security/audit-log): the technical side.
+- The MVP feature list (pollen-mvp-features sheet, rows F-C2, F-C5 to F-C8, F-D3 to F-D7, F-E1 to F-E5, M-C3).

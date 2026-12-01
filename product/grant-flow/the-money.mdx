@@ -1,8 +1,75 @@
 ---
 title: "The money"
-description: "How a grant's money moves into the nonprofit's account."
+description: "Batches, release by two people, the release gate, and how each payment moves into the nonprofit's own account."
 ---
 
-**Sources of truth:** [Glossary: Money](/reference/glossary#money), [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account), [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment)
+This page follows the money from a sponsor's upload to the deposit in a nonprofit's Pollen account. Two rules shape everything here. Pollen never holds sponsor money: each payment goes from the sponsor's external account straight into the nonprofit's own account. And no grant goes without passing the release gate, approved by two different people at the sponsor.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## From upload to release
+
+A sponsor uploads a batch: a set of grants it releases together, with one approval. Each accepted line of the upload is one grant. A sponsor's own systems can send grants too, using an API key Pollen issues, but a key can never release a batch on its own: releasing always needs a person. The MVP feature list plans a validation report with errors per line, and a double-pay guard so that uploading the same file twice pays nobody twice.
+
+Release takes two of the sponsor's people: one proposes it, and a different one approves. The approver confirms with a fresh second sign-in factor. Until the approval is given, the release is only proposed.
+
+## The release gate
+
+Every grant must pass the release gate to be released. It checks that:
+
+- the nonprofit is Verified,
+- its Pollen account is open,
+- sanctions and standing are freshly checked,
+- the grant is within the new-account limit, and
+- no hold applies to it.
+
+The sponsor's balance must also cover every grant in the batch that passes. Pollen reads the balance of the sponsor's external account shortly before release, on either rail. The gate runs once, in the same step that queues the payment, so nothing is ever sent without a pass. Every release freezes an evidence snapshot for each grant: the lane, tier, rules version, evidence and gate result behind it.
+
+If something changes in the seconds before a payment is sent (a new hold, or the nonprofit dropping out of Verified), the payment is cancelled and the sponsor gets a case. Once sent, Pollen asks the provider to cancel where it can; otherwise the money lands and is the nonprofit's.
+
+**Holds.** A hold stops payments to a nonprofit, or to one grant, until it is lifted. A sponsor, Pollen, a bank change or the new-account limit can place one, and several can be open at once. Lifting a Pollen hold takes two operators.
+
+**The new-account limit.** This is the most a nonprofit can be sent, across every sponsor, in its first days after it is verified. A grant that would cross it is held whole, never split, and becomes a decision for the sponsor.
+
+<Info>
+  Not written down yet: the new-account limit's amount and how many days it lasts. Both live in the rules version.
+</Info>
+
+## Pull or push: how the payment moves
+
+On release, Pollen makes one payment per nonprofit per batch, for the sum of that nonprofit's grants. Each sponsor has one rail:
+
+| | Pull (the default) | Push |
+| --- | --- | --- |
+| Who sends it | Pollen, as a debit from the sponsor's external account | The sponsor, from its own bank |
+| Into | The nonprofit's Pollen account | The nonprofit's Pollen account |
+| Needs | A standing debit authorization, and a business account in the sponsor's name | Payment instructions from Pollen, with a payment reference |
+| Deposit matched by | The debit's own id | Sender, amount and payment reference |
+
+The sponsor signs the debit authorization once, at onboarding. Each two-person release is one use of it. Revoking it switches the sponsor to push. Pollen sets a sponsor's rail, and changing it takes two people at Pollen.
+
+<Warning>
+  Pull ships only once the bank confirms in writing that it can make these debits on Pollen's instruction, and counsel confirms Pollen's money-transmission position. Until then, every sponsor is on push.
+</Warning>
+
+When the deposit lands, Pollen matches it to its payment, and every grant in it is marked arrived. Anything that can't be matched goes to a person as a case. Pulled money lands at once, but the bank holds it for its 2-day return window before the nonprofit can move it.
+
+**Example.** A foundation releases a batch with three grants to a food bank: $100, $200 and $50. On pull, Pollen sends one $350 debit. The deposit lands in the food bank's Pollen account, is matched by the debit's id, and all three grants are marked arrived.
+
+## What to remember
+
+- Two different people at the sponsor release every batch. Nobody approves their own proposal.
+- The release gate runs once, at release. A grant that fails it doesn't go.
+- One payment per nonprofit per batch, always equal to the sum of its grants.
+- Money goes only into the nonprofit's own Pollen account. Pollen never holds it.
+- A grant over the new-account limit is held whole, never split.
+
+## The full detail
+
+- [Glossary: Money](/reference/glossary/money): batch, release, release gate, payment, rail, hold, new-account limit, deposit.
+- [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment): why the release gate runs once.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): the pull and push rails, and what must be confirmed first.
+- [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): nonprofits own their accounts.
+- [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval): how two-person approvals work.
+- [ADR 0018](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys): sponsors' systems and API keys.
+- [Banking partner](/engineering/partners/banking): the bank detail.
+- [Two-person approvals](/product/trust-and-safety/two-person-approvals), [Nonprofits own their accounts](/product/money/no-commingling) and [Banking days](/product/money/banking-days).
+- The MVP feature list (pollen-mvp-features sheet, rows F-A9, F-A12, F-A13, F-B1 to F-B5, F-C3 to F-C5).

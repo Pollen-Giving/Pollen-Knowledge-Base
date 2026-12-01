@@ -1,8 +1,83 @@
 ---
 title: "Verification"
-description: "Evidence, decisions, lanes and mailed codes: how Pollen decides a claim is real."
+description: "Evidence, decisions, lanes and tiers, mailed codes: how Pollen decides a claim is real."
 ---
 
-**Sources of truth:** [Glossary: Verifying](/reference/glossary#verifying), [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)
+Verification is how Pollen decides whether a claim is real: that the nonprofit exists and is in good standing, that the claimant can act for it, and that the bank account is the nonprofit's. This is KYN, know your nonprofit. It works one way only: people and providers record evidence, and a frozen set of rules reads that evidence and decides. Nobody at Pollen sets a lane by hand.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Evidence: the facts the rules read
+
+Evidence is a fact recorded on a claim and never edited. The rules read only evidence. There are six kinds:
+
+| Evidence | What it shows |
+| --- | --- |
+| Person check | The claimant is who they say they are. Pollen keeps the outcome and the provider's reference, never the ID images. |
+| Bank ownership match | The external account is in the nonprofit's name, read through a bank-data provider when the claimant connects the bank. |
+| Prior-payment match | The sponsor paid this account before Pollen, according to the sponsor's own records. |
+| Redeemed mailed code | Someone received a code posted to the nonprofit's address on record and entered it. |
+| Recent-change signal | Something about the nonprofit changed recently, such as its address or its domain. |
+| Operator finding | An operator found something out independently, such as confirming an officer. |
+
+The MVP feature list plans the detail. The person check is an ID document, a selfie and a liveness check. A prior payment counts only if it was made in the last 12 months, its receipt was confirmed through a separate channel, and the sponsor shows no bank change in the last 180 days. The recent-change signals are: dormant two or more years, an address change in the last 24 months, a new 990 filer or preparer, a lookalike domain, a new or young domain, and a bank the nonprofit hasn't used before. One signal alone (say, an office move) still passes; two or more send the claim to Review.
+
+## Decisions, lanes and tiers
+
+A decision is the rules' answer on a claim at one moment: its lane, tier and reasons, with the rules version and the evidence it read. A claim is in the lane of its latest decision. Every check runs every time and comes out pass, unclear or fail:
+
+- **Any fail gives Blocked**, for example a clear officer mismatch or an account owned by someone else.
+- **Any unclear gives Review.** People gather more evidence, and the rules decide again.
+- **All pass gives Verified, Tier A.**
+- **Only the account-history checks unclear gives Verified, Tier B,** if the extra Tier B evidence and sign-off from two different operators are present. Tier B is accepted with restrictions.
+
+An unfinished check or a provider error means no decision: the claim is in no lane and is retried.
+
+Operators work claims in Review, but they add evidence, never lanes: an independent officer confirmation, corroboration of where the bank account came from, a redeemed mailed code, or their sign-off. Then the rules decide again.
+
+The rules live in a rules version: a named, frozen set of checks, thresholds and limits. Every decision records its version, so it can always be explained in plain words, including what evidence would clear a claim in Review.
+
+<Info>
+  Not written down yet: the exact thresholds in the first rules version, and which restrictions Tier B carries.
+</Info>
+
+**Example.** A food bank's director passes the person check and connects the bank, which names the food bank as holder. But the food bank moved offices last year and changed its 990 preparer: two recent-change signals, so the claim goes to Review. An operator confirms with the preparer independently, and the director enters a mailed code sent to the pre-move address. The rules decide again; if every check now passes, the claim is Verified.
+
+## Fast track and slow path
+
+<Steps>
+  <Step title="Fast track: connect the bank">
+    The claimant signs in to the nonprofit's bank through a bank-data provider, which must show the nonprofit as the account holder. For the pilot, an account the sponsor already pays, in the nonprofit's name, gets the fast track. It is planned to take about five minutes.
+  </Step>
+  <Step title="Slow path: a mailed code">
+    A mailed code can replace the connected bank. Pollen posts a single-use code to the nonprofit's address on record from before any recent change, never to a newly changed address. Entering it records evidence on the claim. The flow says up front how long the code takes, and reissues are capped and logged.
+  </Step>
+</Steps>
+
+<Info>
+  Not written down yet: how long a mailed code stays valid, how many reissues are allowed, and which provider prints and mails them.
+</Info>
+
+## What the nonprofit sees
+
+The result is explained in plain language, and no result is a "rejection" screen. A Blocked claim is never shown to the nonprofit as a rejection. A sponsor sees a nonprofit's lane, tier and reasons only for nonprofits in its own batches.
+
+<Info>
+  Not written down yet: the exact wording a nonprofit sees in each lane, including Blocked.
+</Info>
+
+## What to remember
+
+- The rules decide every lane, from evidence alone. People add evidence; nobody sets a lane.
+- Evidence is never edited. A person check's evidence is its outcome and reference, never ID images.
+- Fail means Blocked, unclear means Review, all pass means Verified Tier A. Tier B needs two operators' sign-off and carries restrictions.
+- Never show or describe Blocked to a nonprofit as a rejection.
+
+## The full detail
+
+- [Glossary: Verifying](/reference/glossary/verifying): evidence, mailed code, decision, lane, tier, rules version.
+- [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code): rules as frozen versions, and operators adding evidence.
+- [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): the fast track and the slow path.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): what a sponsor can see of a nonprofit's lane.
+- [KYN rules](/product/trust-and-safety/kyn-rules), [Review](/product/trust-and-safety/review) and [Fraud signals](/product/trust-and-safety/fraud-signals).
+- [Claims](/product/grant-flow/claims): who claims, and the life of a claim.
+- [Persona](/engineering/partners/persona): the person-check provider, technically.
+- The MVP feature list (pollen-mvp-features sheet, rows F-A1 to F-A8, F-D1, M-A1).

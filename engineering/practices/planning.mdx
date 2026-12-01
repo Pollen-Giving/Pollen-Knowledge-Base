@@ -1,0 +1,85 @@
+---
+title: "How we plan"
+description: "We plan exhaustively by default, with Matt Pocock's engineering skills for Claude Code."
+---
+
+At Pollen, planning is the default, not a step you skip when you're busy. Before a feature is built, its open questions get asked and answered, its words get pinned down in the glossary, and its hard-to-reverse choices get written up as ADRs. We do this with a set of agent skills by Matt Pocock that run in Claude Code. They turn "plan properly" from good intentions into a repeatable flow. This page explains that flow and when to reach for each skill.
+
+## Why exhaustive by default
+
+Most of what Pollen builds moves money or decides whether a nonprofit is real. A misunderstanding found in planning costs a conversation. Found in review, it costs a rewrite. Found in production, it can cost a grant. So the flow front-loads the thinking:
+
+- **Every decision is surfaced and made by a person.** The agent finds facts itself; it never guesses at a decision. It asks.
+- **The thinking leaves a paper trail.** Words go into the [glossary](/reference/glossary) and decisions into [ADRs](/reference/decisions/index), so the next person, and the next agent, starts from them.
+- **Work is cut into small, independent tickets** before anyone writes code, so each one can be built and reviewed on its own.
+
+## The main flow: idea to shipped
+
+```mermaid
+flowchart TD
+  A["/grill-with-docs<br/>interview, updates glossary and ADRs"] --> B{Can every question<br/>be settled by talking?}
+  B -- no --> P["/prototype<br/>throwaway code answers it"] --> A
+  B -- yes --> C{More than one session?}
+  C -- yes --> D["/to-spec, then /to-tickets<br/>spec and tickets in Linear"] --> E["/implement per ticket<br/>or /implement-spec"]
+  C -- no --> E2["/implement here"]
+  E --> F["/tdd, then /pocock-code-review"]
+  E2 --> F
+  F --> G["/pr writes the pull request body"] --> H["/retro improves the setup"]
+```
+
+<Steps>
+  <Step title="Grill the idea">
+    `/grill-with-docs` interviews you in rounds. Each question comes with a recommended answer, and only the questions you can answer now get asked. It keeps going until no decision is left silently assumed. Along the way it sharpens terms in `GLOSSARY.md` and records hard-to-reverse decisions as ADRs.
+  </Step>
+  <Step title="Prototype what talk can't settle">
+    If a question needs a runnable answer (a state model, business logic, a screen), `/prototype` builds throwaway code to answer it. The prototype is kept on a `prototype/<name>` branch as a record of what was learned.
+  </Step>
+  <Step title="Turn it into a spec and tickets">
+    For anything bigger than one session, `/to-spec` writes the spec and `/to-tickets` splits it into small tickets, each saying what blocks it. Both are published to Linear, ready for an agent or a person.
+  </Step>
+  <Step title="Build test-first, then review">
+    `/implement` works a ticket, driving `/tdd` one red-to-green slice at a time. `/pocock-code-review` then reviews the change against Pollen's written standards and against the spec. `/pr` shapes the pull request description: the smallest picture of the change, before-and-after evidence, and how hard it would be to undo.
+  </Step>
+  <Step title="Close the loop">
+    `/retro` looks back over the session and suggests changes to the setup, such as a new check or a clearer rule, so the next build goes better.
+  </Step>
+</Steps>
+
+## Other ways in
+
+| Situation | Skill |
+| --- | --- |
+| A huge, foggy effort, too big to settle in one session | `/wayfinder` charts it as a map of decision tickets in Linear and resolves them one at a time, then hands off to `/to-spec` |
+| A question that needs reading, not deciding | `/research` sends a background agent to primary sources and leaves a cited file in the repo. Pollen's research notes live on `research/<name>` branches |
+| A hard bug | `/diagnosing-bugs` refuses to theorise until it has one command that reproduces the bug, then fixes it with a regression test |
+| Issues that arrived raw (bug reports, requests) | `/triage` moves them through the [triage labels](/reference/engineering/triage-labels) into agent-ready issues |
+| An answer only someone else has | `/to-questionnaire` writes them a questionnaire |
+| Steps only a person can do (a dashboard, a secret) | `/wizard` writes a script that walks you through them |
+| Not sure which to use | `/ask-matt` routes you to the right skill |
+
+`/domain-modeling` and `/codebase-design` run underneath the others. They hold the vocabulary for the domain and for module design.
+
+## How the skills know about Pollen
+
+The skills are written for any repo. `/setup-matt-pocock-skills` configured them for Pollen once, and wrote the result into the pollen repo: the **Agent skills** section of `AGENTS.md`, plus `docs/agents/`. That is how they know issues live in Linear, which labels mean what, and that the glossary and ADRs are the domain docs.
+
+<Info>
+  Not written down yet: how a new engineer installs the skills. They live in each person's `~/.claude/skills`, not in the pollen repo. Also not written down: whether every change goes through the full flow, or where the line is for small fixes.
+</Info>
+
+## What to remember
+
+- Start any feature with `/grill-with-docs`. Don't start with code.
+- Answer the grilling's questions yourself. Decisions are yours; facts are the agent's job.
+- Keep grilling, spec and tickets in one unbroken session, so each builds on the same thinking. Start each `/implement` fresh from its ticket.
+- If a decision is hard to reverse, it gets an ADR before it gets code.
+- The flow's review is `/pocock-code-review`. It is installed under that name so it doesn't clash with Claude Code's built-in `/code-review`, which is a different review.
+
+## The full detail
+
+- [Engineering rules](/reference/engineering/agents): the Agent skills section the setup wrote.
+- [Issue tracker](/reference/engineering/issue-tracker): how the skills read and write Linear, including the wayfinding operations.
+- [Triage labels](/reference/engineering/triage-labels): the labels `/triage` and `/to-spec` apply.
+- [Domain docs](/reference/engineering/domain): how the skills read the glossary and ADRs.
+- [Working with agents](/engineering/practices/working-with-agents): where an agent's instructions live.
+- [Workflow](/engineering/practices/workflow): the path from a Linear issue to `main`.

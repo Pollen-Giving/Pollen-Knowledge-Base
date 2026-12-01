@@ -1,8 +1,73 @@
 ---
 title: "Two-person approvals"
-description: "Which actions need a second operator, and how approval works."
+description: "Which actions need a second, different person, and how one approval works."
 ---
 
-**Sources of truth:** [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)
+Some actions in Pollen are too risky for one person to take alone: releasing money, lifting a hold, changing where money can go. For these, one person proposes the action and a second, different person approves it. Nothing happens until they do. This protects against a single mistake, a single stolen login, or a single bad actor.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Which actions take two people
+
+| Action                                                                  | Who proposes                | Who approves                       |
+| ----------------------------------------------------------------------- | --------------------------- | ---------------------------------- |
+| Releasing a batch                                                       | One of the sponsor's people | A different one of the sponsor's people |
+| Issuing a sponsor API key that can upload grants                        | A sponsor admin             | A second sponsor admin             |
+| Adding a transfer destination (a new bank account money can leave to)   | A nonprofit admin           | A second nonprofit admin           |
+| Operators' money actions: lifting a Pollen hold, matching a deposit by hand, resuming or closing a Pollen account, voiding a payment not yet sent | An operator                 | A second operator                  |
+| Account fixes: resetting the sign-in factors of a person who has no other admin, or of a staff member who lost both passkeys | An operator                 | A second operator                  |
+
+A new admin on a sponsor's or nonprofit's team also counts only once an operator approves.
+
+For a release, the person who uploaded the batch can't approve it. A sponsor's own system, using an API key, can never release a batch alone: release always needs a person's approval.
+
+<Info>
+  Not written down yet: how a sponsor's own threshold for approving larger batches works. It is a rule about who may approve, and its home is still being decided.
+</Info>
+
+## How one approval works
+
+Pollen uses a single mechanism, an **Approval**, for every two-person action ([ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)).
+
+<Steps>
+  <Step title="Propose">
+    The first person asks for the action. Pollen stores what was asked and runs nothing. The Approval is now proposed.
+  </Step>
+  <Step title="Approve or decline">
+    A different person, who is allowed to approve that action, approves or declines. Pollen refuses an approval by the proposer, by anyone not allowed, or of an Approval already decided.
+  </Step>
+  <Step title="Run, with checks again">
+    On approval, the action runs as the person who proposed it, and every check runs again at that moment. If the facts changed, the action can still be refused. For example, if a sponsor's balance no longer covers a batch, the Approval is approved but the release is refused. Both are recorded.
+  </Step>
+</Steps>
+
+"Waiting for a second approver" belongs to the Approval, not to the batch or the hold. Both the proposal and the approval go in the audit log, each with its person, so an auditor sees both people on every two-person action.
+
+Approving needs a fresh second factor. A sponsor's member confirms one when approving a batch. Staff confirm their passkey for every money action and factor reset they approve or carry out.
+
+## Why one mechanism
+
+Earlier, each kind of object carried its own pair of "prepared by" and "approved by" fields, each with its own "different person" check. One mechanism means the "never the same person" rule is written and tested once. It also covers actions with no natural object to attach a pair to, such as lifting a hold. The cost is that the action runs some time after it was asked for, so it must still make sense when the approval arrives.
+
+## What is not an approval
+
+- **Tier B sign-off.** Two different operators sign off on a Tier B claim, but each sign-off is evidence the KYN rules read. Operators never set lanes, so there is nothing to approve. See [Review](/product/trust-and-safety/review).
+- **Code review and production deploys.** Engineering has its own approvals, which have nothing to do with this. See [Code review](/engineering/practices/code-review).
+
+## What to remember
+
+- The proposer can never approve their own action.
+- Every release takes two of the sponsor's people, and the uploader can't approve.
+- Every operator money action and account fix takes two operators.
+- Checks run again at approval, so an approved action can still be refused.
+- A Tier B sign-off is evidence, not an approval.
+
+## The full detail
+
+- [Glossary: Changing anything](/reference/glossary/changing-anything): action, approval, refusal and action log.
+- [Glossary: Money](/reference/glossary/money): release, batch and hold.
+- [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval): the Approval and its rules.
+- [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): approving a new transfer destination.
+- [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): fresh second factors and factor resets.
+- [ADR 0018](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys): issuing API keys.
+- [The action pattern](/engineering/architecture/action-pattern): how actions run, for engineers.
+- [Audit log](/engineering/security/audit-log): where both people are recorded.
+- The MVP feature list (pollen-mvp-features sheet, rows F-B5, F-G2, M-C1).

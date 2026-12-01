@@ -1,8 +1,55 @@
 ---
 title: "Banking days"
-description: "How banking days shape when money moves."
+description: "What a banking day is, and how banking days set when money moves and when it can be used."
 ---
 
-**Sources of truth:** [Glossary: Money](/reference/glossary#money)
+Whenever Pollen counts days for anything about moving money, it counts **banking days**: weekdays that are not Federal Reserve holidays, counted in Eastern Time. Every "N days" rule about money movement in Pollen counts this way. If you tell a sponsor or a nonprofit "two days", make sure you mean two banking days.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Counting banking days
+
+Saturdays, Sundays and Federal Reserve holidays don't count. A few examples:
+
+| Starting point | Two banking days later |
+| --- | --- |
+| A Wednesday | Friday |
+| A Friday | Tuesday (the weekend doesn't count) |
+| A Friday before a Monday Federal Reserve holiday | Wednesday |
+
+Days are counted in Eastern Time wherever the person is. For example, 10 p.m. on a Friday in California is already 1 a.m. Saturday in New York, so it falls on a day that isn't a banking day.
+
+## How banking days shape a payment
+
+By default, Pollen pulls each payment from the sponsor's bank account by **ACH debit**. ACH is the US network banks use to move money between accounts. A debit is a request that pulls money out of another account.
+
+**The return window.** For a short time after a debit, the sponsor's bank can send it back. That is a **return**: for example, because the money wasn't there or the debit wasn't authorized. Pollen pulls only from business accounts in the sponsor's name, which leaves a return window of **2 banking days**.
+
+**The bank's hold and the available balance.** The bank holds pulled money until that 2-banking-day window closes. During the hold, the money is in the nonprofit's Pollen account, and its grants count as arrived, but it isn't yet in the **available balance**: the part of the balance the bank lets the nonprofit move now. Transfers out can move only the available balance. (The bank's hold is different from a Pollen **hold**, which stops payments to a nonprofit.)
+
+**Late returns.** A sponsor's bank can occasionally ask for money back even after the window. If that happens, Pollen covers the nonprofit from its own money and recovers it from the sponsor. The nonprofit never loses it.
+
+**Pushed payments.** A sponsor that pays from its own bank has no debit return window. The pilot plans for one case: the sponsor's bank may reverse a deposit made in error within 5 banking days, which reopens its grants and alerts both sides.
+
+## Other rules that count days
+
+- **Payments that haven't landed.** The pilot plans that a payment still missing after a set number of banking days becomes a decision for the sponsor.
+- **The new-account limit.** A nonprofit can be sent only so much, across every sponsor, in its first days after it is verified.
+- **Release dates.** Each sponsor's release dates are planned to be agreed with it by email.
+
+<Info>
+  Not written down yet: how many banking days a payment can go unlanded before it goes to the sponsor; how many days the new-account limit lasts; and whether release dates are set in banking days. Don't quote a number to a sponsor or a nonprofit until one is decided.
+</Info>
+
+## What to remember
+
+- A banking day is a weekday that isn't a Federal Reserve holiday, in Eastern Time.
+- Every "N days" money rule counts banking days, never calendar days.
+- Pulled money lands at once but becomes available only after the 2-banking-day return window.
+- A late return is Pollen's loss, never the nonprofit's.
+
+## The full detail
+
+- [Glossary: Money](/reference/glossary/money): banking day, available balance, hold, new-account limit, rail.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): the return window, the bank's hold, and late returns.
+- [The money](/product/grant-flow/the-money): how a grant's money moves.
+- [Banking partner (Engineering)](/engineering/partners/banking): the bank's side in technical detail.
+- The MVP feature list (pollen-mvp-features sheet, rows F-C3, F-C6, F-E5, M-B2): what the pilot plans for unlanded payments, reversals and release dates.

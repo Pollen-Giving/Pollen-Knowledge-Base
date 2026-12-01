@@ -3,4 +3,92 @@ title: "Overview"
 description: "The life of a grant, end to end: invitation, claim, verification, the money, after payment."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+A grant starts when a sponsor (a donor-advised fund or a foundation) decides to give a nonprofit a sum, usually because a donor asked. It ends when that money sits in the nonprofit's own Pollen account, matched to the payment that carried it and checked against the bank. Everything in between exists to answer one question before any money moves: are this nonprofit, the person acting for it, and its bank account real? This page walks the whole path once. Each step links to a page with more detail. None of this is built yet: it is how Pollen is designed to work.
+
+## The path, step by step
+
+```mermaid
+flowchart TD
+    A[Sponsor uploads a batch of grants] --> B{Is each nonprofit Verified?}
+    B -- No --> C[Sponsor sends an invitation]
+    C --> D[A person claims the nonprofit]
+    D --> E[Evidence is gathered]
+    E --> F{The rules decide a lane}
+    F -- Review --> G[Operators and the claimant add evidence]
+    G --> F
+    F -- Blocked --> X[Not paid through Pollen]
+    F -- Verified --> H[Pollen opens the nonprofit's Pollen account]
+    B -- Yes --> I
+    H --> I[Two of the sponsor's people release the batch]
+    I --> J{Release gate, per grant}
+    J -- Fail --> Y[Grant held or not paid]
+    J -- Pass --> K[One payment per nonprofit: pulled or pushed]
+    K --> L[Deposit lands and is matched]
+    L --> M[Grants marked arrived; daily reconciliation]
+```
+
+<Steps>
+  <Step title="The sponsor uploads a batch">
+    The sponsor uploads a file of grants. Each accepted line is one grant, and the grants uploaded together form a batch. The sponsor sees, for each grant, whether its nonprofit is ready to be paid. See [The money](/product/grant-flow/the-money).
+  </Step>
+  <Step title="Unverified nonprofits get an invitation">
+    For any nonprofit not yet Verified, the sponsor can send an invitation: an email asking it to claim itself in Pollen so its grants can be paid. See [Invitations](/product/grant-flow/invitations).
+  </Step>
+  <Step title="A person claims the nonprofit">
+    Someone at the nonprofit makes a claim: a request to act for it in Pollen and to receive its grants into a Pollen account. See [Claims](/product/grant-flow/claims).
+  </Step>
+  <Step title="Verification puts the claim in a lane">
+    Pollen records evidence about the person, the nonprofit and its bank account. The KYN rules ("know your nonprofit") read that evidence and decide a lane: Verified, Review or Blocked. People never set the lane; they add evidence and the rules decide again. See [Verification](/product/grant-flow/verification).
+  </Step>
+  <Step title="The Pollen account opens">
+    Once a nonprofit is Verified, Pollen opens a bank account for it, if the bank agrees to open it. The nonprofit owns this account, and grants land only here. Pollen never holds sponsor money in an account of its own.
+  </Step>
+  <Step title="Two of the sponsor's people release the batch">
+    One person proposes the release and a different person approves it. No one person can move money alone.
+  </Step>
+  <Step title="The release gate runs">
+    Every grant must pass a fixed set of checks at the moment of release: the nonprofit is Verified, its Pollen account is open, sanctions and standing are freshly checked, it is within the new-account limit, and no hold applies. The sponsor's balance must also cover every grant that passes.
+  </Step>
+  <Step title="The payment moves">
+    Pollen sends one payment per nonprofit per batch, carrying all of that nonprofit's grants. By default Pollen pulls it from the sponsor's bank account straight into the nonprofit's Pollen account; a sponsor can instead push it from its own bank.
+  </Step>
+  <Step title="The deposit lands and is matched">
+    The money arrives in the Pollen account as a deposit. Pollen matches it to the payment, which marks every grant inside it as arrived. Each day, reconciliation checks every nonprofit's ledger against the bank, and every payment against a deposit. See [After payment](/product/grant-flow/after-payment).
+  </Step>
+</Steps>
+
+<Info>
+  Until the bank and counsel confirm in writing that Pollen may pull payments, every sponsor is set to push. See [The money](/product/grant-flow/the-money).
+</Info>
+
+## Four views of one flow
+
+Grants, batches, payments and deposits are four views of the same money. Only a payment moves money, and its deposit is the same money arriving. For example, a sponsor uploads five lines: three grants to a food bank ($100, $200 and $50) and two to a library ($500 and $25). That is one batch and five grants. It becomes two payments, $350 to the food bank and $525 to the library, and each payment lands as one deposit in that nonprofit's Pollen account.
+
+## Who does what
+
+| Party | Their part |
+| --- | --- |
+| Sponsor | Uploads grants, invites nonprofits, releases batches with two people, settles decisions waiting on it. |
+| Nonprofit | A person claims it, supplies evidence, and receives grants into its own Pollen account. |
+| Operator (Pollen staff) | Gathers evidence on claims in Review, works cases, and carries out money actions, always with a second operator's approval. |
+| The rules | Decide every claim's lane from evidence. The release gate decides whether each grant can go. |
+
+## What to remember
+
+- No money moves until the nonprofit is Verified, its Pollen account is open, and the grant passes the release gate.
+- People add evidence; the rules decide the lane. Nobody, including an operator, sets a lane by hand.
+- A batch is released by two different people at the sponsor, never one.
+- One payment per nonprofit per batch. Grants and batches move no money themselves.
+- Money lands only in the nonprofit's own Pollen account. Pollen never holds sponsor money.
+
+## The full detail
+
+- [Glossary: Parties](/reference/glossary/parties): sponsor, nonprofit, person, member, operator.
+- [Glossary: Verifying](/reference/glossary/verifying): claim, evidence, decision, lane, tier.
+- [Glossary: Money](/reference/glossary/money): grant, batch, payment, deposit, release gate, rail.
+- [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): nonprofits own their accounts; Pollen never holds sponsor money.
+- [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code): how the KYN rules decide lanes.
+- [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment): the release gate.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): the pull and push rails.
+- The pages in this section: [Invitations](/product/grant-flow/invitations), [Claims](/product/grant-flow/claims), [Verification](/product/grant-flow/verification), [The money](/product/grant-flow/the-money), [After payment](/product/grant-flow/after-payment).

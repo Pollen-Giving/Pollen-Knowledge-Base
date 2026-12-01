@@ -3,6 +3,39 @@ title: "The banking partner's role"
 description: "What the bank does for Pollen, and what it does not."
 ---
 
-**Sources of truth:** [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault)
+Pollen is not a bank. A banking partner holds every nonprofit's **Pollen account** and moves the money. Pollen decides when money moves and where it may go. Knowing where that line falls tells you who can fix what when something goes wrong. Pollen's decisions are written against **Increase**, and other banks are being compared.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## What the bank does
+
+- **Opens and holds each Pollen account.** Once a nonprofit is Verified, Pollen asks the bank to open an account the nonprofit owns. The bank decides whether it opens.
+- **Checks the person responsible.** For the pilot the bank runs its own identity checks and monitoring. It holds one **control person** responsible for each account: always the person whose claim verified the nonprofit. Their Social Security number goes to the bank through a separate secure service, so Pollen never sees it.
+- **Moves payments.** By default it pulls each payment from the sponsor's bank account by ACH debit (a request, over the US bank network, that pulls money out of another account) straight into the nonprofit's Pollen account.
+- **Holds pulled money briefly.** The bank keeps pulled money from being moved until the sponsor's bank can no longer send it back. Until then it isn't part of the nonprofit's **available balance**, the part of the balance the bank lets the nonprofit move now.
+- **Reports what happened.** Each deposit and transfer out arrives from the bank as a **ledger entry**, and Pollen checks its copy against the bank every day.
+- **Asks questions.** A request from the bank becomes a **case** for someone at Pollen to settle.
+
+## What the bank doesn't do
+
+- **It doesn't enforce Pollen's money-out rules.** The bank won't stop a transfer to the wrong account. Pollen's own rules allow money out only to a nonprofit's **transfer destinations**.
+- **It doesn't check who owns an external account.** A separate bank-data provider confirms that.
+- **It doesn't hold Pollen's money in the flow.** Payments go from the sponsor's account into the nonprofit's account directly.
+
+<Info>
+  Not written down yet: which bank Pollen will use. The decisions name Increase. The comparison with other candidates hasn't produced a decision.
+</Info>
+
+## What to remember
+
+- The bank holds the accounts and moves the money. Pollen sets the rules for when and where.
+- The bank, not Pollen, decides whether a Pollen account opens.
+- The bank won't catch a transfer to the wrong place. Pollen's rules must.
+- Pulled money can't be moved until the bank's hold ends.
+
+## The full detail
+
+- [Banking partner (Engineering)](/engineering/partners/banking): the integration, the payment steps, and the candidate banks under research.
+- [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): how what only the bank needs reaches it without Pollen seeing it.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): pulled and pushed payments, the bank's hold, and returns.
+- [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): why nonprofits own their accounts, and the compliance model.
+- [Glossary: Money](/reference/glossary/money) and [Outside providers](/reference/glossary/outside-providers): Pollen account, control person, available balance, provider, vault.
+- [Vault](/engineering/security/vault): the secure service that carries the Social Security number.

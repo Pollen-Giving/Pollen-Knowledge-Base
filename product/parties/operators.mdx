@@ -3,6 +3,52 @@ title: "Operators"
 description: "Pollen staff: what they can do, and what they never do."
 ---
 
-**Sources of truth:** [Glossary: Parties](/reference/glossary#parties), [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)
+An operator is a member of Pollen staff. Pollen staff have exactly one role, operator, and no other. Operators gather evidence, carry out money actions and fix accounts. They never decide a claim, and they never act as a sponsor or a nonprofit.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## What operators do
+
+**Gather evidence in Review.** A claim lands in Review when its evidence is incomplete or unclear. An operator records more: an independent confirmation of an officer, corroboration of where a bank account came from, a redeemed mailed code, or their own finding or sign-off. Then the rules decide again. A Tier B decision needs sign-off from two different operators. See [Review](/product/trust-and-safety/review).
+
+**Carry out money actions, always with a second operator.** These include lifting a Pollen hold, matching a deposit by hand, resuming or closing a Pollen account, and changing a sponsor's rail. For the pilot, voiding a payment not yet sent is planned too, with no refunds. One operator proposes and a different one approves. See [Two-person approvals](/product/trust-and-safety/two-person-approvals).
+
+**Approve new admins.** A new admin on a sponsor's or nonprofit's team counts only once an operator approves.
+
+**Fix accounts.** When a person has no other admin to reset their sign-in factors, two operators do it after confirming who they are. For the pilot, operations also plans to run several procedures by hand, such as setting up routing for fiscal sponsors.
+
+**Settle cases.** A case is something a person must look at and settle, such as an unmatched deposit, a return or a fraud flag. Each case says whether Pollen or the sponsor must act. A case about unusual activity reported to the bank is seen only by Pollen staff.
+
+## What operators never do
+
+| Never | Why |
+| --- | --- |
+| Set a lane | The rules read only evidence, so every decision can be explained and rerun. Operators add evidence and the rules decide. |
+| Act alone on money | Every money action and account fix needs a second operator's approval. |
+| Be a member | Operators can't release a sponsor's batch or act on a nonprofit's team. Release is two of the sponsor's own people. |
+
+## Signing in and being recorded
+
+Operators sign in apart from sponsors and nonprofits, on a separate admin host. They sign in with Google, limited to Pollen's own domain, and then with a passkey registered with Pollen. They use that passkey again for every money action and factor reset they approve or carry out. Taking over an operator's Google account isn't enough to get in. See [Sign-in](/engineering/security/sign-in).
+
+Operators can see across sponsors and nonprofits. Every action goes in the action log, and every read of protected data goes in the access log.
+
+<Info>
+  Not written down yet: the written procedures operators follow by hand in the pilot. The MVP feature list requires one for each, and names two trained operators as a readiness item.
+</Info>
+
+## What to remember
+
+- Pollen staff have one role: operator. Never call them reviewers, analysts or admins.
+- Operators add evidence in Review. They never set a lane.
+- Every money action and account fix takes two different operators.
+- An operator is never a member, so an operator can never release a sponsor's batch.
+
+## The full detail
+
+- [Glossary: Parties](/reference/glossary/parties): operator and member.
+- [Glossary: Verifying](/reference/glossary/verifying): evidence, lane, Review and tier.
+- [Glossary: Changing anything](/reference/glossary/changing-anything): approval and case.
+- [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code): why operators add evidence rather than set lanes.
+- [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval): two-person actions, including operators' money actions.
+- [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): how staff sign in, and factor resets.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): changing a sponsor's rail.
+- The MVP feature list (pollen-mvp-features sheet, rows F-G1, F-G2, M-A1 to M-G1, R-06): the planned admin console, money actions and manual procedures.

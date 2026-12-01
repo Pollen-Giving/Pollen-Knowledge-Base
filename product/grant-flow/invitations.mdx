@@ -1,8 +1,53 @@
 ---
 title: "Invitations"
-description: "How a sponsor asks a nonprofit to claim itself in Pollen."
+description: "How a sponsor asks a nonprofit to claim itself in Pollen, and how the sponsor tracks the answer."
 ---
 
-**Sources of truth:** [Glossary: Verifying](/reference/glossary#verifying)
+An invitation is a sponsor's email asking a nonprofit to claim itself in Pollen so its grants can be paid. Pollen already knows every US nonprofit by its EIN, whether or not anyone has claimed it, so a sponsor can put any nonprofit on a grant. But Pollen pays a nonprofit only once it is Verified. The invitation is how a sponsor closes that gap: it brings someone from the nonprofit into Pollen to make a claim.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## When a sponsor invites
+
+A sponsor uploads a batch of grants. The MVP feature list plans for each grant to show its nonprofit's readiness: its lane, and whether it can be paid. Any nonprofit that isn't Verified yet can be sent an invitation from there. The readiness a sponsor sees comes from the same release gate that runs at release, used without changing anything, so the two can't disagree.
+
+**Example.** A donor-advised fund uploads 40 grants. 35 go to nonprofits that are already Verified. The other five have never been claimed in Pollen. The fund's grants member sends each of the five an invitation, then watches its progress while the 35 ready grants move toward release.
+
+## Reminders and tracking
+
+The MVP feature list plans for invitations and reminders by email, tracked per nonprofit. Every invitation and every reminder is logged, and the sponsor can see how far each nonprofit has got.
+
+What a sponsor can see stops at its own grants. A sponsor sees a nonprofit's lane, tier and reasons only for nonprofits on a line in its own batches. It never sees the nonprofit's bank account or ledger, or another sponsor's evidence.
+
+<Info>
+  Not written down yet: how often reminders go out, whether an invitation expires, what the email says, and which progress steps the sponsor sees.
+</Info>
+
+## What happens if the nonprofit doesn't respond
+
+An invitation doesn't hold up anyone else's grants. The grants to Verified nonprofits can still be released. For the rest, the MVP feature list plans two things:
+
+- Lines that won't be paid through Pollen (the nonprofit isn't Verified, the grant is held, or it is over the new-account limit) can be exported back to the sponsor for its current way of paying. Every line is either paid through Pollen or in that export: nothing is dropped.
+- An unverified nonprofit still not ready by the release date the sponsor agreed with Pollen becomes a decision waiting on the sponsor.
+
+## What the nonprofit experiences
+
+The nonprofit receives the sponsor's invitation by email. A person at the nonprofit follows it into Pollen and makes a claim. The MVP feature list plans an onboarding flow that saves progress as they go. Connecting the nonprofit's bank is the fast track, planned to take about five minutes. If that isn't possible, the slow path uses a mailed code, and the flow says up front how long the code takes to arrive. Whatever the result, it is explained in plain language, and no result is ever shown as a rejection. See [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification).
+
+An invitation to claim a nonprofit is not the same as a team sign-in invitation, which adds a person as a member of a team that already exists. Both are emails Pollen sends, but only the first is an invitation in Pollen's glossary sense.
+
+## What to remember
+
+- An invitation comes from a sponsor and goes to a nonprofit that isn't Verified yet. Its job is to start a claim.
+- An invitation proves nothing. Verification still runs in full on the claim that follows.
+- Every invitation and reminder is logged, and the sponsor can follow each nonprofit's progress.
+- A sponsor sees a nonprofit's lane, tier and reasons only for nonprofits in its own batches.
+- Grants to nonprofits that don't become Verified are never dropped: they go back to the sponsor or become a sponsor decision.
+
+## The full detail
+
+- [Glossary: Verifying](/reference/glossary/verifying): invitation, claim, lane.
+- [Glossary: Parties](/reference/glossary/parties): sponsor, nonprofit, member.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): what a sponsor can and can't see about a nonprofit.
+- [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment): why readiness and the release gate always agree.
+- [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification): what happens after the nonprofit accepts.
+- [Sponsors](/product/parties/sponsors) and [Nonprofits](/product/parties/nonprofits).
+- The MVP feature list (pollen-mvp-features sheet, rows F-B3, F-B4, F-B6, F-D1, F-E5).

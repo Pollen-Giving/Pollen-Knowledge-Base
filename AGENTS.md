@@ -4,7 +4,7 @@ Run `npx mint@latest instructions` before any Mintlify task (automations, publis
 
 ## What this is
 
-Pollen's internal handbook, built with Mintlify. Pages are MDX with `title` and `description` frontmatter. Navigation lives in `docs.json`: five tabs (Company, Product, Operations, Engineering, Decisions), each with sidebar groups. A new page needs an entry there. The Decisions tab's sidebar comes from `reference/navigation.json` through `$ref`.
+Pollen's internal handbook, built with Mintlify. Pages are MDX with `title` and `description` frontmatter. Navigation lives in `docs.json`: six tabs (Company, Product, Operations, Engineering, Glossary, Decisions), each with sidebar groups. A new page needs an entry there. The Decisions tab's sidebar comes from `reference/navigation.json` through `$ref`.
 
 ## Two kinds of page
 

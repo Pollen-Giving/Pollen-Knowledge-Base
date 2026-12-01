@@ -1,8 +1,59 @@
 ---
 title: "Nonprofits own their accounts"
-description: "Why Pollen never holds sponsor money."
+description: "Why grants land in a bank account each nonprofit owns, and why Pollen never holds sponsor money."
 ---
 
-**Sources of truth:** [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money)
+Every nonprofit Pollen verifies gets its own bank account, called its **Pollen account**. The nonprofit owns it, and grants land only there. Sponsor money goes straight from the sponsor's bank account into that nonprofit-owned account, and no account Pollen owns ever touches it. This one design choice shapes how Pollen talks about money, what it promises sponsors, and what it is legally.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## How the money flows
+
+A sponsor's money starts in its **external account**: a bank account outside Pollen, in the sponsor's name. When two of the sponsor's people release a batch of grants, each nonprofit in it gets one **payment**. By default, Pollen sends that payment as an **ACH debit**. ACH is the US network banks use to move money between accounts electronically, and a debit is a request that pulls money out of another account. The debit pulls the money from the sponsor's account straight into the nonprofit's Pollen account. A sponsor can instead push each payment from its own bank. Either way, the money goes direct.
+
+```mermaid
+flowchart LR
+  A["Sponsor's external account"] -- "payment (pulled by Pollen, or pushed by the sponsor)" --> B["Nonprofit's Pollen account"]
+  B -- "transfer out" --> C["Nonprofit's transfer destination"]
+```
+
+Pollen opens and operates each Pollen account through the bank's systems, but only if the bank agrees to open it. Once a payment lands, the money is the nonprofit's.
+
+## Why Pollen does it this way
+
+Pollen looked at other models and turned them down:
+
+- **One pooled account holding every sponsor's money.** Pollen's own records would be the only thing keeping one sponsor's money apart from another's. It also raises the question of whether Pollen is a money transmitter.
+- **Pulling money into a Pollen-owned account, then passing it on.** Pollen would hold sponsor money, which probably needs money-transmitter licences.
+- **An account per sponsor that Pollen pays out of.** The sponsor would have to hold an account with Pollen.
+
+The nonprofit-owned account keeps Pollen out of the flow of funds. It also gives each nonprofit a real bank account, which Pollen can build more on later.
+
+## What this means for sponsors
+
+A sponsor has no balance with Pollen, because Pollen holds nothing for it. What a sponsor has instead is a **grant history**: its record of the grants, batches and payments it made through Pollen. Only nonprofits have a **ledger**, the list of everything that happened in their Pollen account.
+
+Pollen does spend its own money in two places. It pays the bank's fees for debits and returns. And if a sponsor's bank sends a payment back after the nonprofit could already use it, Pollen covers the nonprofit from its own operating account and recovers the money from the sponsor. A nonprofit never pays for Pollen's money movement.
+
+## What Pollen is, and isn't
+
+Pollen is not the bank. For the pilot, Pollen runs the bank's **Managed** compliance model: the bank runs its own identity checks and monitoring, and decides whether each Pollen account opens. The bank also won't approve Pollen acting as a sender of payments on others' behalf, so Pollen pulling payments waits on two written confirmations: one from the bank that it can do these debits on Pollen's instruction, and one from counsel that sending the instruction doesn't change Pollen's money-transmission position. Until both arrive, every sponsor pushes its own payments.
+
+<Info>
+  Not written down yet: counsel's final view of Pollen's regulatory position. Don't describe Pollen's legal status beyond what this page says.
+</Info>
+
+## What to remember
+
+- Grants land only in the nonprofit's own Pollen account. Pollen never holds sponsor money.
+- A sponsor has a grant history, not a balance. Only nonprofits have ledgers.
+- Once a payment lands, the money belongs to the nonprofit.
+- Fees and late returns are Pollen's cost, never the nonprofit's.
+- Pollen is not the bank. The bank decides whether each Pollen account opens.
+
+## The full detail
+
+- [Glossary: Money](/reference/glossary/money): Pollen account, payment, grant history, ledger and external account, defined exactly.
+- [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): why nonprofits own their accounts, and the models Pollen rejected.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): pulling versus pushing payments, late returns, fees, and the confirmations pull waits on.
+- [The banking partner's role](/product/money/banking-partner): what the bank does and doesn't do.
+- [The money](/product/grant-flow/the-money): how a grant's money moves, step by step.
+- [Banking partner (Engineering)](/engineering/partners/banking): the integration detail.
