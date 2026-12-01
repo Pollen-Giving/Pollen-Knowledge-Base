@@ -1,0 +1,42 @@
+# reference/ is a copy of documents that live in the pollen repo, written only
+# by its sync-handbook workflow as pollen-sync. This check fails any commit to
+# reference/ by anyone else. It cannot stop a commit that lands straight on
+# main, but it flags it at once, and the next sync overwrites the edit.
+name: guard-reference
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Only pollen-sync changes reference/
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            range="$HEAD^!"
+          else
+            range="$BASE..$HEAD"
+          fi
+          offenders=$(git log --no-merges --format='%h %ae %s' "$range" -- reference/ \
+            | grep -v ' pollen-sync@users.noreply.github.com ' || true)
+          if [ -n "$offenders" ]; then
+            echo "::error::reference/ is synced from the pollen repo. Edit the source there instead (see the banner on each page)."
+            echo "$offenders"
+            exit 1
+          fi
+          echo "reference/ untouched, or changed only by pollen-sync"
