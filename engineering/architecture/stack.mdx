@@ -54,7 +54,7 @@ The API and the worker run on Render from one Docker image. The database is Plan
 - Don't add a library for a concern that already has one. If you add any dependency, give a one-line reason in the commit.
 - Store and pass money as integer cents. Never use a float for money.
 - Run `npm run check` before you push. It needs Docker, because tests run against real Postgres.
-- Expect not to reach the production database from your laptop. Its only routes are from Render, apart from the break-glass steps in `docs/runbook.md` for an emergency.
+- Expect not to reach the production database from your laptop. Its only routes are from Render, apart from the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) for an emergency.
 
 ## The full detail
 

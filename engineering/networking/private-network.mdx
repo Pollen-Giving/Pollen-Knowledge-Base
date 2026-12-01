@@ -38,7 +38,7 @@ So `src/database/connection.ts` sets TLS's `servername` to `DATABASE_TLS_SERVERN
 
 ## The IP rule, and break-glass
 
-There is no public IP rule. The one exception is the runbook's **break-glass** procedure for an emergency query, until a recorded way in is built (POL-83, `requestProductionAccess`). In short: you add your own IP to the rule with who, why and when in its description, query with read-only ephemeral credentials, then put the rule back to private ranges only and check that `pscale sql` is refused again.
+There is no public IP rule. The one exception is [the runbook's](/reference/runbooks/reaching-the-database-by-hand-break-glass) **break-glass** procedure for an emergency query, until a recorded way in is built (POL-83, `requestProductionAccess`). In short: you add your own IP to the rule with who, why and when in its description, query with read-only ephemeral credentials, then put the rule back to private ranges only and check that `pscale sql` is refused again.
 
 PlanetScale allows one rule for every role, so while your IP is in it the database is open to it for every role. Keep the window short. The exact commands are on [Incidents](/engineering/practices/incidents#other-levers).
 

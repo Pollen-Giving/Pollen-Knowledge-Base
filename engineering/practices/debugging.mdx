@@ -48,7 +48,7 @@ Each entry is stamped with the party that asked, and that party can read it; Pol
 - **`/health`** answers `ok` when the database answers within 3 seconds, and `503 database unreachable` when it doesn't. Better Stack checks it every minute on each environment.
 - **Render's logs** for each service. Each line is one JSON object with ids, names, counts and codes only. The API writes `api.listening`. The worker writes `worker.unserved` (the interfaces it has no adapter for), `worker.started` (what it `sends` and `receives`), `worker.listening`, then one line per effect or event (`outbox.answered`, `outbox.declined`, `outbox.unavailable`, `outbox.dead`, `inbox.handled`, `inbox.pending`, `inbox.dead`), `worker.error` if a loop fails, and `worker.stopped`. A process that won't start prints `Refusing to start:` and every reason.
 - **The deploy workflows** in GitHub Actions say which commit went where, and why a deploy stopped. A failed migration stops the deploy, and the old version keeps serving.
-- **Staging** takes actions and reads with the stubbed operator's secret. `docs/runbook.md` has the `curl` commands. Demo and prod can't be asked anything yet: their only Sign-in provider is the fake (demo) or none (prod).
+- **Staging** takes actions and reads with the stubbed operator's secret. [The runbook](/reference/runbooks/asking-for-an-action-on-staging) has the `curl` commands. Demo and prod can't be asked anything yet: their only Sign-in provider is the fake (demo) or none (prod).
 
 <Info>
   Not written down yet: Render's logs aren't streamed anywhere, and there is no error tracking. `docs/research/alerting.md` on the `research/alerting` branch compares options. It is research, not a decision.
@@ -56,7 +56,7 @@ Each entry is stamped with the party that asked, and that party can read it; Pol
 
 ## An effect or inbox event that seems stuck
 
-There is no read for the `outbox` or `inbox` tables yet, so start from Render's worker logs and, for a test email, `GET /reads/testEmail?id=…` on staging (the runbook's `curl`). Columns are on [Tables](/engineering/database/tables).
+There is no read for the `outbox` or `inbox` tables yet, so start from Render's worker logs and, for a test email, `GET /reads/testEmail?id=…` on staging ([the runbook's](/reference/runbooks/sending-a-test-email) `curl`). Columns are on [Tables](/engineering/database/tables).
 
 **An effect still `pending`** is usually one of:
 
@@ -73,7 +73,7 @@ There is no read for the `outbox` or `inbox` tables yet, so start from Render's 
 To reproduce any of this, use `emailSetup()` in `test/support/outbox.ts`: a fresh database, the app with the fake's inbox, and a worker you can `drain()`. Steer the fake with `failNext` and `hold`, and move the fake clock past a backoff. `test/outbox.test.ts` and `test/inbox.test.ts` have a test for each case above.
 
 <Info>
-  Not written down yet: how to re-send a dead effect or re-run a dead inbox event. Neither the code nor the runbook provides a way.
+  Not written down yet: how to re-send a dead effect or re-run a dead inbox event. Neither the code nor [the runbook](/reference/runbooks/index) provides a way.
 </Info>
 
 ## A member's sign-in, or a 401 or 403
@@ -94,7 +94,7 @@ To reproduce, use `membersSetup()` in `test/support/members.ts`: the app with th
 
 ## Reaching the database by hand
 
-Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)), and there is no recorded way in until POL-83 builds `requestProductionAccess`. The break-glass steps in `docs/runbook.md` (summarised in [Incidents](/engineering/practices/incidents)) open the database to your IP, for every role, until you close the rule again. A test that reproduces the bug tells you more, and opens nothing.
+Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)), and there is no recorded way in until POL-83 builds `requestProductionAccess`. The break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) (summarised in [Incidents](/engineering/practices/incidents)) open the database to your IP, for every role, until you close the rule again. A test that reproduces the bug tells you more, and opens nothing.
 
 ## Failures the code makes common
 
@@ -127,7 +127,7 @@ Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([AD
 - Fix with a regression test, written first, and name the cause in the commit.
 - Read the reason codes before anything else. A 404 may be the wrong scope, not missing data.
 - Never write personal data into a log, a test output or an issue while you investigate.
-- Keep out of the prod database. If you must go in, follow the runbook and close the IP rule straight after.
+- Keep out of the prod database. If you must go in, follow [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) and close the IP rule straight after.
 
 ## The full detail
 
@@ -137,4 +137,5 @@ Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([AD
 - [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): why the database is out of reach, and break-glass.
 - [Engineering rules](/reference/engineering/agents).
 - [Testing](/engineering/practices/testing), [Incidents](/engineering/practices/incidents), [Environments](/engineering/practices/environments) and [Separating parties](/engineering/security/separating-parties).
-- `docs/runbook.md`, `src/api/actions.ts` and `test/support/database.ts` in the pollen repo.
+- [Runbooks](/reference/runbooks/index): the step-by-step procedures.
+- `src/api/actions.ts` and `test/support/database.ts` in the pollen repo.

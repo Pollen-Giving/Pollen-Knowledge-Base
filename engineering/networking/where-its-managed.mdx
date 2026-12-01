@@ -19,14 +19,14 @@ What lives in the repo is reviewed: it goes through a pull request or a commit, 
 | Secret values on Render | Render dashboard | `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `DATABASE_TLS_SERVERNAME`, the protected-data key and other secrets (`sync: false` in `render.yaml`) | Dashboard by hand. Values are never committed. | Unknown |
 | Private Links | Render dashboard | One link per environment to PlanetScale's endpoint | Dashboard only, including after a restore | Unknown |
 | Custom domains on Render | Render | `app.`, `api.` and the staff admin host | Not set up yet | Unknown |
-| Database, branches, restores, IP rule | PlanetScale | Branches, roles, point-in-time restores, the one IP rule | Dashboard or `pscale` CLI by hand, following the runbook | Unknown |
+| Database, branches, restores, IP rule | PlanetScale | Branches, roles, point-in-time restores, the one IP rule | Dashboard or `pscale` CLI by hand, following [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) | Unknown |
 | Deploys | GitHub Actions in `pollen` | When code reaches staging, demo and prod | In the repo: the deploy workflows. Only the deployers named in `scripts/deploy.ts` may start **deploy-production**, and adding one takes a pull request. | Named in `scripts/deploy.ts` |
 | Deploy secrets | GitHub environments in `pollen` | `staging`: `RENDER_API_KEY` and `RENDER_SERVICES`. `production`: `RENDER_API_KEY`, `RENDER_PROD_SERVICES` and `RENDER_DEMO_SERVICES`. The repo secret `HANDBOOK_SYNC_TOKEN`. | GitHub settings by hand | Unknown |
 | The handbook | Mintlify | Pages, navigation, the `handbook.` custom domain, Private sign-in, who can read and edit | Pages and navigation in the `Pollen-Knowledge-Base` repo or Mintlify's editor. Domain and access in the dashboard by hand. | Mintlify Admin role ([Editing the handbook](/handbook/editing)); who holds it is unknown |
 | The website and other Vercel hosts | Vercel, until the planned move to Render behind Cloudflare | The apex, `www.`, `demo.`, `nonprofit.` and `sponsor.` | Unknown | Unknown |
 | Pollen's sending email | Resend | The sending domain `verify.pollengiving.com` and its DKIM record | Dashboard by hand, with matching DNS in Squarespace | Unknown |
 | Staff email and sign-in | Google Workspace | Mailboxes, the MX, SPF and DKIM records, and the domain staff sign in with (ADR 0016) | Dashboard by hand; its DNS records came in through the Entri preset | Unknown |
-| Health checks and paging | Better Stack | `/health` checks every minute and who gets called | Dashboard by hand, as described in the runbook | Unknown |
+| Health checks and paging | Better Stack | `/health` checks every minute and who gets called | Dashboard by hand, as described in [the runbook](/reference/runbooks/paging) | Unknown |
 
 <Info>
   Not written down yet: who holds an account, and with what role, on Squarespace, Render, PlanetScale, Vercel, Resend, Google Workspace, Better Stack and GitHub's settings, and who holds the Mintlify Admin role. Also not written down: who owns the Vercel project or projects, and how its hosts are deployed; whether a change to `render.yaml` reaches Render on its own or needs a Blueprint sync; whether a new Render secret needs a review; and where dashboard changes should be recorded.
@@ -38,7 +38,7 @@ Some controls can only live in a dashboard: DNS, secret values, Private Links, I
 
 - **Before:** write down the current value, so it can be put back.
 - **After:** say what changed, when and why where the team will see it. For DNS, update [Domains and DNS](/engineering/networking/domains-and-dns).
-- **For an emergency change**, such as opening PlanetScale's IP rule, put who, why and when in the change itself where the dashboard allows it, as the runbook's break-glass steps do.
+- **For an emergency change**, such as opening PlanetScale's IP rule, put who, why and when in the change itself where the dashboard allows it, as [the runbook's](/reference/runbooks/reaching-the-database-by-hand-break-glass) break-glass steps do.
 
 When a dashboard setting could live in the repo, move it there. `render.yaml` is the model: change a service there, not only in the dashboard, so the Blueprint stays the record.
 
