@@ -21,12 +21,15 @@ The declaration is one line in the table's config, with `ownedBy` from `src/data
 
 From that, drizzle-kit writes two policies: `asked_by_pollen`, which every table gets, and `asked_by_sponsor`, which matches the sponsor in the owning column. A custom migration then forces RLS on each table, so even the tables' owner obeys it.
 
-Every table has one of four owners:
+Every table has one of five owners:
 
 - **A sponsor** owns it.
 - **A nonprofit** owns it. A sponsor never sees a nonprofit's external account or ledger.
 - **Shared** by a grant's sponsor and its nonprofit, such as grants and payments.
-- **Pollen-wide**, such as organization records and rules versions.
+- **A person** owns it, such as their sessions and factors, so a signed-in person can see their own before acting for any team.
+- **Pollen-wide**, such as organization records. Only Pollen sees these rows.
+
+The code has every owner but the person today (`src/database/owners.ts`). The person owner arrives with member sign-in (POL-69).
 
 Pollen staff and scheduled jobs are a third kind of asker that the policies allow: they ask as Pollen and see everything. Separation is not permissions: whether a member may approve a batch is checked in the action, not by RLS.
 
@@ -66,7 +69,7 @@ If a person asks for another party's row, they get "no such …", which doesn't 
 
 ## The full detail
 
-- [ADR 0007: the database alone separates parties](/reference/decisions/0007-the-database-alone-separates-parties): the four owners, cross-sponsor functions, scope setting, and the four tests that keep it honest.
+- [ADR 0007: the database alone separates parties](/reference/decisions/0007-the-database-alone-separates-parties): the five owners, cross-sponsor functions, scope setting, and the four tests that keep it honest.
 - `test/security/` in the pollen repo: the isolation, scope and session-setting tests. See [Testing](/engineering/practices/testing).
 - [ADR 0015: the database is reached only through a private link](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): options considered, TLS naming, latency, and why a restore needs a new link.
 - [Engineering rules](/reference/engineering/agents): the stack table, including the hosting and app-role rule.

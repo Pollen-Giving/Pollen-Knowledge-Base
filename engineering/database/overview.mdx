@@ -1,0 +1,95 @@
+---
+title: "The database"
+description: "Where Pollen's Postgres lives, how the app reaches it, and how you work with it."
+---
+
+Everything Pollen knows lives in Postgres, one database per environment, hosted by PlanetScale in AWS `us-east-1`. Nothing on the internet can connect to it: the API and the worker reach it from Render through a Render Private Link, as a role that can't get round row-level security. This page is the map. What each table holds is on [Tables](/engineering/database/tables); how the schema is written is on [Data model](/engineering/database/data-model).
+
+## One database per environment
+
+Render runs three environments from one Docker image (`render.yaml`): **staging**, **demo** and **prod**. Each has an API service and a worker, in Render's Virginia region next to PlanetScale, and each has its own database, its own Private Link and its own connection settings. Staging deploys each green commit on `main`; demo and prod deploy together through the manual **deploy-production** workflow (see [Deploys](/engineering/practices/deploys)). A fourth environment, **local**, is Postgres in Docker on your laptop.
+
+```mermaid
+flowchart LR
+  subgraph Render["Render (Virginia)"]
+    SA[pollen-api-staging] & SW[pollen-worker-staging]
+    DA[pollen-api-demo] & DW[pollen-worker-demo]
+    PA[pollen-api-prod] & PW[pollen-worker-prod]
+  end
+  SA & SW --> SL[Private Link: staging]
+  DA & DW --> DL[Private Link: demo]
+  PA & PW --> PL[Private Link: prod]
+  subgraph PS["PlanetScale Postgres (us-east-1)"]
+    SDB[(staging)]
+    DDB[(demo)]
+    PDB[(prod)]
+  end
+  SL --> SDB
+  DL --> DDB
+  PL --> PDB
+```
+
+<Info>
+  Not written down yet: whether staging and demo are separate PlanetScale databases or branches of one database. The runbook's commands name a PlanetScale database called `prod` and say staging and demo have their own links.
+</Info>
+
+## Two roles, never `postgres`
+
+Each deployed environment has two connection strings, set by hand in Render:
+
+| Setting | Role | Used by |
+| --- | --- | --- |
+| `MIGRATION_DATABASE_URL` | The role that owns the tables | The API's pre-deploy command only |
+| `DATABASE_URL` | The app role: not a superuser, no `BYPASSRLS`, owns nothing | The API and the worker |
+
+The migrations grant every privilege the app needs to `pollen_app`, a role that can't log in, because PlanetScale names each branch's login role differently. After the migrations, the pre-deploy command makes `DATABASE_URL`'s login role a member of `pollen_app` (`src/database/app-role.ts`), so a new or restored branch needs no hand step.
+
+Two checks guard this. `src/environment.ts` refuses to start with a `DATABASE_URL` that connects as `postgres`, in every environment. In a deployed environment, `src/start.ts` also asks Postgres whether the role is a superuser, has `BYPASSRLS`, owns any relation, or isn't a member of `pollen_app`, and refuses to start if any is true. More on the roles is on [PlanetScale](/engineering/partners/planetscale).
+
+## How the app connects
+
+In a deployed environment (`src/database/connection.ts`), the host in `DATABASE_URL` is the Private Link's address (`vpce-….vpce.amazonaws.com`), which isn't the name on PlanetScale's certificate. So the app sets TLS's `servername` to `DATABASE_TLS_SERVERNAME`, the branch's private host, and keeps full certificate checks. Deployed environments refuse to start without it; locally there is no TLS.
+
+## Who is asking, and row-level security
+
+Every transaction the engine opens starts by saying who is asking: `set_config('pollen.scope', …, true)`, which lasts for that transaction only. The value is `pollen`, `sponsor:<id>`, `nonprofit:<id>`, or empty for no one. Each table declares its owner once in the schema, and drizzle-kit turns that into row-level security policies that read the setting; RLS is forced on every table, so even the tables' owner obeys it. Application code never filters by party. The whole story, including why a session-level setting would leak through PlanetScale's pooler, is on [Separating parties](/engineering/security/separating-parties).
+
+## Migrations
+
+You change `src/database/schema.ts`, run `npx drizzle-kit generate`, and commit the SQL it writes. Grants, forcing RLS and triggers go in custom migrations beside the generated ones. The rules are on [Data model](/engineering/database/data-model).
+
+Migrations run in one place: the API's Render pre-deploy command, `node src/database/migrate.ts`, as `MIGRATION_DATABASE_URL`. A deploy goes live only once they apply; if one fails, the old version keeps serving, and you fix forward with a new migration. No CI workflow may run them (a test checks), and tests run the same migrations against Docker Postgres.
+
+## Running it locally
+
+You need Docker. `npm run db:up` starts Postgres 17 from `compose.yaml` on `127.0.0.1:54329`, with role, password and database all `pollen`; `npm run db:down` stops it. `npm run check` starts it for you.
+
+The tests read `DATABASE_URL`, or default to `postgres://pollen:pollen@localhost:54329/pollen`. Each test file builds a fresh database by running the real migrations as a non-superuser owner (`pollen_test_owner`), then connects as an app login (`pollen_test_app`) that is a member of `pollen_app`, just as on PlanetScale. A test query that doesn't say who is asking throws.
+
+<Info>
+  Not written down yet: how to run the API itself against local Postgres (which `DATABASE_URL` to use, and whether to run `migrate.ts` by hand). The README covers only `npm run check`.
+</Info>
+
+## Reaching production by hand
+
+You can't, normally: PlanetScale's one IP rule allows only private ranges, so your laptop and `pscale` are refused. Until POL-83 builds `requestProductionAccess`, an emergency query follows the break-glass steps in `docs/runbook.md`: add your IP to the rule with who and why, query with `pscale sql` (read-only credentials by default), then put the rule back and check you're refused again. The rule covers every role, so keep the window short. See [Incidents](/engineering/practices/incidents).
+
+## What this means for your work
+
+- Never connect the app as `postgres`, and never give the app role `BYPASSRLS` or ownership of a table.
+- Change the database only through a committed migration. It reaches each environment at that environment's next deploy.
+- Never set a `pollen.` setting for a session. The engine sets the scope per transaction; in tests, use the helper.
+- Run `npm run db:up` before the tests. Nothing on your laptop can reach a deployed database.
+- To query prod in an emergency, follow the runbook's break-glass steps exactly, and close the rule as soon as you're done.
+
+## The full detail
+
+- [Tables](/engineering/database/tables): every table today, and the ones to come.
+- [Data model](/engineering/database/data-model): Drizzle as the model, migration rules and naming.
+- [Separating parties](/engineering/security/separating-parties) and [Audit log](/engineering/security/audit-log).
+- [PlanetScale](/engineering/partners/planetscale), [Render](/engineering/partners/render), [Deploys](/engineering/practices/deploys) and [Incidents](/engineering/practices/incidents).
+- [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer): Drizzle is the model.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): the database alone separates parties.
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the database is reached only through a private link.
+- [Engineering rules](/reference/engineering/agents): the stack, including hosting and the app role.
+- `docs/runbook.md` in the pollen repo: deploys, restores and break-glass.

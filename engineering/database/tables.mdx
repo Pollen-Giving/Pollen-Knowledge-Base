@@ -1,0 +1,154 @@
+---
+title: "Tables"
+description: "Every table in Pollen's database today, who owns its rows, and the tables still to come."
+---
+
+This page lists every table that exists in Pollen's database, from `src/database/schema.ts` and the migrations in `migrations/`. For each one: what it's for, its columns, who owns its rows and what row-level security that gives, which actions write it and which reads read it, and the constraints and triggers that matter. The second half lists the tables the decisions and the glossary call for that aren't built yet. How the schema is written and changed is on [Data model](/engineering/database/data-model); where the database runs is on [The database](/engineering/database/overview).
+
+<Note>
+  **What exists today.** Two tables: `sponsors` and `action_log`. There are five migrations, `0000` to `0004`; `0000` is empty. No table holds money, personal data or protected data yet, and nothing is owned by a nonprofit, a person, or shared. One action (`addSponsor`) and one read (`sponsor`) use them.
+</Note>
+
+## How to read the owner column
+
+Each table declares its owner once with `ownedBy` (`src/database/owners.ts`), and drizzle-kit writes row-level security policies from it. Every table gets `asked_by_pollen`, which lets in a transaction whose scope is `pollen` (operators and scheduled jobs). The owner kind adds:
+
+| Owner kind | Extra policy | Who else sees a row |
+| --- | --- | --- |
+| `sponsor` | `asked_by_sponsor` | The sponsor named in the owning column |
+| `nonprofit` | `asked_by_nonprofit` | The nonprofit named in the owning column |
+| `shared` | both | A grant's sponsor and its nonprofit |
+| `pollen` | none | No one but Pollen |
+
+Each policy applies to reads and writes alike (`for all`, with the same rule in `using` and `with check`), so a party can neither see nor write another party's row. An empty or missing scope matches no policy and sees nothing. RLS is enabled by the policies and forced by a custom migration, so the tables' owner obeys it too. The reasons are on [Separating parties](/engineering/security/separating-parties).
+
+<Info>
+  ADR 0007 now names a fifth owner, a **person** (their sessions and factors), and makes a member row shared by its team and its person. `src/database/owners.ts` has only the four kinds above; the fifth arrives with POL-69, with the first person-owned table.
+</Info>
+
+## `sponsors`
+
+A sponsor: a donor-advised fund or a foundation that sends grants through Pollen. A sponsor has no lifecycle yet (POL-17).
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `uuid`, primary key | The sponsor's id. The engine makes it; there is no database default. It is also the owning column. |
+| `name` | `text`, not null | The sponsor's name, as given. |
+| `name_key` | `text`, not null, generated always as `lower(name)`, stored | The name lowercased, so names are unique ignoring case. |
+| `rail` | `text`, not null, default `push` | How each payment moves: `pull` (Pollen debits the sponsor) or `push` (the sponsor sends it). |
+| `added_at` | `timestamptz`, not null, default `now()` | When the sponsor was added. |
+
+**Owner:** `sponsor`, with `id` as the owning column. Pollen sees every row; a sponsor sees only its own row; a nonprofit or no one sees none. Asking for another sponsor's id answers 404 `no_such_sponsor`, exactly as for an id that doesn't exist.
+
+**Written by** `addSponsor`, which only an operator may run. It inserts one row and answers with the new `sponsorId`. It is refused with `sponsor_name_taken` when a sponsor with the same name, ignoring case, exists.
+
+**Read by** the `sponsor` read (`GET /reads/sponsor?id=…`), which returns the id, name, rail and `added_at`. `addSponsor` also reads it, to look the name up by `name_key`.
+
+**Constraints that matter:**
+
+- `sponsors_rail` checks that `rail` is `pull` or `push`.
+- `sponsors_name_key` is a unique index on `name_key`. It's a generated column rather than an index on `lower(name)` because, under row-level security, Postgres won't run `lower()` inside an index scan (migration `0003` replaced the earlier `lower(name)` index). See [Data model](/engineering/database/data-model).
+- `pollen_app` holds only `SELECT` and `INSERT` on it, so no action can change or remove a sponsor yet.
+- `rail` defaults to `push` until Increase confirms in writing who originates a pull debit ([ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account)).
+
+## `action_log`
+
+The [action log](/reference/glossary/changing-anything): every action asked for, done or refused, with who asked, what changed or why it was refused, and when. It is half of the audit log; the access log is the other half and isn't built yet. See [Audit log](/engineering/security/audit-log).
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `uuid`, primary key, default `gen_random_uuid()` | The entry's id. |
+| `action` | `text`, not null | The action's name, such as `addSponsor`. |
+| `idempotency_key` | `text`, nullable | The caller's idempotency key, if it sent one. |
+| `actor` | `jsonb`, not null | Who asked, such as `{"kind":"operator","id":"stub-operator"}`. |
+| `params` | `jsonb`, nullable | The params as checked. Null when they didn't fit the action's schema. Only ids, never personal data. |
+| `outcome` | `text`, not null | `done` or `refused`. |
+| `reasons` | `jsonb`, not null, default `[]` | For a refusal, each reason as `{ code, sentence }`. |
+| `edits` | `jsonb`, not null, default `[]` | For a done action, the edits it wrote, each naming its table. |
+| `answer` | `jsonb`, nullable | What a done action answered. |
+| `requested_at` | `timestamptz`, not null, default `now()` | When the action was asked for. |
+
+**Owner:** `pollen`. Only Pollen sees it. A sponsor or nonprofit sees none of it until each entry is stamped with the parties it concerns, which [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) calls for and the logs ticket will build.
+
+**Written by** the engine (`src/engine/engine.ts`), once for every action it runs, in the same serializable transaction as the action's edits: a done entry with its edits and answer, or a refused entry with its reasons. A repeated request with a reused key and different params is logged as a refusal, `idempotency_key_reused`. A preview writes nothing.
+
+**Read by** the engine only, at the start of each action that has an idempotency key, to find an earlier done entry and return its answer instead of running again. No read in the reads catalogue serves it yet.
+
+**Constraints and triggers that matter:**
+
+- **Append-only** ([ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs)). Migration `0002` grants `pollen_app` only `SELECT` and `INSERT`. Two triggers, `action_log_append_only` (before `UPDATE` or `DELETE`, each row) and `action_log_no_truncate` (before `TRUNCATE`), call `refuse_action_log_change()`, which raises "The action log is append-only" for every role, the tables' owner included. `test/action-log.test.ts` tries each.
+- `action_log_outcome` checks that `outcome` is `done` or `refused`.
+- `action_log_idempotency` is a unique index on (`action`, `idempotency_key`) **only where** `outcome = 'done'` and the key is set. So a refusal doesn't use a key up, and two runs racing on one key can't both commit: the loser hits the index, and the engine reruns it to find the winner's entry.
+- `action_log_requested_at` indexes `requested_at`.
+
+## Tables to come
+
+These are the tables the decisions and the glossary imply. None exists yet, and none has columns until its ticket decides them. Names will be glossary words, plural, as the naming rule on [Data model](/engineering/database/data-model) requires.
+
+**Parties and sign-in**
+
+- **Nonprofits**: each US charity, known by its EIN. [Glossary: Parties](/reference/glossary/parties); owner kind `nonprofit` in [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
+- **People**: one row per person, referring to WorkOS by id. [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey) ("our people table"); [Glossary: Parties](/reference/glossary/parties).
+- **Members**: a person's place on one sponsor's or nonprofit's team, with a role; shared by its team and its person. [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties); [Glossary: Parties](/reference/glossary/parties).
+- **Sessions**: Pollen's own sessions, checked on every request; owned by a person. [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey) ("our session table"); [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
+- **Factors**: owned by a person, per [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties); staff passkeys are registered with Pollen, per [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey).
+- **API keys**: a sponsor's keys, stored as a hash and last four characters. [ADR 0018](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys); [Glossary: Changing anything](/reference/glossary/changing-anything).
+
+**Verifying**
+
+- **Claims**: a person's request to act for a nonprofit and receive its grants. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations).
+- **Evidence**: facts recorded on a claim, never edited. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code).
+- **Decisions**: the rules' answer on a claim, with its rules version and the evidence it read. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code).
+- **Mailed codes**: stored only as a hash. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read).
+- **Invitations**: a sponsor's email asking a nonprofit to claim itself. [Glossary: Verifying](/reference/glossary/verifying).
+- **Organization records**: dated facts from sources of record, Pollen-wide. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties); [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox) (IRS data loaded through an action).
+
+**Money**
+
+- **Grants**: shared by a grant's sponsor and its nonprofit. [Glossary: Money](/reference/glossary/money); [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
+- **Batches**: a set of grants a sponsor uploads and releases together. [Glossary: Money](/reference/glossary/money); [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval).
+- **Payments**: shared, and created only by `releaseBatch`. [Glossary: Money](/reference/glossary/money); [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment).
+- **Gate results**: each with references to every fact it read. [Glossary: Money](/reference/glossary/money); [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment).
+- **Evidence snapshots**: frozen at release, one per grant, owned by the sponsor. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment).
+- **Holds**. [Glossary: Money](/reference/glossary/money).
+- **Prior payments**: kept as a blind index and last four. [Glossary: Money](/reference/glossary/money); [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key).
+- **Debit authorizations**: a sponsor's standing authorization for pull debits. [Glossary: Money](/reference/glossary/money); [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account).
+- **External accounts**: kept as provider tokens and last four, never full numbers. [Glossary: Money](/reference/glossary/money); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read).
+- **Transfer destinations**: with their own lifecycle. [Glossary: Money](/reference/glossary/money); [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations).
+- **Pollen accounts**, and the account-opening record that holds a vault token until it's deleted. [Glossary: Money](/reference/glossary/money); [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault).
+- **Ledger entries** and **deposits**. A sponsor never sees a nonprofit's ledger ([ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties)). [Glossary: Money](/reference/glossary/money); [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account).
+- **Transfers out**. [Glossary: Money](/reference/glossary/money); [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations).
+
+**Changing anything, and seeing anything**
+
+- **Approvals**: one object for every two-person action. [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval); [Glossary: Changing anything](/reference/glossary/changing-anything).
+- **Cases**. [Glossary: Changing anything](/reference/glossary/changing-anything).
+- **Access log**: append-only, every read of protected data. [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read); [Glossary: Seeing anything](/reference/glossary/seeing-anything).
+- **Audit log**: a view joining the action log and access log, not a table. [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs).
+
+**Outside providers**
+
+- **Outbox**: the calls to providers that actions ask for, with their attempts. [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox); [Glossary: Outside providers](/reference/glossary/outside-providers).
+- **Inbox**: every message a provider sends on its own, saved before it changes anything, append-only. [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox); [Glossary: Outside providers](/reference/glossary/outside-providers).
+
+<Info>
+  Not written down yet: whether rules versions get a table. [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) lists them with Pollen-wide rows, but [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code) makes each rules version a frozen TypeScript module, and a decision records its version by name.
+</Info>
+
+## What this means for your work
+
+- Before adding a table, check this list and the glossary for its name. Name it with the glossary word.
+- Declare the owner with `ownedBy` and add its `FORCE ROW LEVEL SECURITY` line in a custom migration. Grant `pollen_app` only the privileges your actions need.
+- Never write an `UPDATE` or `DELETE` on `action_log`. The database refuses it.
+- Never filter `sponsors` (or any table) by party in code. Say who is asking, and let row-level security answer.
+- When you add, change or remove a table, update this page in the same change.
+
+## The full detail
+
+- [The database](/engineering/database/overview) and [Data model](/engineering/database/data-model).
+- [Separating parties](/engineering/security/separating-parties), [Audit log](/engineering/security/audit-log) and [Protected data](/engineering/security/protected-data).
+- [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer): Drizzle is the model.
+- [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs): the audit log is two append-only logs.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): the database alone separates parties, and the five owners.
+- [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read) and [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): how protected columns are read and stored.
+- [Glossary](/reference/glossary): [Parties](/reference/glossary/parties), [Verifying](/reference/glossary/verifying), [Money](/reference/glossary/money), [Changing anything](/reference/glossary/changing-anything), [Seeing anything](/reference/glossary/seeing-anything), [Outside providers](/reference/glossary/outside-providers).
