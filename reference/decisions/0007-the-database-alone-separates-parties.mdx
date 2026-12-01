@@ -8,6 +8,8 @@ title: "0007: The database alone separates parties, declared once per table"
 
 _Amended by POL-69: a person is a fifth owner, so a signed-in person can see their own sessions, factors and memberships before acting for any team. Pollen-wide rows are Pollen's alone (POL-67)._
 
+_Amended by the KYN lookup flow (`docs/flows/kyn-from-sponsor-lookup.md`): sponsors may read organization records. A sponsor sees a nonprofit's lane, reasons and each check's result, but not its route, once it has looked that nonprofit up, not only when it is on a line in its batches. It never sees protected data, nor which sponsor's evidence a check used._
+
 F-F5 asks for data separation by sponsor, enforced in the data layer. Tributary filtered rows in application code after loading every row, and its views could skip the filter (`engine.reader()`). Its security plan proposed adding Postgres row-level security that mirrors those code policies. That would put the same rule in two places that drift apart. We enforce separation **only** in Postgres row-level security. Each table declares its owner once in the Drizzle schema, the RLS policies are generated from that declaration into the checked-in migrations, and application code never writes "where sponsor = …". The code only tells the database who is asking, at the start of each transaction and only for that transaction. When no one is asking, the engine says so explicitly, and the transaction sees no rows.
 
 ## Considered options

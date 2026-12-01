@@ -8,6 +8,8 @@ title: "0009: Two-person actions go through one Approval"
 
 _Amended by POL-47: Pollen staff have one role, operator, so a reviewer's Tier B sign-off below is an operator's._
 
+_Amended by the KYN decision tree ([Pollen KYN — Complete Decision Tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o/edit)): there are no tiers. Read "Tier B sign-off" below as the operators' check of a claim's evidence on the mail or an exception route (one operator, or two). It is still evidence the rules read, not an Approval._
+
 The sheet asks for two people in several places: releasing a batch (F-B5), operators' money actions such as lifting a Pollen hold, matching a deposit by hand, or resuming or closing a Pollen account (F-G2), and adding a transfer destination (F-A11, [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations)). Tributary gave each object its own pair of fields (`releasePreparedBy`/`releaseApprovedBy` on Grant, `proposedBy`/`approvedBy` on PayoutDestination, and similar pairs on Expense and GrantReport), each with its own "different person" check. We use one **Approval** object instead. An action declared as two-person is first _proposed_: the engine stores its name and params and runs nothing. It runs, as the person who proposed it, only when a different, allowed person approves. One mechanism means the "never the same person" rule is written and tested once, and F-G2 alone doesn't add four more field pairs. The cost is that every two-person action runs a step after it was asked for, so its params must still make sense when the approval arrives.
 
 ## Considered options

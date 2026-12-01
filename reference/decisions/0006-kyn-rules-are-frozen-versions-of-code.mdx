@@ -8,6 +8,8 @@ title: "0006: KYN rules are frozen versions of code, and reviewers add evidence 
 
 _Amended by POL-47: Pollen staff have one role, operator, so the reviewers here are operators. Tier B needs sign-off from two different operators, and the pilot has no daily cap per operator._
 
+_Amended by the KYN decision tree ([Pollen KYN — Complete Decision Tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o/edit)): there are no tiers. Every Verified claim meets one standard, and its decision records the **route** it took (standard, mail or exception) and how many operators checked the evidence (none, one or two). Each check passes, stays pending at its own exception step, or ends the claim; read "tier" below as "route"._
+
 F-A5 asks that versioned rules sort each claim into one lane and that every decision record its rules version. The alternative was rules and thresholds as config rows that ops can edit without a deploy. We chose code: each **rules version** is a named TypeScript module (`kyn-2026.11.0`) holding every KYN check, threshold, limit and Tier B restriction as constants. It is frozen once released, and one live pointer in code chooses which version new decisions use. A config table would need its own actions, approvals and versioning to be as safe, and the docs' requirement that "missing configuration does not count as clear" is then a compile error, not a runtime check. The cost is that every rules change waits for a deploy. With one sponsor in the pilot, that's the review we want anyway.
 
 Tributary's charity-check spec proposed "rules as versioned code", but tributary's code never stamped a version. Neither tributary nor the MVP sheet says what happens to existing claims when the rules change. That part is ours.
