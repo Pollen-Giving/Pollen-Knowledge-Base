@@ -1,0 +1,97 @@
+---
+title: "Debugging"
+description: "How to find out why something broke, from your machine to prod."
+---
+
+Most problems at Pollen are easier to find on your machine than in prod, because the tests run against real Postgres with the same migrations, roles and row-level security. So the first move is almost always to reproduce the problem as one failing command, not to go looking in a deployed database. This page covers that loop, how to read what the API tells you, where to look once something is deployed, and the failures the code already makes common.
+
+## Start with one command that goes red
+
+For a hard bug, use the `/diagnosing-bugs` skill (see [Planning](/engineering/practices/planning)). It won't let anyone, person or agent, theorise until there is **one command** that goes red on this bug: fast, the same answer every time, and runnable without a person. Only then does it list ranked hypotheses, test them one at a time, and fix the bug with a regression test written first, at a seam where the test exercises the real bug. Debug logs carry a tagged prefix so they can all be found and removed. The skill also says to redact every secret in what you show.
+
+At Pollen that command is usually a test:
+
+- `npm run db:up` starts the test Postgres from `compose.yaml`.
+- `node --test test/engine.test.ts` runs one file in seconds. Swap in the file nearest the bug.
+- `npm run check` runs everything CI runs, and the pre-push hook runs it again before you push.
+
+`freshDatabase()` in `test/support/database.ts` builds a new database from the real migrations, connects as a role that owns nothing, and hands you `database.as(scope, …)` to query as someone. `test/engine.test.ts` shows how to drive the engine directly with test-only actions. See [Testing](/engineering/practices/testing).
+
+## Reading a refusal
+
+An action or read that can't go ahead comes back as a [refusal](/reference/glossary/changing-anything): one or more reasons, each a stable `code` and a plain `sentence`. Read the code first. The status tells you where it stopped:
+
+| Status | Body | Means |
+| --- | --- | --- |
+| 200 | `{ answer }` | Done, or a repeat of a done action with the same key and params |
+| 400 | `idempotency_key_missing` | No `Idempotency-Key` header, or one over 200 characters |
+| 401 | `sign_in_required` | No actor. On demo and prod, every action and read answers this until people sign in |
+| 404 | `{ reasons }` | A `no_such_` reason: it doesn't exist, or it isn't the asker's to see. The two look the same on purpose |
+| 422 | `{ reasons }` | Refused: `invalid_params`, `not_allowed`, `idempotency_key_reused`, or one of the action's own criteria |
+| 503 | `try_again` | The action conflicted on every try. Retry with the same key |
+
+Anything else, such as a 500, means the code threw. That is a bug, not a refusal.
+
+## Reading what happened
+
+Every action asked for writes one entry in the **action log**, done or refused, in the same transaction as its rows. It holds the action, the idempotency key, the actor, the params as checked (ids only, never personal data), the outcome, the reasons, the edits, the answer and `requested_at`. A refusal is logged with its reasons but writes no rows. `preview()` is never logged.
+
+The action log belongs to Pollen, so only Pollen's scope sees its rows. No read serves it over HTTP yet.
+
+<Note>
+  The access log and the audit log view are not built yet. See [Audit log](/engineering/security/audit-log).
+</Note>
+
+## Deployed environments
+
+- **`/health`** answers `ok` when the database answers within 3 seconds, and `503 database unreachable` when it doesn't. Better Stack checks it every minute on each environment.
+- **Render's logs** for each service. Today the processes write very little: one JSON line when they start (`api.listening`, `worker.idle`), with ids, names and counts only. A process that won't start prints `Refusing to start:` and every reason.
+- **The deploy workflows** in GitHub Actions say which commit went where, and why a deploy stopped. A failed migration stops the deploy, and the old version keeps serving.
+- **Staging** takes actions and reads with the stubbed operator's secret. `docs/runbook.md` has the `curl` commands. Demo and prod can't be asked anything yet.
+
+<Info>
+  Not written down yet: Render's logs aren't streamed anywhere, and there is no error tracking. `docs/research/alerting.md` on the `research/alerting` branch compares options. It is research, not a decision.
+</Info>
+
+## Reaching the database by hand
+
+Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)), and there is no recorded way in until POL-83 builds `requestProductionAccess`. The break-glass steps in `docs/runbook.md` (summarised in [Incidents](/engineering/practices/incidents)) open the database to your IP, for every role, until you close the rule again. A test that reproduces the bug tells you more, and opens nothing.
+
+## Failures the code makes common
+
+- **A query that finds nothing.** Under row-level security, a transaction that doesn't say who is asking sees no rows, with no error. The engine sets `pollen.scope` first in every transaction. In tests, a query outside `database.as` or the engine throws instead, so the mistake is loud.
+- **A scope set for the session.** Never `SET` a `pollen.` setting for a session. PlanetScale's pooler can hand it to someone else's transaction. A guard test fails on it.
+- **Conflicts.** Actions run serializable. The engine reruns a conflicting action up to three times after a random, growing delay, then answers 503. Many conflicts usually mean a predicate with no index ([ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers)); `test/schema.test.ts` checks every query is served by one.
+- **Keys.** A missing `Idempotency-Key` is a 400. Reusing one with other params is refused with `idempotency_key_reused`. Repeating one with the same params returns the stored answer and does nothing new.
+- **A process that won't start.** The configuration broke an environment rule (see [Environments](/engineering/practices/environments)), or the database role isn't the app role. The reasons are in Render's logs.
+
+## Where to look
+
+| Symptom | Look first at |
+| --- | --- |
+| A test fails | `node --test` on that file, with `npm run db:up` |
+| An action is refused | The reason codes in the response, then the action log |
+| A read returns 404 | The scope it ran as: someone else's row looks like no row |
+| 503 `try_again` | Indexes on what the action reads |
+| A deploy stopped | The deploy workflow run, then the API's pre-deploy log in Render |
+| A service won't start | Render's logs: `Refusing to start:` |
+| `/health` answers 503 | `DATABASE_URL`, `DATABASE_TLS_SERVERNAME` and the Private Link |
+| A page from Better Stack | [Incidents](/engineering/practices/incidents) |
+
+## What this means for your work
+
+- Build the one red command before you read code for a theory. Usually it's a test.
+- Fix with a regression test, written first, and name the cause in the commit.
+- Read the reason codes before anything else. A 404 may be the wrong scope, not missing data.
+- Never write personal data into a log, a test output or an issue while you investigate.
+- Keep out of the prod database. If you must go in, follow the runbook and close the IP rule straight after.
+
+## The full detail
+
+- [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): serializable actions, reruns, idempotency and indexes.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): row-level security and why a query must say who is asking.
+- [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs): the action log and the access log.
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): why the database is out of reach, and break-glass.
+- [Engineering rules](/reference/engineering/agents).
+- [Testing](/engineering/practices/testing), [Incidents](/engineering/practices/incidents), [Environments](/engineering/practices/environments) and [Separating parties](/engineering/security/separating-parties).
+- `docs/runbook.md`, `src/api/actions.ts` and `test/support/database.ts` in the pollen repo.

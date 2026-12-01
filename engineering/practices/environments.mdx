@@ -1,0 +1,90 @@
+---
+title: "Environments"
+description: "Local, CI, staging, demo and prod: what each is for and how they differ."
+---
+
+Pollen's code runs in five places. Two are for checking it: your machine and CI, each with a throwaway Postgres in Docker. Three are deployed on Render: staging, demo and prod. All five run the same code. What changes between them is the database, how code arrives, and which providers answer. `src/environment.ts` holds those rules, and the API and the worker refuse to start on any setting that breaks them.
+
+## At a glance
+
+| Environment | Purpose                                         | Deploys how                                                         | Data                                                      | Providers                       | Who can reach it                                                         |
+| ----------- | ----------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
+| Local       | Writing code and running `npm run check`        | Your working copy                                                   | `postgres:17` from `compose.yaml`, a fresh database per test file | Fake by default, sandbox allowed | You                                                                      |
+| CI          | The `ci` workflow on every pull request and push to `main` | The commit under test                                               | `postgres:17` service container, fresh databases per test file | None used: tests set their own   | GitHub Actions                                                           |
+| Staging     | Seeing a change running after it lands on `main` | Automatically, once the commit is green on `ci` and `gitleaks`      | Its own `DATABASE_URL` on PlanetScale, through its own Private Link | Fake by default, sandbox allowed | Anyone holding the stubbed operator's secret, for actions and reads      |
+| Demo        | Demos, safe because every provider is fake       | By hand with prod, through **deploy-production**                     | Its own `DATABASE_URL` on PlanetScale, through its own Private Link | Fake only                        | No one, for actions or reads: every one answers 401                      |
+| Prod        | The real service                                 | By hand, through **deploy-production**, then demo                    | The PlanetScale database `prod`, through a link that allows only prod | Live only                        | No one, for actions or reads, until people sign in                       |
+
+Every deployed environment serves `/health` to anyone. Better Stack checks it every minute (see [Incidents](/engineering/practices/incidents)).
+
+## Local and CI
+
+Locally you need Node 24 (`.nvmrc`) and Docker. `npm install` installs the pre-push hook. `npm run db:up` starts Postgres on `127.0.0.1:54329`, and `npm run db:down` stops it. `npm run check` starts it for you, then runs Prettier, `tsc` and every test.
+
+CI runs the same checks in `.github/workflows/ci.yml`, with the same image as a service container on port 5432. Tests find either through `DATABASE_URL`, falling back to the local Docker one. Each test file builds a new database from the real migrations (`freshDatabase()` in `test/support/database.ts`) and drops it afterwards, so no data lives on between runs. See [Testing](/engineering/practices/testing).
+
+`local` is also an environment in `src/environment.ts`: like staging, it allows fakes and sandboxes and a stubbed operator, but it needs no `DATABASE_TLS_SERVERNAME` and skips the app role check at start.
+
+<Info>
+  Not written down yet: how to run the API on your machine against the Docker database. There is no `npm` script for it.
+</Info>
+
+## Staging, demo and prod
+
+`render.yaml` declares one Render project, `pollen`, with an environment for each. Each has two services built from the one `Dockerfile`, in Render's Virginia region:
+
+- `pollen-api-<env>` runs `node src/api/main.ts`, checks `/health`, and runs the migrations as its pre-deploy command.
+- `pollen-worker-<env>` runs `node src/worker/main.ts`. It idles until the outbox is built.
+
+Render never deploys on its own. `deploy-staging` deploys staging; `deploy-production` deploys prod, then demo, and only a deployer named in `scripts/deploy.ts` may start it. See [Deploys](/engineering/practices/deploys). Prod also has Render's environment protection on (`protection: enabled`).
+
+Staging is the only deployed environment that names a host in the sources: `https://pollen-api-staging.onrender.com`. `docs/runbook.md` shows how to ask for an action or a read there with the stubbed operator's secret and an `Idempotency-Key`.
+
+## What changes between them
+
+`src/environment.ts` reads these settings, and `test/environment.test.ts` pins every rule:
+
+| Setting | Local | Staging | Demo | Prod |
+| --- | --- | --- | --- | --- |
+| `POLLEN_ENVIRONMENT` | `local` | `staging` | `demo` | `prod` |
+| Provider modes allowed | fake, sandbox | fake, sandbox | fake | live |
+| Provider default | fake | fake | fake | live |
+| `DATABASE_TLS_SERVERNAME` | Optional | Required | Required | Required |
+| Checks it runs as the app role | No | Yes | Yes | Yes |
+| `POLLEN_STUB_OPERATOR_SECRET` | Allowed | Allowed | Refused | Refused |
+
+Each [provider interface](/reference/glossary/outside-providers) has a setting, `POLLEN_<INTERFACE>_PROVIDER` (for example `POLLEN_BANK_DATA_PROVIDER`), set to `fake`, `sandbox` or `live`. `render.yaml` sets none of them, so each environment takes its default. Live keys are refused everywhere but prod, and prod refuses fakes. No provider is wired up yet, so today these settings only decide what a process will accept.
+
+Every environment refuses a `DATABASE_URL` that connects as `postgres`. In a deployed one, the process also checks at start that its role isn't a superuser, has no `BYPASSRLS`, owns no table and belongs to `pollen_app`. Only the API gets `MIGRATION_DATABASE_URL`, the role that owns the tables.
+
+The stubbed operator stands in for staff until they sign in (POL-72). It reads as Pollen, so it sees every sponsor.
+
+## Adding or changing a setting
+
+Do it the way the existing settings are done:
+
+1. Read it in `readConfiguration` in `src/environment.ts`, with a rule for each environment where it differs, and a test in `test/environment.test.ts`. A refusal must never repeat the secret.
+2. Declare it under each service's `envVars` in `render.yaml`. A secret gets `sync: false`, and its value is entered in the Render dashboard, never committed. `gitleaks` scans the whole history for committed secrets.
+3. Deploy settings live in GitHub environments, not Render: `staging` holds `RENDER_API_KEY` and `RENDER_SERVICES`, and `production` holds `RENDER_API_KEY`, `RENDER_PROD_SERVICES` and `RENDER_DEMO_SERVICES`.
+
+<Info>
+  Not written down yet: who may change a setting in the Render dashboard, and whether a new secret needs a review. Also not written down: a rule against copying prod data into staging, demo or a laptop. The sources only say that demo uses fake providers and that personal data never appears in any log.
+</Info>
+
+## What this means for your work
+
+- Expect fakes everywhere but prod. If your change needs a vendor's sandbox, set it on staging; demo refuses it.
+- Never set `DATABASE_URL` to `postgres`, and never point a laptop at a deployed database. The Private Link refuses you anyway.
+- Add a setting in `src/environment.ts`, `test/environment.test.ts` and `render.yaml` together, and keep secret values out of git.
+- Check your change on staging once it lands. Demo and prod move only when a production deployer runs **deploy-production**.
+- Don't use the stubbed operator's secret outside staging. Demo and prod refuse to start with one set.
+
+## The full detail
+
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the Private Link and why nothing outside Render reaches the database.
+- [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox): fakes, sandboxes and live keys per environment.
+- [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): why actions never call providers.
+- [Engineering rules](/reference/engineering/agents): the hosting and deploy rows of the stack table.
+- [Deploys](/engineering/practices/deploys), [Testing](/engineering/practices/testing) and [Incidents](/engineering/practices/incidents).
+- [Render](/engineering/partners/render) and [PlanetScale](/engineering/partners/planetscale): the hosting providers.
+- `src/environment.ts`, `render.yaml`, `compose.yaml` and `docs/runbook.md` in the pollen repo: the exact rules and settings.

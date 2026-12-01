@@ -45,8 +45,8 @@
           {
             "group": "This handbook",
             "pages": [
-              "index",
               "handbook/what-it-is",
+              "index",
               "handbook/editing",
               "handbook/keeping-in-sync"
             ]
@@ -147,8 +147,15 @@
             "pages": [
               "engineering/architecture/stack",
               "engineering/architecture/action-pattern",
-              "engineering/architecture/outbox-and-inbox",
-              "engineering/architecture/data-model"
+              "engineering/architecture/outbox-and-inbox"
+            ]
+          },
+          {
+            "group": "Database",
+            "pages": [
+              "engineering/database/overview",
+              "engineering/database/tables",
+              "engineering/database/data-model"
             ]
           },
           {
@@ -159,16 +166,18 @@
               "engineering/practices/testing",
               "engineering/practices/code-review",
               "engineering/practices/deploys",
+              "engineering/practices/environments",
               "engineering/practices/incidents",
+              "engineering/practices/debugging",
               "engineering/practices/working-with-agents"
             ]
           },
           {
             "group": "Security & data",
             "pages": [
+              "engineering/security/auth",
               "engineering/security/protected-data",
               "engineering/security/vault",
-              "engineering/security/sign-in",
               "engineering/security/audit-log",
               "engineering/security/separating-parties"
             ]
@@ -227,5 +236,15 @@
     "metatags": {
       "canonical": "https://handbook.pollengiving.com"
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/engineering/security/sign-in",
+      "destination": "/engineering/security/auth"
+    },
+    {
+      "source": "/engineering/architecture/data-model",
+      "destination": "/engineering/database/data-model"
+    }
+  ]
 }

@@ -30,7 +30,7 @@ There are no `.js`, `.mjs`, `.cjs` or `.jsx` files. A guard test (`test/guards/n
 
 ## Data, validation and HTTP
 
-Postgres is the only store. The Drizzle schema in `src/database/schema.ts` is the one description of what is stored, and drizzle-kit generates the SQL migrations from it. See [Data model](/engineering/architecture/data-model).
+Postgres is the only store. The Drizzle schema in `src/database/schema.ts` is the one description of what is stored, and drizzle-kit generates the SQL migrations from it. See [Data model](/engineering/database/data-model).
 
 Zod checks what comes in at runtime. Its schemas are built from the Drizzle columns by drizzle-zod, so a column change flows through to the parameters an action accepts. `addSponsor` builds its params with `createInsertSchema(sponsors, …)`, picking `name` and `rail`. Zod and drizzle-zod came in with the action engine, with their one-line reason in that commit.
 

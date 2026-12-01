@@ -1,0 +1,103 @@
+---
+title: "How auth works"
+description: "Who you are and what you may do: sign-in for members, operators and API clients, and how the asker reaches the database."
+---
+
+Auth is two questions. **Authentication** asks who is asking: a member signed in through WorkOS, an operator signed in through Google and a Pollen passkey, or a sponsor's system holding an API key. **Authorization** asks what they may do, and Pollen answers it in two separate places. Each action says which actors may run it, and Postgres row-level security decides which rows they can see at all. WorkOS proves who a person is, but it never decides what they may do.
+
+## In product terms
+
+Three kinds of actor sign in, each in a different way. Keeping the paths apart means a flaw in one can't hand out a session on another.
+
+- **Sponsor and nonprofit members** sign in through WorkOS, with no passwords. The first factor is an email code, Google or Microsoft, or a passkey. The second is a passkey, an authenticator app (TOTP) or SMS (US numbers only). A passkey counts as both. A sponsor can ask for its members to sign in through its own identity provider (SAML).
+- **Operators** (Pollen staff) never touch WorkOS. They sign in with Google, accepted only from Pollen's Workspace domain, and then with a passkey registered with Pollen, on a separate admin host. Each operator registers two passkeys. Taking over an operator's Google account is not enough to get in.
+- **A sponsor's system** acts as an **API client** with an **API key** that Pollen issued. A key belongs to one sponsor and carries one role, `grants` or `viewer`, never admin.
+
+**Roles.** A sponsor's members are admins, grants members or viewers. A nonprofit's members are admins, finance members or viewers. A new admin counts only once an operator approves. Admins manage members, API keys and transfer destinations on screen. Issuing a `grants` key takes a second admin's approval, while any admin can revoke a key alone. Operators gather evidence on claims but never set a lane, and every money action they carry out needs a second operator's approval.
+
+<Info>
+  Not written down yet: exactly which actions grants members, finance members and viewers may each run, and the threshold at which a batch needs a second approver (F-B5). Each will be decided per action as the actions are built.
+</Info>
+
+**Step-up.** Some actions ask for a fresh second factor, whatever factor the person signed in with: changing the external account, adding or removing a member or changing a role, approving a batch, and resetting someone else's factors. The action is refused unless the person's last step-up is under 5 minutes old. Operators use their passkey again for every money action and factor reset they carry out or approve.
+
+**Factor resets.** Any other admin on the same team can reset a member's factors. A person with no other admin proves who they are to Pollen support, and two operators reset them; the reset opens a Case. An operator who loses both passkeys is reset by two other operators.
+
+**Removing a member takes effect at once**, because Pollen checks its own session table on every request, whatever WorkOS has cached.
+
+| Actor | Proves who they are with | What decides what they may do |
+| --- | --- | --- |
+| Sponsor or nonprofit member | WorkOS sign-in, then a second factor (or the sponsor's SAML) | Their member role on that team, step-up, and the sponsor's or nonprofit's rows |
+| Operator | Google Workspace, then a Pollen passkey | The operator role, a second operator's approval for money actions; sees every row |
+| API client | A Pollen-issued API key, optionally limited to listed IP addresses | The key's one role (`grants` or `viewer`) and its one sponsor's rows; releasing a batch still needs a person |
+
+## In technical terms
+
+Every request works out the **asker**, checks the actor against the action, and tells Postgres who is asking before any query runs.
+
+```mermaid
+sequenceDiagram
+  participant C as Browser or API client
+  participant A as API (Hono)
+  participant E as Engine
+  participant D as Postgres
+  C->>A: POST /actions/addSponsor, Authorization: Bearer …
+  A->>A: identify(c) gives the asker: actor and scope
+  A->>E: run(action, actor, params, key)
+  E->>D: BEGIN SERIALIZABLE
+  E->>D: set_config('pollen.scope', 'pollen', true)
+  E->>E: params against the Zod schema, actor against mayRun
+  E->>D: load, criteria, apply, write edits and the action log entry
+  E->>D: COMMIT
+  A-->>C: 200 { answer }, or 401, 404 or 422
+```
+
+**Identifying the asker.** `src/api/askers.ts` turns a request into an `Asker`: a `scope` for the database and, optionally, an `actor`. An asker without an actor may only read. With no asker at all, actions and reads both answer 401 `sign_in_required`. Today the only asker a deployed app knows is a **stubbed operator**: a shared secret (`POLLEN_STUB_OPERATOR_SECRET`) sent as `Authorization: Bearer`. `src/environment.ts` allows it on local and staging only, and demo and prod refuse to start with it set. Tests pass their own `identify` to `createApp`.
+
+**Who may run an action.** Each action lists the actor kinds that may run it, and the engine refuses anyone else with `not_allowed`, logged like any refusal:
+
+```ts
+mayRun: ["operator"],
+```
+
+That is the whole check today, because the only actor kinds built are `operator` and `job`. Member roles, step-up, and two-person actions through an Approval (ADR 0009) will be checks the action declares and the engine enforces. Never write them in a route.
+
+**From asker to database scope.** `scopeOf(actor)` in `src/engine/action.ts` maps the actor to a scope (operators and jobs ask as `pollen`). The engine opens every transaction with `setScope` from `src/database/scope.ts`:
+
+```ts
+sql`select set_config(${scopeSettingName}, ${scopeValue(scope)}, true)`
+```
+
+The `true` makes it transaction-local, so it can't leak through PlanetScale's pooler. The value is empty, `pollen`, `sponsor:<id>` or `nonprofit:<id>`. The RLS policies from `ownedBy` (`src/database/owners.ts`) read it, and an empty scope sees no rows. See [Separating parties](/engineering/security/separating-parties).
+
+**Persons and members (planned).** ADR 0007 makes a person a fifth owner. Right after sign-in, a person asks as themselves and sees only their own sessions, factors and memberships. They ask as a member of a team only once the engine has read that membership in the same transaction.
+
+**Sessions (planned).** Pollen issues its own session cookie, on separate hosts for members and operators, and checks it against its own session table on every request. A WorkOS token is never proof that a second factor happened. Each step-up is Pollen's own action, recorded against the session.
+
+**API keys (planned).** A key is 32 random bytes, prefixed `pollen_live_` or `pollen_test_`, and shown once. Pollen stores only its SHA-256 and its last four characters, so nothing outside Pollen sits in the request path. The action log names the API client by key id and label.
+
+**Audit.** A successful sign-in is an action in the same request that creates the session. Issuing and revoking keys are actions too. Failed sign-ins, factor changes and sessions WorkOS revokes arrive from WorkOS's Events API through the inbox. The adapter checks the signature, then keeps only the event id, type, WorkOS user id, outcome and time.
+
+<Note>
+  **What exists today.** Built: the asker seam (`askers.ts`), the stubbed operator on local and staging, 401 for anyone else, the `mayRun` check, the transaction-local scope, and RLS on `sponsors` and `action_log`. Not built: member sign-in (POL-69), staff sign-in (POL-72), sessions, people and member tables, the person scope, step-up, Approvals, and API keys. The `signIn` provider interface is named in `src/environment.ts` and nothing implements it.
+</Note>
+
+## What this means for your work
+
+- Declare who may run every action with `mayRun`. Never check who is asking in a route handler.
+- If your action changes an external account, members or roles, or approves a batch, declare that it needs step-up.
+- Treat an API client like a person in every "who may run it" check. Row-level security applies to it the same way.
+- Never filter rows by party yourself. Say who is asking and let RLS decide.
+- Never store a WorkOS event's email, IP address or user agent, and never let WorkOS send email.
+- Use `pollen_test_` keys outside production. Production refuses them, and the sandbox refuses `pollen_live_` keys.
+
+## The full detail
+
+- [ADR 0016: members through WorkOS, staff through Google and a passkey](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): factors, step-up, SAML, resets, sessions and email.
+- [ADR 0018: sponsors' systems use Pollen-issued API keys](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys): key format, scope, issuing, rotation and revocation.
+- [ADR 0007: the database alone separates parties](/reference/decisions/0007-the-database-alone-separates-parties): the five owners, the person scope and the scope setting.
+- [ADR 0009: two-person actions go through one Approval](/reference/decisions/0009-two-person-actions-go-through-one-approval): how a `grants` key and a reset get their second person.
+- [Glossary: Parties](/reference/glossary/parties) and [Changing anything](/reference/glossary/changing-anything): person, member, operator, actor, API client and API key.
+- [Separating parties](/engineering/security/separating-parties), [The action pattern](/engineering/architecture/action-pattern) and [Audit log](/engineering/security/audit-log).
+- [WorkOS](/engineering/partners/workos): the partner page.
+- `src/api/askers.ts`, `src/engine/action.ts` and `test/security/` in the pollen repo.
