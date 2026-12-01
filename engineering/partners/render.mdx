@@ -12,7 +12,7 @@ Render runs one project, `pollen`, with three environments: `staging`, `demo` an
 | Service | Command | Job |
 | --- | --- | --- |
 | API (`pollen-api-<env>`) | `node src/api/main.ts` | Serves HTTP. Its health check is `/health`. |
-| Worker (`pollen-worker-<env>`) | `node src/worker/main.ts` | Will call providers from the outbox. It idles for now. |
+| Worker (`pollen-worker-<env>`) | `node src/worker/main.ts` | Sends outbox effects to providers and turns inbox events into actions. No public address. |
 
 The `Dockerfile` builds the one image. Node 24 runs the TypeScript as it is, with no build step. `render.yaml` is the Render Blueprint that declares all of this. Read it before you change a service.
 
@@ -34,7 +34,9 @@ Render never deploys on its own: `autoDeployTrigger` is off. GitHub workflows ch
 
 Rolling back is a deploy of an earlier green commit through the same workflow. It doesn't undo a migration that already ran.
 
-During a deploy, Render starts the new worker before it stops the old one. In a test they overlapped for about 76 seconds. So nothing in the worker may assume it runs alone.
+During a deploy, Render starts the new worker before it stops the old one. In a test they overlapped for about 76 seconds. So nothing in the worker may assume it runs alone: it claims each effect with `FOR UPDATE SKIP LOCKED` under a lease, and on SIGTERM it finishes the effect in hand and claims nothing more.
+
+Today only the fake Email provider has an adapter, so on staging and demo the worker sends test emails through the fake, and nothing leaves Render. Prod has no live adapter yet, so its worker logs `worker.unserved` at start and leaves every effect pending. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
 
 ## Settings and secrets
 
@@ -44,7 +46,7 @@ Each service gets `POLLEN_ENVIRONMENT` and its database settings:
 - `MIGRATION_DATABASE_URL` (API only): the role that owns the tables, used by migrations.
 - `DATABASE_TLS_SERVERNAME`: the database branch's private host, which TLS checks the certificate against.
 
-Provider settings (`POLLEN_<INTERFACE>_PROVIDER`) are left at each environment's default: live in prod, fake elsewhere. The key that encrypts protected data is a Render secret too.
+Provider settings (`POLLEN_<INTERFACE>_PROVIDER`) are left at each environment's default: live in prod, fake elsewhere. The worker also reads `POLLEN_TEST_EMAIL_RECIPIENT`, where an operator's test email goes; `render.yaml` doesn't declare it yet, so without it a test email is declined with `test_email_recipient_missing`. The key that encrypts protected data will be a Render secret too.
 
 The API and the worker refuse to start if a setting breaks an environment's rules. For example, prod refuses a fake provider, and every deployed service refuses to connect as `postgres`.
 

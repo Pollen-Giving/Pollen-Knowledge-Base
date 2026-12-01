@@ -52,11 +52,11 @@ In a deployed environment (`src/database/connection.ts`), the host in `DATABASE_
 
 ## Who is asking, and row-level security
 
-Every transaction the engine opens starts by saying who is asking: `set_config('pollen.scope', …, true)`, which lasts for that transaction only. The value is `pollen`, `sponsor:<id>`, `nonprofit:<id>`, or empty for no one. Each table declares its owner once in the schema, and drizzle-kit turns that into row-level security policies that read the setting; RLS is forced on every table, so even the tables' owner obeys it. Application code never filters by party. The whole story, including why a session-level setting would leak through PlanetScale's pooler, is on [Separating parties](/engineering/security/separating-parties).
+Every transaction the engine opens starts by saying who is asking: `set_config('pollen.scope', …, true)`, which lasts for that transaction only. The value is `pollen`, `sponsor:<id>`, `nonprofit:<id>`, or empty for no one. Each table declares its owner once in the schema, and drizzle-kit turns that into row-level security policies that read the setting; RLS is forced on every table, so even the tables' owner obeys it. Outside the engine, the inbox route and the worker open their transactions through `withScope` (`src/database/scope.ts`), always as `pollen`, so the same rule holds for them. Application code never filters by party. The whole story, including why a session-level setting would leak through PlanetScale's pooler, is on [Separating parties](/engineering/security/separating-parties).
 
 ## Migrations
 
-You change `src/database/schema.ts`, run `npx drizzle-kit generate`, and commit the SQL it writes. Grants, forcing RLS and triggers go in custom migrations beside the generated ones. The rules are on [Data model](/engineering/database/data-model).
+You change `src/database/schema.ts`, run `npx drizzle-kit generate`, and commit the SQL it writes. Grants, forcing RLS and triggers go in custom migrations beside the generated ones. A lifecycle's states live in `src/database/machines.ts` (today the outbox effect, the inbox event and the test email), and the schema builds each state column's `CHECK` from them. There are seven migrations so far, `0000` to `0006`. The rules are on [Data model](/engineering/database/data-model).
 
 Migrations run in one place: the API's Render pre-deploy command, `node src/database/migrate.ts`, as `MIGRATION_DATABASE_URL`. A deploy goes live only once they apply; if one fails, the old version keeps serving, and you fix forward with a new migration. No CI workflow may run them (a test checks), and tests run the same migrations against Docker Postgres.
 

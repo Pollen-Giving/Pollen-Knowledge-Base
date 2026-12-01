@@ -6,7 +6,7 @@ description: "How the database alone keeps one party's data from another."
 Many sponsors and nonprofits share one Pollen database. One sponsor must never see another sponsor's grants, and a sponsor must never see a nonprofit's external account. In Pollen, only Postgres enforces that, through row-level security. Application code never filters rows by party, so you will never write "where sponsor = …" yourself. The database itself is also locked down: it is reached only through a private link, and the app connects as its own role.
 
 <Note>
-  **What exists today.** All of this page is built for the two tables so far: `sponsors`, owned by the sponsor, and `action_log`, Pollen-only. Sponsors can't sign in yet (POL-69), so in a deployed app the only asker is a stubbed operator, who asks as Pollen. Tests ask as sponsors to prove the separation. No nonprofit-owned or shared table exists yet, and there are no cross-sponsor functions.
+  **What exists today.** All of this page is built for the five tables so far: `sponsors`, owned by the sponsor, and `action_log`, `outbox`, `inbox` and `test_emails`, which are Pollen-only. Sponsors can't sign in yet (POL-69), so in a deployed app the only asker is a stubbed operator, who asks as Pollen. Tests ask as sponsors to prove the separation. No nonprofit-owned or shared table exists yet, and there are no cross-sponsor functions.
 </Note>
 
 ## One rule in one place
@@ -31,7 +31,7 @@ Every table has one of five owners:
 
 The code has every owner but the person today (`src/database/owners.ts`). The person owner arrives with member sign-in (POL-69).
 
-Pollen staff and scheduled jobs are a third kind of asker that the policies allow: they ask as Pollen and see everything. Separation is not permissions: whether a member may approve a batch is checked in the action, not by RLS.
+Pollen staff, scheduled jobs and providers' answers are a third kind of asker that the policies allow: they ask as Pollen and see everything. The worker and the inbox route, which touch the outbox and inbox outside the engine, also ask as Pollen, through `withScope` in `src/database/scope.ts`. Separation is not permissions: whether a member may approve a batch is checked in the action, not by RLS.
 
 ## Telling the database who is asking
 

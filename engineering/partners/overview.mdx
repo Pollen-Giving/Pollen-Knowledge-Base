@@ -23,13 +23,13 @@ Pollen relies on outside companies to do what it can't do itself: hold bank acco
 | Cloudflare | Shields every public host: flood protection, managed firewall rules, bot filtering | Decided (ADR 0020); not set up yet | [The Cloudflare shield](/engineering/networking/cloudflare) |
 | PlanetScale | Postgres in AWS `us-east-1` | Decided (ADR 0015) | [PlanetScale](/engineering/partners/planetscale) |
 | Better Stack | Checks `/health` every minute and pages people | In use (`docs/runbook.md`) | [Incidents](/engineering/practices/incidents) |
-| Resend | Sends Pollen's email: the `email` provider interface, including sign-in codes and invitations from WorkOS | In use on the demo | None yet |
+| Resend | Sends Pollen's email: the `email` provider interface, including sign-in codes and invitations from WorkOS | Chosen; not wired up yet | None yet |
 | Lob | Prints and posts mailed codes to a nonprofit's address on record: the `mail` provider interface | Under evaluation | None yet |
 | Plaid Monitor | Screens nonprofits and the people acting for them against sanctions lists: the `sanctions` provider interface | Planned; no ADR yet | None yet |
 | Greptile | Reviews every pull request on the pollen repo and posts its findings | In use | [Code review](/engineering/practices/code-review#how-we-use-greptile) |
 
 <Info>
-  Not written down yet: an ADR recording Resend, Lob and Plaid Monitor, and which bank-data provider reads account ownership and history. Their interfaces exist in `src/environment.ts`, but no adapter does yet.
+  Not written down yet: an ADR recording Resend, Lob and Plaid Monitor, and which bank-data provider reads account ownership and history. Their interfaces exist in `src/environment.ts`. The only adapter so far is Pollen's fake Email provider.
 </Info>
 
 ## How Pollen talks to a provider
@@ -48,7 +48,7 @@ flowchart LR
 
 So a slow provider never holds a transaction open, and the effect's id, used as the provider's idempotency key, stops a retry sending a payment twice.
 
-Today this is a design, not code. The worker in `src/worker/main.ts` idles; the outbox arrives later. No provider adapter exists yet.
+This is built for one interface. Only the fake Email provider exists (`src/providers/email/fake.ts`); an operator's `sendTestEmail` goes through the outbox, the worker and the fake, and comes back as actions. Every other interface, and email in prod, has no adapter, so the worker never claims its effects and they wait as pending. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
 
 ## Fakes, sandboxes and live keys
 

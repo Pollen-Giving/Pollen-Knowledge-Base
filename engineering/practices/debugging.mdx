@@ -27,7 +27,7 @@ An action or read that can't go ahead comes back as a [refusal](/reference/gloss
 | 400 | `idempotency_key_missing` | No `Idempotency-Key` header, or one over 200 characters |
 | 401 | `sign_in_required` | No actor. On demo and prod, every action and read answers this until people sign in |
 | 404 | `{ reasons }` | A `no_such_` reason: it doesn't exist, or it isn't the asker's to see. The two look the same on purpose |
-| 422 | `{ reasons }` | Refused: `invalid_params`, `not_allowed`, `idempotency_key_reused`, or one of the action's own criteria |
+| 422 | `{ reasons }` | Refused: `invalid_params`, `needs_a_person`, `not_allowed`, `idempotency_key_reused`, or one of the action's own criteria |
 | 503 | `try_again` | The action conflicted on every try. Retry with the same key |
 
 Anything else, such as a 500, means the code threw. That is a bug, not a refusal.
@@ -45,12 +45,34 @@ The action log belongs to Pollen, so only Pollen's scope sees its rows. No read 
 ## Deployed environments
 
 - **`/health`** answers `ok` when the database answers within 3 seconds, and `503 database unreachable` when it doesn't. Better Stack checks it every minute on each environment.
-- **Render's logs** for each service. Today the processes write very little: one JSON line when they start (`api.listening`, `worker.idle`), with ids, names and counts only. A process that won't start prints `Refusing to start:` and every reason.
+- **Render's logs** for each service. Each line is one JSON object with ids, names, counts and codes only. The API writes `api.listening`. The worker writes `worker.unserved` (the interfaces it has no adapter for), `worker.started` (what it `sends` and `receives`), `worker.listening`, then one line per effect or event (`outbox.answered`, `outbox.declined`, `outbox.unavailable`, `outbox.dead`, `inbox.handled`, `inbox.pending`, `inbox.dead`), `worker.error` if a loop fails, and `worker.stopped`. A process that won't start prints `Refusing to start:` and every reason.
 - **The deploy workflows** in GitHub Actions say which commit went where, and why a deploy stopped. A failed migration stops the deploy, and the old version keeps serving.
 - **Staging** takes actions and reads with the stubbed operator's secret. `docs/runbook.md` has the `curl` commands. Demo and prod can't be asked anything yet.
 
 <Info>
   Not written down yet: Render's logs aren't streamed anywhere, and there is no error tracking. `docs/research/alerting.md` on the `research/alerting` branch compares options. It is research, not a decision.
+</Info>
+
+## An effect or inbox event that seems stuck
+
+There is no read for the `outbox` or `inbox` tables yet, so start from Render's worker logs and, for a test email, `GET /reads/testEmail?id=…` on staging (the runbook's `curl`). Columns are on [Tables](/engineering/database/tables).
+
+**An effect still `pending`** is usually one of:
+
+- **No adapter.** If `worker.unserved` names its interface, the worker never claims it. That is every effect in prod today, and every interface but `email` elsewhere.
+- **Backing off.** An `outbox.unavailable` line gives the attempt and the `reason` code. The next try waits 30 seconds, doubling to an hour.
+- **Leased.** A worker that died holding it keeps it until its 60-second lease ends; then another claims it, and the effect id stops a second send.
+
+**An effect `dead`** was unavailable 8 times, or its answer couldn't be recorded 8 times (`answer_not_recorded`). The `outbox.dead` line and `last_reason` say which. Nothing pages on it yet.
+
+**A declined test email** with `test_email_recipient_missing` means the worker has no `POLLEN_TEST_EMAIL_RECIPIENT`.
+
+**An inbox event:** a 401 `signature_invalid` from `/inbox/<provider>` means nothing was saved. On staging and demo every webhook gets it, because the fake Email provider signs only in tests. A saved event that stays `pending` was refused with a `not_yet_` code (in `last_reason`) and retries. One that's `handled` with a `last_reason` was refused for good: the action log has the action, keyed `inbox:<provider>:<event id>`, and its reasons. One that's `dead` either had no action to take it (`no_action_for_event`) or ran out of tries.
+
+To reproduce any of this, use `emailSetup()` in `test/support/outbox.ts`: a fresh database, the app with the fake's inbox, and a worker you can `drain()`. Steer the fake with `failNext` and `hold`, and move the fake clock past a backoff. `test/outbox.test.ts` and `test/inbox.test.ts` have a test for each case above.
+
+<Info>
+  Not written down yet: how to re-send a dead effect or re-run a dead inbox event. Neither the code nor the runbook provides a way.
 </Info>
 
 ## Reaching the database by hand
@@ -73,6 +95,8 @@ Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([AD
 | An action is refused | The reason codes in the response, then the action log |
 | A read returns 404 | The scope it ran as: someone else's row looks like no row |
 | 503 `try_again` | Indexes on what the action reads |
+| An effect stays pending | `worker.unserved`, then `outbox.unavailable` lines |
+| A test email never reaches `sent` | Its `testEmail` read, then the worker's logs |
 | A deploy stopped | The deploy workflow run, then the API's pre-deploy log in Render |
 | A service won't start | Render's logs: `Refusing to start:` |
 | `/health` answers 503 | `DATABASE_URL`, `DATABASE_TLS_SERVERNAME` and the Private Link |

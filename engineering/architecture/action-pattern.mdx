@@ -12,7 +12,7 @@ Pollen moves money for more than one sponsor, so it has to be able to say exactl
 The pattern comes from tributary, Pollen's earlier codebase, but none of its code was copied. Its engine loaded every table into memory and put every write behind one global sequence number, which doesn't fit a system serving many sponsors. So the pattern was rewritten here, and each rule came over as a new test.
 
 <Note>
-  **What exists today.** The engine is built in `src/engine/` (`action.ts`, `engine.ts`, `lifecycle.ts`). There is one action, `addSponsor`, and one read, `sponsor`. The only actors so far are an operator, stubbed by a shared secret on local and staging until staff sign in (POL-72), and a scheduled job. Effects and the outbox are not built, so `apply` returns only edits and an answer.
+  **What exists today.** The engine is built in `src/engine/` (`action.ts`, `engine.ts`, `lifecycle.ts`). There are four actions: `addSponsor`; `sendTestEmail`, which an operator runs to prove the outbox end to end; and `recordTestEmailAnswer` and `recordTestEmailDelivery`, which record the Email provider's answer and its later events. There are two reads, `sponsor` and `testEmail`. The actors so far are an operator, stubbed by a shared secret on local and staging until staff sign in (POL-72), a scheduled job, and a provider's answer, which the worker runs (see [Outbox and inbox](/engineering/architecture/outbox-and-inbox)).
 </Note>
 
 ## How an action runs
@@ -22,16 +22,16 @@ The pattern comes from tributary, Pollen's earlier codebase, but none of its cod
     An actor asks for an action by name, with its params and an idempotency key. The actor can be a person, an API client, a provider's answer or a scheduled job. Params hold ids, never personal data.
   </Step>
   <Step title="Check params and actor">
-    The engine opens one Postgres transaction at SERIALIZABLE isolation and first says who is asking (see [Separating parties](/engineering/security/separating-parties)). It checks the params against the action's Zod schema, and the actor against the action's `mayRun` list. Either can refuse the action (`invalid_params`, `not_allowed`).
+    The engine opens one Postgres transaction at SERIALIZABLE isolation and first says who is asking (see [Separating parties](/engineering/security/separating-parties)). It checks the params against the action's Zod schema, and the actor against the action's `needsAPerson` declaration and its `mayRun` list. Any of these can refuse the action (`invalid_params`, `needs_a_person`, `not_allowed`); the actor is checked even before a repeated key returns its saved answer.
   </Step>
   <Step title="Load and check criteria">
     `load` reads the facts the action needs. Each criterion looks at the facts and params and returns a reason, or nothing.
   </Step>
   <Step title="Apply">
-    `apply` is pure. It returns edits to rows and an answer, and never touches the database. Once the outbox is built, it will also return effects for providers.
+    `apply` is pure. It returns edits to rows, any **effects** (calls to providers), and an answer, and never touches the database.
   </Step>
   <Step title="Commit">
-    The engine writes the edits and the action log entry in the same transaction. If any of it fails, none of it happens.
+    The engine writes the edits, puts each effect in the outbox, and writes the action log entry (listing the edits and effects), all in the same transaction. If any of it fails, none of it happens. The worker hears about new effects only once the transaction commits.
   </Step>
 </Steps>
 
@@ -59,7 +59,24 @@ A refused action writes no rows but is still logged with its reasons. `preview()
 
 **Idempotency** lives only in the engine, as a unique `(action, idempotency key)` on the action log, among actions that happened. A repeat with the same key returns the stored answer, and a repeat with different params is refused (`idempotency_key_reused`). A refusal doesn't use up its key.
 
-**An action never calls a provider.** It will write effects to the outbox, and a worker calls the provider after commit. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
+**An action never calls a provider.** It returns effects, the engine writes them to the outbox, and the worker calls the provider after commit. The provider's answer comes back as the action the effect names, run with the actor `provider`. That action also settles the effect in its own transaction. Here is `sendTestEmail`'s `apply`, from `src/actions/test-emails.ts`:
+
+```ts
+return {
+  edits: [
+    {
+      kind: "insert",
+      table: testEmails,
+      row: { id: testEmailId, state: testEmailMachine.initial, effectId },
+      lifecycle: { machine: testEmailMachine, column: "state" },
+    },
+  ],
+  effects: [{ definition: testEmail, id: effectId, params: { testEmailId } }],
+  answer: { testEmailId },
+};
+```
+
+A test fails if any action, read, engine or effect module imports a provider adapter. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
 
 ## Routes
 
@@ -87,7 +104,8 @@ Reads are not actions. Making a page view an action would push every read throug
 - Make every change an action with `defineAction`, and add it to `src/actions/catalogue.ts`. Don't write to tables from a route handler.
 - Give each reason a plain sentence and a stable code. Begin the code `no_such_` when the thing asked about doesn't exist or isn't the asker's to see.
 - Index every column an action or read filters on. Serializable conflicts are tracked through indexes, and `test/schema.test.ts` fails on an unindexed query.
-- Never call a provider inside an action. Return an effect instead, once the outbox exists.
+- Never call a provider inside an action. Return an effect, and write the action that records its answer.
+- Declare `needsAPerson` on every action: `defineAction` throws without it.
 - When an action gives up after three tries (503), retry it with the same idempotency key.
 
 ## The full detail
@@ -98,4 +116,4 @@ Reads are not actions. Making a page view an action would push every read throug
 - [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs): why reads aren't actions, and what the action log holds.
 - [Glossary: Changing anything](/reference/glossary/changing-anything): action, actor, reason, refusal, approval and action log.
 - [Engineering rules](/reference/engineering/agents): the route shapes and the `/v1/` public names.
-- `test/engine.test.ts` and `test/sponsors.test.ts` in the pollen repo: each rule above as a test.
+- `test/engine.test.ts`, `test/sponsors.test.ts`, `test/needs-a-person.test.ts` and `test/outbox.test.ts` in the pollen repo: each rule above as a test.
