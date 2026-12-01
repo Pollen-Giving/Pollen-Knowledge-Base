@@ -3,6 +3,65 @@ title: "Stack"
 description: "The tools we build with and why there is one per concern."
 ---
 
-**Sources of truth:** [AGENTS.md](/reference/engineering/agents)
+Pollen is built from a short list of tools, and each concern has exactly one of them. That keeps the codebase small enough for a new engineer to hold in their head, and it means there is never a debate about which of two libraries to reach for. This page walks through the list and the reasoning behind it, so the code you read this week makes sense.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## One tool per concern
+
+| Concern | Choice |
+| --- | --- |
+| Language | TypeScript, run directly by Node 24 |
+| Data | Postgres, through Drizzle on postgres.js |
+| Validation | Zod, with schemas built from Drizzle columns by drizzle-zod |
+| HTTP | Hono on `@hono/node-server` |
+| Money | Integer cents in `bigint` columns, USD only |
+| Tests | `node --test`, against real Postgres |
+| Formatting and types | Prettier and strict `tsc` |
+| Hosting | Render for the API and worker, PlanetScale Postgres in us-east-1 |
+
+The rule has a cost attached on purpose: adding a dependency or an outside service needs a one-line reason in the commit that adds it.
+
+## TypeScript with no build step
+
+Everything is TypeScript, and Node 24 runs it as is by stripping the types. There is no compile step and no build output. The `Dockerfile` copies `src` into the image and runs `node src/api/main.ts` directly.
+
+There are no `.js`, `.mjs`, `.cjs` or `.jsx` files. A guard test (`test/guards/no-javascript.test.ts`) fails the build on any JavaScript file unless it is listed with a reason. Today that list is empty.
+
+`tsc` runs in strict mode, with `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `verbatimModuleSyntax` on. In practice, reading `array[0]` gives you `T | undefined` and you must handle the `undefined`. Type-only imports are written `import type`.
+
+## Data, validation and HTTP
+
+Postgres is the only store. The Drizzle schema in `src/database/schema.ts` is the one description of what is stored, and drizzle-kit generates the SQL migrations from it. See [Data model](/engineering/architecture/data-model).
+
+Zod checks what comes in at runtime. Its schemas are built from the Drizzle columns by drizzle-zod, so a column change flows through to the parameters an action accepts.
+
+Hono serves HTTP. Routes mirror the catalogues of actions and reads: `POST /actions/<name>` and `GET /reads/<name>`. See [The action pattern](/engineering/architecture/action-pattern).
+
+<Note>
+  The app is early. On `main` today the API serves only `/health`, the schema declares no tables yet, and Zod and drizzle-zod are not yet in `package.json`. The table above is the agreed stack the engine is being built on.
+</Note>
+
+## Money, tests and hosting
+
+Money is always integer cents in a `bigint` column, read into TypeScript as a number (Drizzle `mode: 'number'`). It is USD only. So $350.00 is stored as `35000`.
+
+Tests use Node's built-in runner, `node --test`. Any test that touches the database runs against real Postgres: a Docker container from `compose.yaml` locally, and a service container in CI. There is no in-memory stand-in. `npm run check` runs the same checks CI runs: Prettier, `tsc` and the tests.
+
+The API and the worker run on Render from one Docker image. The database is PlanetScale Postgres in us-east-1, reached only through a Render Private Link, so nothing outside Render can connect to it. The app connects as its own role, never as `postgres`.
+
+## What this means for your work
+
+- Write TypeScript only. If a tool truly needs a JavaScript file, list it in the guard test with a reason.
+- Don't add a library for a concern that already has one. If you add any dependency, give a one-line reason in the commit.
+- Store and pass money as integer cents. Never use a float for money.
+- Run `npm run check` before you push. It needs Docker, because tests run against real Postgres.
+- Expect not to reach the production database from your laptop. Its only routes are from Render.
+
+## The full detail
+
+- [Engineering rules](/reference/engineering/agents): the exact stack table, plus how issues and commits work.
+- [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer): why Drizzle is the model and how migrations are made.
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): why the database is reached only through a private link, and what that costs.
+- [Glossary: Money](/reference/glossary#money): the words for money that the code uses.
+- [Render](/engineering/partners/render) and [PlanetScale](/engineering/partners/planetscale): the two hosting providers.
+- [Testing](/engineering/practices/testing): how we test against real Postgres.
+- `README.md` in the pollen repo: how to install and run the checks locally.

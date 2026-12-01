@@ -3,6 +3,56 @@ title: "Audit log"
 description: "The two append-only logs and what they record."
 ---
 
-**Sources of truth:** [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs)
+Pollen must be able to show an auditor, or a sponsor's compliance team, everything that happened to their data: every change and every look at protected data. That record is the **audit log**. It is not one table but two append-only logs read together as one timeline: the **action log** for changes and the **access log** for reads. Nothing in either is ever edited or deleted.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+<Info>
+  Neither log exists yet. The schema in the pollen repo is still empty, so this page describes the design in ADR 0005.
+</Info>
+
+## Two logs, one view
+
+| | Action log | Access log |
+| --- | --- | --- |
+| Records | Every action asked for, including refusals | Every read of protected data, including exports and denied reads |
+| Holds | Who asked, params, what changed or why it was refused, when | Actor, time, route or export, record ids and field classes |
+| Never holds | Personal data (only ids of the rows that hold it) | The values that were read |
+
+A database view joins the two into the audit log. There is no third table.
+
+Reads are not actions. Making every page view an action would push every read through the serializable engine and stretch "action" to cover things that change nothing. Two tables also let the read path hold only `INSERT` on the access log, so a bug there can't write a row that looks like a release.
+
+## What lands where
+
+Take a sponsor member who opens a grant, sees the donor's sharing fields, and then approves the batch.
+
+- Signing in is an **action**, because it changes access. A failed sign-in is a refusal with its reason.
+- Opening the grant reads protected data, so it writes an **access entry**: who, which grant, which field classes, when. Not the donor's name.
+- Approving the batch is an **action**, with its step-up.
+
+Exports are reads with their own entry. A read denied by roles or by sponsor separation is logged as a denial with its reason.
+
+## Reads fail closed
+
+A query that returns protected data writes its access entry in the same transaction. If that write fails, the read returns nothing. The database enforces this through [read functions](/engineering/security/protected-data), so a query that skips the seam fails outright.
+
+## Append-only, enforced by the database
+
+The app role has only `INSERT` and `SELECT` on both logs. A trigger rejects `UPDATE` and `DELETE` from any role, and a CI test tries both as the app role and expects failure. There is no hash chain. Every entry is stamped with the parties whose data it concerns, so a sponsor or nonprofit can read the audit log about its own data and nothing else.
+
+## What this means for your work
+
+- Never put personal data in action params. Pass the id of the row that holds it, because the action log can never be edited.
+- Never write code that updates or deletes a log row. It will fail, and that is the point.
+- When you add a read of protected data, use a read function so the access entry is written for you.
+- Neither log is ever deleted in the pilot. Don't design cleanup jobs for them.
+
+<Info>
+  Not written down yet: whether to keep a write-once copy of the logs off-site. ADR 0005 leaves it undecided.
+</Info>
+
+## The full detail
+
+- [ADR 0005: the audit log is two append-only logs](/reference/decisions/0005-the-audit-log-is-two-append-only-logs): why two tables, what each entry holds, and how append-only is enforced.
+- [ADR 0012: protected columns are read only through functions that log the read](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read): who enforces the read seam and how CI proves it.
+- [ADR 0007: the database alone separates parties](/reference/decisions/0007-the-database-alone-separates-parties): how log entries are owned by parties.
+- [Glossary: Seeing anything](/reference/glossary#seeing-anything) and [Changing anything](/reference/glossary#changing-anything): access log, audit log, action log, action and refusal.

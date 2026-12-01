@@ -3,6 +3,52 @@ title: "Deploys"
 description: "Staging from main; prod and demo through an approved workflow."
 ---
 
-**Sources of truth:** [AGENTS.md](/reference/engineering/agents)
+Pollen runs three environments: staging, demo and prod. Each runs the API and a worker on Render from one Docker image, against PlanetScale Postgres reached only through a Render Private Link. Staging follows `main` by itself. Prod and demo move together, only when a named deployer starts them by hand. Render never deploys on its own: two GitHub workflows choose every commit that goes live.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## How a commit reaches each environment
+
+```mermaid
+flowchart LR
+  A[Commit lands on main] --> B{Green on ci and gitleaks?}
+  B -- no --> X[Nothing deploys]
+  B -- yes --> C[deploy-staging: staging]
+  B -- yes --> D[A named deployer runs deploy-production]
+  D --> E[prod, then demo]
+```
+
+**Staging** deploys itself. The `deploy-staging` workflow runs when `ci` or `gitleaks` finishes on a push to `main`. It waits until the commit is green on both, and skips a commit that `main` has already moved past.
+
+**Prod and demo** deploy together by hand. You run **deploy-production** from the Actions tab on `main`, with a commit's full SHA or `main` for its head. The first job checks that the commit is on `main` and green on both workflows. Then it deploys prod, then demo, and waits for each service to go live.
+
+## Who may deploy prod
+
+Starting the `deploy-production` run is the one approval. Both jobs refuse anyone not listed in `productionDeployers` in `scripts/deploy.ts`. Today that is only Arjun (`aiyer07`), and a deployer may approve their own deploy.
+
+The check lives in code because GitHub offers an environment's required reviewers on a private repo only on Enterprise. So adding a deployer takes a pull request, which itself needs an approval.
+
+## Migrations and rolling back
+
+Migrations run as each API service's Render pre-deploy command, never from CI. Nothing outside Render can reach the database ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). If a migration fails, the deploy stops before going live and the old version keeps serving. Fix forward with a new migration. Never edit one that has been committed.
+
+Rolling back is a deploy of an earlier green commit, through the same **deploy-production** workflow. A migration that already ran is not undone by a rollback.
+
+<Info>
+  Not written down yet: when to deploy prod (a schedule or freeze), how a deploy is announced, and what to check after one beyond `/health`.
+</Info>
+
+## What this means for your work
+
+- Expect your change on staging once it lands on `main` and goes green on `ci` and `gitleaks`. Check it there.
+- Don't start deploys from Render. Its auto-deploy is off in `render.yaml`, and the workflows choose what goes live.
+- If you aren't a production deployer, ask a production deployer (today, Arjun) to run **deploy-production**.
+- Never edit a committed migration. Fix forward, and remember a rollback leaves migrations in place.
+- Every environment keeps its own rules, such as demo using only fake providers. They live in `src/environment.ts`.
+
+## The full detail
+
+- [Engineering rules](/reference/engineering/agents): the hosting and deploy rows of the stack table.
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): why migrations run from Render and nothing else reaches the database.
+- [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer): how migrations are generated and committed.
+- [Incidents](/engineering/practices/incidents): restoring the database and paging.
+- [Render](/engineering/partners/render) and [PlanetScale](/engineering/partners/planetscale): the two hosting providers.
+- `docs/runbook.md`, `render.yaml`, `scripts/deploy.ts` and `.github/workflows/deploy-*.yml` in the pollen repo: the exact steps and settings.

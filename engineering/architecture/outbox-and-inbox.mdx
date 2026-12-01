@@ -3,6 +3,60 @@ title: "Outbox and inbox"
 description: "How Pollen talks to providers without calling them inside an action."
 ---
 
-**Sources of truth:** [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)
+Pollen depends on outside providers: the bank that holds Pollen accounts, identity checks, bank data, print-and-mail, sanctions screening and email. Every exchange with them takes one of two paths. Pollen asks through the **outbox**, and providers speak to Pollen through the **inbox**. Nothing a provider says changes Pollen except through an action, and nothing in a request handler or an action ever waits on a provider.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Why not just call the provider
+
+An action runs inside one serializable transaction (see [The action pattern](/engineering/architecture/action-pattern)). If it called a bank in the middle, the transaction would sit open waiting on the bank. And if Postgres made the engine re-run the action, the bank would be called twice. For a transfer, that means sending money twice.
+
+So an action only *records* that a call should happen. The call happens later, once the action has committed.
+
+## The outbox: Pollen asking
+
+```mermaid
+flowchart LR
+  A[Action commits] --> O[(Outbox effect)]
+  O --> W[Outbox worker]
+  W --> P[Provider]
+  P -- direct answer --> W
+  W --> R[Action records the answer]
+```
+
+When an action's `apply` wants something from a provider, it returns an **effect**. The effect is written to the outbox in the same transaction as the action's rows. Each effect is typed, and names the one action that will record the provider's answer.
+
+The outbox worker picks up effects after commit. It wakes on Postgres `NOTIFY`, so there is no reason to bypass the outbox for speed; even sign-in emails go through it. Every call ends one of three ways:
+
+| Ending | What happens |
+| --- | --- |
+| Answered | The answer comes back as an action. |
+| Declined | A final no, with a reason, also comes back as an action. |
+| Unavailable | Retried with backoff. If it stays unavailable it is dead-lettered and pages someone. |
+
+The effect's id is the provider's idempotency key, so a retry after a timeout never sends a transfer twice. Two workers may run at once during a deploy, so effects are claimed with `FOR UPDATE SKIP LOCKED` under a lease that expires.
+
+Reads from a provider go this way too. Releasing a batch is two steps: `prepareRelease` queues the outside facts the release gate needs, such as the sponsor's balance. Their answers return as actions, and release passes only when each fact is fresh enough (15 minutes for the balance).
+
+## The inbox: providers telling Pollen
+
+A webhook is verified, saved raw to the append-only inbox, and acknowledged. A worker then turns each one into an action, keyed by the provider's event id. An event refused as too early stays pending and retries. One refused for a final reason is marked handled, with the refusal in the action log.
+
+Keeping the raw message means reconciliation always has the original to compare against.
+
+<Note>
+  The outbox and inbox are designed but not built yet. On `main` today the worker process starts and idles, and the outbox worker arrives with the outbox.
+</Note>
+
+## What this means for your work
+
+- Never call a provider from an action or a request handler. Return an effect, and write the action that records its answer.
+- Put ids and provider tokens in an effect, never personal data or account numbers. The worker loads what it needs at send time, and those reads go in the access log.
+- Never assume one worker. Anything the worker does must be safe if a second worker is running.
+- Test against Pollen's fakes. They are stateful, steered by tests, and deliver signed webhooks through the real inbox route. Demo uses only fakes, and live keys are refused outside production.
+
+## The full detail
+
+- [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox): every rule for the outbox, the inbox, fakes and overlapping workers.
+- [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): why actions never call providers.
+- [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): how an effect carrying a vault token is sent through the vault's proxy.
+- [Glossary: Outside providers](/reference/glossary#outside-providers): provider, provider interface, vault, outbox and inbox.
+- [The vault](/engineering/security/vault) and [Protected data](/engineering/security/protected-data): what effects may and may not carry.

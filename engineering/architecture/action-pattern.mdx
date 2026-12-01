@@ -3,6 +3,62 @@ title: "The action pattern"
 description: "Actions and reads: how every change and every query goes through one shape."
 ---
 
-**Sources of truth:** [ADR 0001](/reference/decisions/0001-rewrite-the-action-pattern-not-port-tributary), [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers)
+In Pollen, nothing changes except through an **action**: a named change that someone asks for, which either happens whole or not at all. Releasing a batch, recording a provider's answer, signing in: each is an action. Looking at data is a **read**, which changes nothing. Once you see every feature as a set of actions and reads, the rest of the codebase follows the same shape.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Why one shape
+
+Pollen moves money for more than one sponsor, so it has to be able to say exactly who changed what, when, and why something was refused. A single path for every change gives that for free. Every action asked for lands in the **action log**, whether it happened or was refused.
+
+The pattern comes from tributary, Pollen's earlier codebase, but none of its code was copied. Its engine loaded every table into memory and put every write behind one global sequence number, which doesn't fit a system serving many sponsors. So the pattern was rewritten here, and each rule came over as a new test.
+
+<Note>
+  The engine is designed but not built yet. On `main` today the API serves only `/health`, and the action and read routes arrive with the engine.
+</Note>
+
+## How an action runs
+
+<Steps>
+  <Step title="Someone asks">
+    An actor asks for an action by name, with its params. The actor can be a person, an API client, a provider's answer or a scheduled job. Params hold ids, never personal data.
+  </Step>
+  <Step title="Load and check criteria">
+    The engine opens one Postgres transaction at SERIALIZABLE isolation, loads what the action needs, and checks its criteria. A criterion that fails returns a reason: a plain sentence such as why a release can't go ahead.
+  </Step>
+  <Step title="Apply">
+    `apply` is pure. It returns edits to rows and effects for providers. It never does anything itself.
+  </Step>
+  <Step title="Commit">
+    The rows, the action log entry and any outbox effects are written in the same transaction. If any of it fails, none of it happens.
+  </Step>
+</Steps>
+
+A refused action writes no rows but is still logged with its reasons. `preview()` runs everything but the commit: it is read-only, never logged, and uses no idempotency key.
+
+**Serializable** means every action behaves as if it ran alone. Some rules are races across rows, such as a nonprofit's new-account limit shared across sponsors, or a sponsor's balance covering a whole batch. Serializable isolation catches them. When Postgres reports a conflict, the engine re-runs the whole action up to three times, with a random, growing delay.
+
+**Idempotency** lives only in the engine. Each action declares a key, or says what a second identical run does. A repeat with the same key returns the stored answer, and a repeat with different params is refused.
+
+**An action never calls a provider.** It writes effects to the outbox, and a worker calls the provider after commit. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
+
+## Routes
+
+Routes mirror the catalogues of actions and reads: `POST /actions/<name>` for an action and `GET /reads/<name>` for a read. Actions and reads marked public are also served under `/v1/` by stable public names, with a generated OpenAPI document. A sponsor's own system reaches them with an API key, as an API client.
+
+Reads are not actions. Making a page view an action would push every read through the serializable engine and stretch "action" to cover things that change nothing. Reads of protected data are logged separately, in the access log. See [Audit log](/engineering/security/audit-log).
+
+## What this means for your work
+
+- Make every change an action. Don't write to tables from a route handler.
+- Write each reason as a plain sentence, not an error code. Refusals are kept in the action log with their reasons.
+- Index every column an action filters on. Serializable conflicts are tracked through indexes, and an unindexed read makes concurrent actions conflict over the whole table.
+- Never call a provider inside an action. Return an effect instead.
+- When an action gives up after three tries, retry it with the same idempotency key.
+
+## The full detail
+
+- [ADR 0001](/reference/decisions/0001-rewrite-the-action-pattern-not-port-tributary): what carries over from tributary and why the engine is rewritten.
+- [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): serializable transactions, retries, idempotency and the indexing rule, with test numbers.
+- [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval): how two-person actions are proposed and approved.
+- [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs): why reads aren't actions, and what the action log holds.
+- [Glossary: Changing anything](/reference/glossary#changing-anything): action, actor, reason, refusal, approval and action log.
+- [Engineering rules](/reference/engineering/agents): the route shapes and the `/v1/` public names.

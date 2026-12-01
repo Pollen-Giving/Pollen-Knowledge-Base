@@ -3,6 +3,75 @@ title: "Overview"
 description: "Every outside provider Pollen depends on, what for, and how we chose it."
 ---
 
-**Sources of truth:** [Glossary: Outside providers](/reference/glossary#outside-providers)
+Pollen relies on outside companies to do what it can't do itself: hold bank accounts, check that a person is who they say, sign people in, and run the servers. The glossary calls each of these a **provider**. This page lists them, what each does for Pollen, and whether the choice is decided.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Two kinds of provider
+
+**Providers in the product** answer questions or move money while Pollen runs: the bank, person checks, bank data, print-and-mail, sanctions screening, email, the vault and sign-in. Each one sits behind a **provider interface**: what Pollen asks that kind of provider, in Pollen's own words. `src/environment.ts` lists the eight interfaces: `payments`, `identity`, `bankData`, `mail`, `sanctions`, `email`, `vault` and `signIn`.
+
+**Where Pollen runs** covers hosting, the database and the tools around them. Code never calls these through a provider interface.
+
+| Provider | What it does for Pollen | Status | Page |
+| --- | --- | --- | --- |
+| Increase | The bank that holds each nonprofit's Pollen account and moves payments | Named in the ADRs; other banks under research | [Banking partner](/engineering/partners/banking) |
+| Persona | Person checks on whoever claims a nonprofit | Named in ADR 0017 | [Persona](/engineering/partners/persona) |
+| Basis Theory | The vault: carries the control person's SSN and bank documents to the bank | Decided (ADR 0017) | [Vault](/engineering/security/vault) |
+| WorkOS | Sign-in for sponsor and nonprofit members | Decided (ADR 0016) | [WorkOS](/engineering/partners/workos) |
+| Google Workspace | First step of staff sign-in, limited to Pollen's domain | Decided (ADR 0016) | [Sign-in](/engineering/security/sign-in) |
+| Bank data | Reads account ownership, history and a sponsor's balance | Not chosen ("Plaid or similar", ADR 0010) | None yet |
+| Render | Runs the API and the worker | Decided (ADR 0015) | [Render](/engineering/partners/render) |
+| PlanetScale | Postgres in AWS `us-east-1` | Decided (ADR 0015) | [PlanetScale](/engineering/partners/planetscale) |
+| Better Stack | Checks `/health` every minute and pages people | In use (`docs/runbook.md`) | [Incidents](/engineering/practices/incidents) |
+| respond.io | Sends Pollen's email: the `email` provider interface, including sign-in codes and invitations from WorkOS | In use | None yet |
+| Greptile | Reviews every pull request on the pollen repo and posts its findings | In use | [Code review](/engineering/practices/code-review#how-we-use-greptile) |
+
+<Info>
+  Not written down yet: which providers will do print-and-mail (mailed codes) and sanctions screening. The interfaces exist in `src/environment.ts`, but no ADR names a provider for them.
+</Info>
+
+## How Pollen talks to a provider
+
+An action never calls a provider. It writes a request to the **outbox** in the same transaction as its own changes. After the transaction commits, the worker makes the call. The provider's answer comes back as a new action. Anything a provider sends on its own, such as a webhook, lands first in the **inbox**, and a worker turns it into an action.
+
+```mermaid
+flowchart LR
+  A[Action commits] --> O[Outbox]
+  O --> W[Worker]
+  W --> P[Provider]
+  P -- direct answer --> R[New action]
+  P -- webhook --> I[Inbox]
+  I --> R
+```
+
+So a slow provider never holds a transaction open, and the effect's id, used as the provider's idempotency key, stops a retry sending a payment twice.
+
+Today this is a design, not code. The worker in `src/worker/main.ts` idles; the outbox arrives later. No provider adapter exists yet.
+
+## Fakes, sandboxes and live keys
+
+Each provider interface runs in one of three modes: `fake` (Pollen's own stand-in), `sandbox` (the provider's test environment) or `live`. You pick one with a `POLLEN_<INTERFACE>_PROVIDER` setting, such as `POLLEN_PAYMENTS_PROVIDER`. Each environment allows only some modes:
+
+| Environment | Allowed modes | Default |
+| --- | --- | --- |
+| local, staging | `fake`, `sandbox` | `fake` |
+| demo | `fake` only | `fake` |
+| prod | `live` only | `live` |
+
+The API and the worker refuse to start on a setting that breaks these rules.
+
+## What this means for your work
+
+- Never call a provider from inside an action or a request handler. Queue an outbox effect, and record the answer in a new action.
+- Put no personal data or account numbers in an outbox effect or an inbox message. Carry ids and provider tokens, and load the rest at send time.
+- Build every provider integration behind its interface, with a stateful fake that tests can steer. The fake is what demo runs on.
+- Use Pollen's words in the interface, not the provider's.
+- Adding a provider needs a one-line reason in its commit.
+
+## The full detail
+
+- [Glossary: Outside providers](/reference/glossary#outside-providers): exact meanings of provider, provider interface, vault, outbox and inbox.
+- [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): why actions never call providers.
+- [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox): the outbox and inbox rules, fakes and contract suites.
+- [Engineering rules](/reference/engineering/agents): the stack table, including hosting.
+- [Outbox and inbox](/engineering/architecture/outbox-and-inbox): the handbook's walkthrough of the pattern.
+- `src/environment.ts` in the pollen repo: the provider interfaces and the modes each environment allows.

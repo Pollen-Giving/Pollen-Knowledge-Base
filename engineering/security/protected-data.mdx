@@ -3,6 +3,50 @@ title: "Protected data"
 description: "Which data is protected, how it is encrypted, and how reads are logged."
 ---
 
-**Sources of truth:** [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read), [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key)
+Pollen handles two kinds of data that it guards more closely than anything else: the donor's sharing fields on a grant, and the verified identity of a person acting for a nonprofit. That is **protected data**. Two rules always go together for it: every read is recorded, and the stored value is ciphertext under a key only the app holds. You will meet both rules the first time you write a query that touches one of these columns.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+<Info>
+  The schema in the pollen repo is still empty, so none of the protected columns, read functions or tests below exist yet. This page describes the design that ADR 0012 and ADR 0014 commit to.
+</Info>
+
+## What counts as protected
+
+Protected data is narrower than personal data.
+
+| Kind | Examples | How it is guarded |
+| --- | --- | --- |
+| Protected data | The donor's sharing fields; a person's verified name, date of birth and, for the control person, home address | Encrypted by the app, and every read logged |
+| Other personal data | A person's email, phone, IP address | Disk encryption and row-level security |
+| Never stored | A Social Security number, a full account or routing number | Not in Pollen at all |
+
+Pollen does not encrypt every piece of personal data. Every sign-in lookup and email would then need a decrypt or an index, for data that row-level security already keeps to its owner. The SSN is never protected data, because Pollen never stores it. It reaches the bank through the [vault](/engineering/security/vault).
+
+## Reads go through functions that log them
+
+The app's database role has no `SELECT` on protected columns. The only way to read one is a **read function** that returns the rows and writes an entry to the access log in the same statement. If you write a plain query against a protected column, Postgres answers "permission denied". Forgetting the rule is an error, not a quiet leak.
+
+Read functions run as the table owner, but row-level security still applies, so they see only what the caller could see. Every read is listed in a reads catalogue, as actions are. A guard test fails if a read function is missing from it.
+
+## Stored as ciphertext under an app-held key
+
+PlanetScale already encrypts disks and backups. That does nothing against a leaked credential, a dump or branch, or anyone holding the `postgres` role, which bypasses column privileges. So the app encrypts protected values with AES-256-GCM (`node:crypto`) before writing them. Protected columns are `bytea`. The read functions return ciphertext, and the app decrypts it.
+
+The key is a Render secret, and the database never sees it. Every ciphertext starts with its key's version, so rotating adds a new key and a job re-encrypts.
+
+Some rules need to match encrypted values. For those Pollen keeps a **blind index**, an HMAC-SHA-256 under its own key. There are two: one over the verified name and date of birth, to spot one person behind several nonprofits, and one over routing plus account number, to match a claim's external account to a sponsor's prior payments. Nothing else is indexed.
+
+## What this means for your work
+
+- Read protected columns only through a read function, and add each new read to the reads catalogue.
+- Never put personal data in action params. Store it in its own row and pass that row's id.
+- Never call `console.*`. Log through the typed logger, which accepts only ids, enums, counts and durations.
+- Never add a column for an SSN, a full account number or a routing number. Keep provider tokens and last four digits instead. A schema test enforces this.
+- Add a blind index only when a rule reads it.
+
+## The full detail
+
+- [ADR 0012: protected columns are read only through functions that log the read](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read): column privileges, the reads catalogue, and the CI tests in `test/security/`, including the canary sweep.
+- [ADR 0014: protected data is ciphertext under an app-held key](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): the options considered, key rotation, and the two blind indexes.
+- [Glossary: Seeing anything](/reference/glossary#seeing-anything): the exact definitions of protected data, personal data and the access log.
+- [Audit log](/engineering/security/audit-log): what an access-log entry holds.
+- [The vault](/engineering/security/vault): how the SSN and bank documents reach the bank without Pollen seeing them.

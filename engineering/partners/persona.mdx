@@ -3,4 +3,52 @@ title: "Persona"
 description: "Person checks: integration and evaluation notes."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+Before Pollen pays a nonprofit, it must know that the person claiming it is real. A **person check** answers that: it confirms a person's identity from a government ID. ADR 0017 names Persona as the provider that runs person checks. This page explains what Pollen keeps from a check, what it never keeps, and where else a check turns up.
+
+## Where a person check fits
+
+A **claim** is a person's request to act for a nonprofit and receive its grants. A claim is backed by **evidence** about the person, the nonprofit and its external account. A person check is one kind of evidence. The KYN rules read the evidence and put the claim in a lane: Verified, Review or Blocked.
+
+If the check hasn't finished, or Persona returns an error, the claim is in no lane. It is retried, not decided.
+
+## What Pollen keeps, and what it doesn't
+
+Pollen keeps two kinds of thing from a person check.
+
+**Evidence.** A person check's evidence is its outcome and Persona's reference for it. It is never the ID images. Persona keeps its own images, and Pollen keeps none.
+
+**The verified identity.** This is the person's name and date of birth, plus the control person's home address. It is **protected data**. Pollen stores it only as ciphertext under a key only the app holds, and every read of it is recorded in the access log. Persona's government-ID check reads the address. If a check returns no address, the control person types it in.
+
+A person check collects no Social Security number. When the bank needs one, it travels through the vault, never through Persona or Pollen.
+
+**Example.** Two people claim two different nonprofits. Their verified names and dates of birth are the same. Pollen never compares the plaintext. Instead it keeps a **blind index**: a keyed hash of the normalized name and date of birth. Matching hashes let a rule spot one person behind several nonprofits without decrypting anything.
+
+## Other places a person check is used
+
+- **Factor resets.** A nonprofit member with no other admin can ask Pollen support to reset their sign-in factors. They prove themselves with a fresh person check, whose verified name and date of birth must match their stored blind index (ADR 0016).
+- **Bank documents (open question).** If the vault can't forward an uploaded document to Increase, the bank document may go through Persona's document capture instead (ADR 0017).
+
+The bank runs its own identity checks too. Under Managed compliance, the bank checks the control person and decides whether each Pollen account opens. That is separate from Pollen's person check.
+
+Person checks are not built yet. The `identity` provider interface is named in `src/environment.ts`, and nothing implements it. Demo will use only a fake.
+
+<Info>
+  Not written down yet: how the Persona integration works (which inquiry flow, how its answers and webhooks map to actions), and its contract and price.
+</Info>
+
+## What this means for your work
+
+- Store a person check's outcome and Persona's reference as evidence. Never store ID images, and never edit evidence once recorded.
+- Treat the verified identity as protected data: ciphertext in a `bytea` column, read only through the functions that log the read.
+- Never add a blind index unless a rule reads it.
+- Keep personal data out of the outbox, the inbox and every log. An effect carries ids and provider tokens only.
+- Treat an unfinished check or a provider error as "no lane yet", never as Review or Blocked.
+
+## The full detail
+
+- [Glossary: Verifying](/reference/glossary#verifying): claim, evidence, lane and the rest of the verification words.
+- [Glossary: Seeing anything](/reference/glossary#seeing-anything): protected data, personal data and the access log.
+- [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): how the verified identity is encrypted, and the blind indexes.
+- [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): naming Persona, and why the SSN never goes through a person check.
+- [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): the factor-reset path that uses a fresh person check.
+- [Protected data](/engineering/security/protected-data): the handbook page on protected data.

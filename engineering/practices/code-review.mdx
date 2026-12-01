@@ -3,4 +3,77 @@ title: "Code review"
 description: "What review is for and how we do it."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+Every change to Pollen's code reaches `main` through a pull request that another engineer approves. Review is the second pair of eyes before a change can deploy, and at Pollen it sits on top of automated checks that catch the mechanical problems first. This page says what is enforced today and what is still left to judgement.
+
+## What is enforced
+
+A GitHub ruleset, `main: pull requests only`, requires a pull request with one approval for every change to `main`. Pushing a new commit dismisses an earlier approval, and the last push must be approved by someone other than whoever pushed it. Only Arjun may push to `main` directly: the ruleset lets the `main-direct-push` team, which holds only him, bypass it.
+
+Before a person looks at your pull request, two workflows run on it:
+
+| Check      | What it catches                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------- |
+| `ci`       | Formatting (Prettier), strict `tsc`, the no-JavaScript guard and the tests, against real Postgres     |
+| `gitleaks` | Secrets committed anywhere in the repo's full history. It also runs on every push to `main` and weekly |
+
+A commit must be green on both before it can deploy anywhere. See [Testing](/engineering/practices/testing) and [Deploys](/engineering/practices/deploys).
+
+While a pull request waits for its approval, its Linear issue sits in **In Review**.
+
+## How we use Greptile
+
+Greptile, an AI code reviewer installed on the pollen repo as a GitHub app, reviews every pull request within a few minutes of it opening. It shows up in two places:
+
+- **A check named `Greptile Review`** in the pull request's checks.
+- **A summary comment**: what the change does, a confidence score out of 5, a diagram of the flow it touches, and any issues it found. Issues tied to a line also appear as inline comments there.
+
+This is how Pollen uses it:
+
+<Steps>
+  <Step title="Read it before you ask for a review">
+    Treat Greptile as the first reviewer. It is cheap to fix what it catches before a person spends time on your pull request.
+  </Step>
+  <Step title="Answer every issue it raises">
+    Fix it, or reply saying why it doesn't apply. A person reviewing then sees each one settled.
+  </Step>
+  <Step title="Still review the code yourself">
+    Greptile's review is advice. It is not the required approval, its check is not required to merge, and a high score doesn't replace reading the change. It knows the code, not Pollen's decisions: checking a change against the ADRs and the glossary stays a person's job.
+  </Step>
+</Steps>
+
+Greptile reviews only the pollen repo, not this handbook.
+
+## What the written rules ask a change to respect
+
+No review checklist is written down, but the engineering rules and the decisions give the person reviewing firm things to look for:
+
+- **A reason for every new dependency or vendor**, in one line in its commit.
+- **The glossary's words.** Code that names a domain concept uses the glossary's term, not one it lists under _Avoid_. [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer) plans a test that fails on avoided words in table, column, state and action names.
+- **No silent ADR conflicts.** A change that contradicts an ADR says so explicitly, and says why the decision is worth reopening.
+- **Committed migrations stay untouched.** A schema change comes with a new generated migration, never an edit to an old one.
+
+<Info>
+  Not written down yet: what the person reviewing should look for beyond the rules above, how fast a review is expected, and who should be asked.
+</Info>
+
+## Approvals in the product are different
+
+Don't confuse code review with an **approval** in Pollen itself. In the glossary, an approval is a second, different person's go-ahead for a two-person action, such as releasing a batch ([ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)). That is product behaviour. Code review is how engineers change the code.
+
+Deploying to prod has its own approval too. Starting the `deploy-production` run is that approval, and only a named deployer may start it.
+
+## What this means for your work
+
+- Open a pull request for every change. Wait for one approval before it merges.
+- Make sure `ci` and `gitleaks` are green, and Greptile's issues are answered, before you ask for a review.
+- Never commit a secret. `gitleaks` scans the full history, so a secret removed in a later commit still fails it.
+- When you review, check the commit messages for dependency reasons and `Fixes POL-n`, and the code for glossary words.
+- Raise any conflict with an ADR in the pull request, rather than approving around it.
+
+## The full detail
+
+- [Engineering rules](/reference/engineering/agents): the pull request rule and the stack table.
+- [Issue tracker](/reference/engineering/issue-tracker): the In Review status and how commits close issues.
+- [Domain docs](/reference/engineering/domain): using the glossary's words and flagging ADR conflicts.
+- [Glossary](/reference/glossary): the words to use and to avoid.
+- `.github/workflows/ci.yml` and `.github/workflows/gitleaks.yml` in the pollen repo: exactly what each check runs.

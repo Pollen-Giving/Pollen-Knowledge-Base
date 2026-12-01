@@ -3,6 +3,57 @@ title: "The vault"
 description: "What only the bank needs reaches it through a vault."
 ---
 
-**Sources of truth:** [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault)
+When Pollen opens a Pollen account for a nonprofit, the bank (Increase) asks for the control person's full Social Security number. Pollen's code never receives that number, not even in memory. The control person types it into a field from a **vault** (Basis Theory), and Pollen holds only a token. This page explains how that works and where the line sits between what Pollen keeps and what goes through the vault.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+<Info>
+  The vault is designed, not built. `vault` is already named as a provider interface in `src/environment.ts`, but there is no adapter, fake or embedded field yet.
+</Info>
+
+## The line: who reads it
+
+The rule fits in one sentence. If Pollen reads it for a rule, it is Pollen's, stored as ciphertext ([protected data](/engineering/security/protected-data)). If only the bank needs it, it goes through the vault.
+
+| Data | Where it lives |
+| --- | --- |
+| The control person's SSN | Vault only |
+| Documents the bank asks for | Vault only |
+| Verified identity, including the control person's home address | Pollen, encrypted |
+| The donor's sharing fields | Pollen, encrypted |
+
+Pollen keeps no ID images either. The person-check vendor keeps its own, and Pollen stores the outcome and the vendor's reference as evidence.
+
+## How the SSN reaches the bank
+
+```mermaid
+sequenceDiagram
+  participant CP as Control person
+  participant V as Vault (Basis Theory)
+  participant P as Pollen
+  participant B as Bank (Increase)
+  CP->>V: Types SSN into the vault's field on Pollen's page
+  V-->>P: Token
+  P->>V: Account-opening request carrying the token
+  V->>B: Same request, token swapped for the nine digits
+```
+
+The vault's field is embedded in Pollen's page, so onboarding never leaves it. The call to the bank goes out through the [outbox](/engineering/architecture/outbox-and-inbox) like any other provider call. A retry resends the same token with the same idempotency key.
+
+Pollen asks for the SSN only when it opens the Pollen account for a Verified claim, never earlier. The token is deleted once the bank accepts the entity or refuses the account, and every token expires after 30 days as a backstop. If the bank asks again, or the control person changes, a Case asks the person to type it again.
+
+## Why a vault
+
+The other options each let the number touch Pollen or broke a standing rule. Increase's hosted onboarding sends the person off Pollen's page. Last four digits don't work for every bank program. Fetching the number from an identity vendor at send time passes it through Pollen's memory. Basis Theory was chosen over VGS and Skyflow because its proxy is a plain HTTPS call. It costs about $1,000 a month and adds one vendor whose SOC 2 report Pollen reviews each year.
+
+## What this means for your work
+
+- Never add a field that could carry an SSN to a request schema, and never name a column for one. A guard and a schema test check both.
+- Treat a vault token as a provider token, not personal data. It may sit in the outbox effect and in one column on the account-opening record until it is deleted.
+- The Payments interface's account-opening call takes a token, never a number.
+- In tests, the vault's stateful fake turns tokens into canary values and passes the request on to the fake Increase. The canary sweep checks the SSN canary reaches the fake bank and appears nowhere in Pollen.
+
+## The full detail
+
+- [ADR 0017: what only the bank needs goes through a vault](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): options considered, token lifetime, the provider interface, and open questions for the spec.
+- [ADR 0014: protected data is ciphertext under an app-held key](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): why the SSN is never stored.
+- [ADR 0008: providers are reached through the outbox](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox): how provider calls are made and retried.
+- [Glossary: Outside providers](/reference/glossary#outside-providers): the definitions of vault, provider and provider interface.

@@ -3,4 +3,75 @@ title: "Banking partner"
 description: "Integration and evaluation notes for the bank."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+The bank holds each nonprofit's **Pollen account**, moves each payment, and checks the person responsible for the account. The accepted ADRs are written against **Increase**. Other banks are under research, but that research decides nothing.
+
+## What the bank does, per the ADRs
+
+**It holds an account the nonprofit owns.** Once a nonprofit is Verified, Pollen opens a Pollen account for it at Increase, through Increase's API, if the bank agrees to open it. The nonprofit owns the account. Grants land only there. Pollen never holds sponsor money in an account of its own (ADR 0003).
+
+**It runs the identity checks on the account.** Pollen runs Managed compliance for the pilot (POL-22). The bank runs its own identity checks and monitoring, and decides whether each Pollen account opens. The bank holds one **control person** responsible for each account: always the claimant on the nonprofit's Verified claim. Increase's Entity API needs that person's full Social Security number. It reaches Increase through the vault, so Pollen's code never sees it (ADR 0017).
+
+**It moves each payment.** By default, Pollen sends each payment as an Increase ACH debit. The debit pulls the money from the sponsor's external account straight into the nonprofit's Pollen account. This is the `pull` rail. A sponsor on the `push` rail pays from its own bank instead (ADR 0013).
+
+<Warning>
+  `pull` ships only once Increase confirms in writing that it can originate these debits, and counsel confirms Pollen's money-transmission position. Until both confirm, every sponsor is on `push`.
+</Warning>
+
+**It holds pulled money briefly.** Increase holds a debit's money until its 2-day return window closes. Transfers out are limited to the **available balance**.
+
+**It sends money out, but Pollen sets the rules.** Money leaves a Pollen account only to an active **transfer destination** (ADR 0010). The bank doesn't enforce this, so Pollen's actions do. A change made directly at Increase pauses the Pollen account.
+
+## A payment, end to end
+
+<Steps>
+  <Step title="Release">
+    Two of the sponsor's people release a batch. The release gate runs once, in `releaseBatch`.
+  </Step>
+  <Step title="Debit">
+    The worker sends one Increase ACH debit per nonprofit. The outbox effect's id is Increase's idempotency key, so a retry never debits twice.
+  </Step>
+  <Step title="Deposit">
+    The money lands in the nonprofit's Pollen account. Pollen copies it into the ledger and matches it to its payment by effect id.
+  </Step>
+  <Step title="Reconcile">
+    Daily, Pollen checks each ledger against the bank and each payment against a deposit.
+  </Step>
+</Steps>
+
+If money comes back after the hold ends, Pollen covers it from its own operating account. A late return is never the nonprofit's loss.
+
+None of this is built yet. The `payments` interface is named in `src/environment.ts`, and nothing implements it.
+
+## Other banks under research
+
+<Note>
+  These are research notes on unmerged branches of the pollen repo, comparing banking partners (POL-27). They are background, not decisions. The ADRs still name Increase.
+</Note>
+
+| Candidate | What the research found |
+| --- | --- |
+| Column | Column N.A. is itself a bank. Accounts are in the nonprofit's name, but Pollen would run compliance: there is no managed option. |
+| Unit | Deposit accounts the nonprofit holds. Built-in KYB by default. Pollen would sign with a partner bank. |
+| Treasury Prime | Since February 2024 it sells software to banks. Pollen would sign with whichever bank agrees. |
+| Stripe Treasury | The v2 platform product is in private preview. ADR 0003 already rejected a Stripe Treasury account per sponsor. |
+
+<Info>
+  Not written down yet: the outcome of the banking-partner comparison. Until an ADR records a change, build against the ADRs as written.
+</Info>
+
+## What this means for your work
+
+- Never let money leave a Pollen account except to one active transfer destination. The bank won't stop a wrong transfer for you.
+- Never send a payment from inside an action. Queue an outbox effect, and use its id as the bank's idempotency key.
+- Use the available balance, not the current balance, for any check on money going out.
+- Keep both rails working: switching a sponsor's rail needs no code change.
+
+## The full detail
+
+- [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): why nonprofits own their accounts and Pollen never holds sponsor money.
+- [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): transfer destinations and where money may go.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): the `pull` and `push` rails, returns, fees and what must be confirmed first.
+- [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): how the SSN and bank documents reach the bank.
+- [Glossary: Money](/reference/glossary#money): Pollen account, payment, deposit, ledger, available balance, control person.
+- [Vault](/engineering/security/vault): the handbook page on the vault.
+- Research notes in the pollen repo, on unmerged `research/` branches: `increase-for-the-pilot.md`, `column-for-the-pilot.md`, `unit-for-the-pilot.md`, `treasury-prime-for-the-pilot.md`, `stripe-treasury-for-the-pilot.md`.

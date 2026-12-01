@@ -3,4 +3,74 @@ title: "Incidents"
 description: "What to do when something breaks in production."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+When prod stops answering, Pollen pages a person by phone. The pieces are few: one health check, one paging tool, and a runbook that says what to do for the failures we have already thought through. This page explains them, and is honest about what is not decided yet.
+
+## How Pollen notices
+
+Each environment's API serves `/health`. It answers `ok` when the database responds, and `503` with `database unreachable` when the database doesn't answer within 3 seconds. Render also uses it as the health check for each API service.
+
+Better Stack checks `/health` on each environment every minute, from the US and the EU, looking for the word `ok`. What happens on a failure depends on the environment:
+
+| Environment     | Who hears about it                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Prod            | The **Pollen API** escalation policy calls Arjuna first, then the whole team (Arjuna and Paul) after 10 minutes without an acknowledgement |
+| Staging, demo   | Email and a push notification, never a call                                                                           |
+
+Each person who can be paged takes a Better Stack responder license. Anyone who only watches joins as a Member, which isn't billed.
+
+<Note>
+  `/health` is the only thing watched today. The worker runs idle, and the outbox and daily jobs aren't built yet, so nothing pages for them. `docs/research/alerting.md` on the `research/alerting` branch compares ways to cover them. It is research under consideration, not a decision.
+</Note>
+
+## Restoring the database
+
+A point-in-time restore in PlanetScale lands on a **new host**. The Render Private Link belongs to the host, so the existing link can't reach the restored branch ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). Bringing prod up on a restored branch takes five steps:
+
+<Steps>
+  <Step title="Restore in PlanetScale">
+    Note the new branch's private host and its PrivateLink service name.
+  </Step>
+  <Step title="Create a new Private Link in Render">
+    Point it at that service name and limit it to the prod environment. A link's access can't be changed afterwards. This is dashboard-only and takes a few minutes.
+  </Step>
+  <Step title="Update both prod services">
+    Set the host in `DATABASE_URL` (and `MIGRATION_DATABASE_URL` on the API) to the new link's DNS name, the branch id in each role name to the restored branch's, and `DATABASE_TLS_SERVERNAME` to the new private host.
+  </Step>
+  <Step title="Redeploy and check">
+    Run **deploy-production** with the commit that is already live, and check that `/health` answers `ok`.
+  </Step>
+  <Step title="Clean up">
+    Delete the old Private Link once nothing uses it.
+  </Step>
+</Steps>
+
+Staging and demo work the same way, with their own links.
+
+## Other levers
+
+- **Roll back** by deploying an earlier green commit through **deploy-production**. A migration that already ran stays in place. See [Deploys](/engineering/practices/deploys).
+- **Querying prod by hand** isn't settled. Until it is, the only way in is a temporary IP rule added in the PlanetScale dashboard and removed afterwards ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). `docs/research/production-access.md` on the `research/production-access` branch looks at recorded access paths. It is research, not a decision.
+
+## Who's in charge
+
+Arjun owns everything to do with incidents: leading the response while it happens, deciding what to do, and the follow-up afterwards. Arjun is also first on the prod escalation policy. If you notice something wrong and nobody has been paged, tell Arjun.
+
+<Info>
+  Not written down yet: how and where an incident is communicated (internally, and to sponsors or nonprofits), severity levels, and a postmortem process. Arjun decides these.
+</Info>
+
+## What this means for your work
+
+- If you can be paged, make sure Better Stack's calls reach you.
+- Acknowledge a page quickly. After 10 minutes the whole team is called.
+- Follow `docs/runbook.md` step by step for a restore. Don't improvise around the Private Link.
+- Never write personal data into a log while you investigate. Personal data never appears in any log, the action log included.
+- Remove any temporary PlanetScale IP rule as soon as you are done with it.
+
+## The full detail
+
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the Private Link, restores landing on a new host, and the only way to query prod today.
+- [Glossary: Seeing anything](/reference/glossary#seeing-anything): what counts as personal data and protected data.
+- [Deploys](/engineering/practices/deploys): rolling back and how migrations run.
+- [PlanetScale](/engineering/partners/planetscale) and [Render](/engineering/partners/render): the hosting providers.
+- `docs/runbook.md` in the pollen repo: the exact paging setup and restore steps.
