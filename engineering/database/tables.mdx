@@ -6,12 +6,12 @@ description: "Every table in Pollen's database today, who owns its rows, and the
 This page lists every table that exists in Pollen's database, from `src/database/schema.ts` and the migrations in `migrations/`. For each one: what it's for, its columns, who owns its rows and what row-level security that gives, which actions write it and which reads read it, and the constraints and triggers that matter. The second half lists the tables the decisions and the glossary call for that aren't built yet. How the schema is written and changed is on [Data model](/engineering/database/data-model); where the database runs is on [The database](/engineering/database/overview).
 
 <Note>
-  **What exists today.** Two tables: `sponsors` and `action_log`. There are five migrations, `0000` to `0004`; `0000` is empty. No table holds money, personal data or protected data yet, and nothing is owned by a nonprofit, a person, or shared. One action (`addSponsor`) and one read (`sponsor`) use them.
+  **What exists today.** Five tables: `sponsors`, `action_log`, `outbox`, `inbox` and `test_emails`. There are seven migrations, `0000` to `0006`; `0000` is empty. No table holds money, personal data or protected data yet, and nothing is owned by a nonprofit, a person, or shared. Four actions (`addSponsor`, `sendTestEmail`, `recordTestEmailAnswer`, `recordTestEmailDelivery`) and two reads (`sponsor`, `testEmail`) use them, along with the worker and the inbox route.
 </Note>
 
 ## How to read the owner column
 
-Each table declares its owner once with `ownedBy` (`src/database/owners.ts`), and drizzle-kit writes row-level security policies from it. Every table gets `asked_by_pollen`, which lets in a transaction whose scope is `pollen` (operators and scheduled jobs). The owner kind adds:
+Each table declares its owner once with `ownedBy` (`src/database/owners.ts`), and drizzle-kit writes row-level security policies from it. Every table gets `asked_by_pollen`, which lets in a transaction whose scope is `pollen` (operators, scheduled jobs, providers' answers, and the worker and inbox route, which use `withScope` in `src/database/scope.ts`). The owner kind adds:
 
 | Owner kind | Extra policy | Who else sees a row |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ The [action log](/reference/glossary/changing-anything): every action asked for,
 | `params` | `jsonb`, nullable | The params as checked. Null when they didn't fit the action's schema. Only ids, never personal data. |
 | `outcome` | `text`, not null | `done` or `refused`. |
 | `reasons` | `jsonb`, not null, default `[]` | For a refusal, each reason as `{ code, sentence }`. |
-| `edits` | `jsonb`, not null, default `[]` | For a done action, the edits it wrote, each naming its table. |
+| `edits` | `jsonb`, not null, default `[]` | For a done action, the edits it wrote, each naming its table, then any effects it put in the outbox (`kind: "effect"`). |
 | `answer` | `jsonb`, nullable | What a done action answered. |
 | `requested_at` | `timestamptz`, not null, default `now()` | When the action was asked for. |
 
@@ -80,6 +80,78 @@ The [action log](/reference/glossary/changing-anything): every action asked for,
 - `action_log_outcome` checks that `outcome` is `done` or `refused`.
 - `action_log_idempotency` is a unique index on (`action`, `idempotency_key`) **only where** `outcome = 'done'` and the key is set. So a refusal doesn't use a key up, and two runs racing on one key can't both commit: the loser hits the index, and the engine reruns it to find the winner's entry.
 - `action_log_requested_at` indexes `requested_at`.
+
+## `outbox`
+
+Every call to a provider that an action asked for, written in the action's own transaction and sent by the worker after commit. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `uuid`, primary key | The effect's id, made by the action. It is the provider's idempotency key. |
+| `provider` | `text`, not null | The provider interface it calls, such as `email`. |
+| `effect` | `text`, not null | The kind of call, from `src/outbox/effects.ts`, such as `testEmail`. |
+| `params` | `jsonb`, not null | Ids and provider tokens only, never personal data. |
+| `answered_by` | `text`, not null | The action that records the answer or decline. |
+| `state` | `text`, not null, default `pending` | `pending`, `answered`, `declined` or `dead` (`effectMachine` in `src/database/machines.ts`). |
+| `attempts` | `integer`, not null, default `0` | How many times the worker has claimed it. |
+| `next_attempt_at` | `timestamptz`, not null, default `now()` | When it may next be claimed. |
+| `lease_until` | `timestamptz`, nullable | Until when the worker that claimed it holds it. |
+| `last_reason` | `text`, nullable | Why the last attempt was unavailable: a code, never the provider's text. |
+| `queued_at` | `timestamptz`, not null, default `now()` | When the action wrote it. |
+| `settled_at` | `timestamptz`, nullable | When it was answered, declined or dead-lettered. |
+
+**Owner:** `pollen`. Only Pollen sees it.
+
+**Written by** the engine, which inserts each effect an action's `apply` returns; by the worker, which claims, retries and dead-letters; and by the answering action's transaction, which marks it `answered` or `declined`. **Read by** the worker only.
+
+**Constraints that matter:** `outbox_state` checks the state. `outbox_pending` indexes (`provider`, `next_attempt_at`) where the state is `pending`, which serves the worker's claim. `pollen_app` holds `SELECT`, `INSERT` and `UPDATE`, never `DELETE` (migration `0006`).
+
+## `inbox`
+
+Every message a provider sends Pollen on its own, verified and saved before it changes anything, then turned into an action keyed by the provider's event id. It holds the event as its provider interface strips it, never the raw body.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `uuid`, primary key, default `gen_random_uuid()` | The row's id. |
+| `provider` | `text`, not null | The provider interface it came from. |
+| `event_id` | `text`, not null | The provider's own id for the event. |
+| `type` | `text`, not null | The event's type, such as `delivered`. |
+| `facts` | `jsonb`, not null | Ids and outcomes only, such as the effect's id and the provider's reference. |
+| `occurred_at` | `timestamptz`, not null | When the provider says it happened. |
+| `received_at` | `timestamptz`, not null, default `now()` | When Pollen saved it. |
+| `state` | `text`, not null, default `pending` | `pending`, `handled` or `dead` (`inboxEventMachine`). |
+| `attempts`, `next_attempt_at`, `lease_until` | as on `outbox` | The worker's claims and retries. |
+| `last_reason` | `text`, nullable | The code of the last "not yet" or final refusal. |
+
+**Owner:** `pollen`.
+
+**Written by** `POST /inbox/<provider>`, which inserts each verified event once, and the worker, which moves its handling. **Read by** the worker only.
+
+**Constraints and triggers that matter:**
+
+- **Append-only event.** `pollen_app` holds `SELECT` and `INSERT`, and `UPDATE` only on `state`, `attempts`, `next_attempt_at`, `lease_until` and `last_reason`. The triggers `inbox_append_only` and `inbox_no_truncate` call `refuse_inbox_event_change()`, which refuses any change to the event's own columns, any `DELETE` and any `TRUNCATE`, from every role.
+- `inbox_event` is a unique index on (`provider`, `event_id`), so a repeated webhook saves nothing. `inbox_pending` indexes `next_attempt_at` where the state is `pending`. `inbox_state` checks the state.
+
+## `test_emails`
+
+An operator's test email, which proves the outbox, the worker, the Email provider and the inbox in each environment. It holds no address: the worker reads `POLLEN_TEST_EMAIL_RECIPIENT` when it sends.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | `uuid`, primary key | The test email's id, made by the action. |
+| `state` | `text`, not null | `queued`, then `sent` or `declined`, then `delivered` or `bounced` (`testEmailMachine`). |
+| `effect_id` | `uuid`, not null, unique | The outbox effect that sends it. |
+| `provider_reference` | `text`, nullable | The Email provider's reference, once sent. |
+| `declined_reason` | `text`, nullable | Why the provider declined it: a code. |
+| `requested_at` | `timestamptz`, not null, default `now()` | When it was asked for. |
+
+**Owner:** `pollen`.
+
+**Written by** `sendTestEmail` (operators only), which inserts it and its effect; `recordTestEmailAnswer`, which moves it to `sent` or `declined`; and `recordTestEmailDelivery`, which moves a sent one to `delivered` or `bounced`. The last two run only as a `provider` actor. **Read by** the `testEmail` read (`GET /reads/testEmail?id=…`) and by the two recording actions, through `test_emails_effect`, the unique index on `effect_id`.
+
+**Constraints that matter:** `test_emails_state` checks the state. `pollen_app` holds `SELECT`, `INSERT` and `UPDATE`.
+
+All three tables have `asked_by_pollen` and forced row-level security (migrations `0005` and `0006`).
 
 ## Tables to come
 
@@ -126,11 +198,6 @@ These are the tables the decisions and the glossary imply. None exists yet, and 
 - **Access log**: append-only, every read of protected data. [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read); [Glossary: Seeing anything](/reference/glossary/seeing-anything).
 - **Audit log**: a view joining the action log and access log, not a table. [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs).
 
-**Outside providers**
-
-- **Outbox**: the calls to providers that actions ask for, with their attempts. [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox); [Glossary: Outside providers](/reference/glossary/outside-providers).
-- **Inbox**: every message a provider sends on its own, saved before it changes anything, append-only. [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox); [Glossary: Outside providers](/reference/glossary/outside-providers).
-
 <Info>
   Not written down yet: whether rules versions get a table. [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) lists them with Pollen-wide rows, but [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code) makes each rules version a frozen TypeScript module, and a decision records its version by name.
 </Info>
@@ -139,7 +206,7 @@ These are the tables the decisions and the glossary imply. None exists yet, and 
 
 - Before adding a table, check this list and the glossary for its name. Name it with the glossary word.
 - Declare the owner with `ownedBy` and add its `FORCE ROW LEVEL SECURITY` line in a custom migration. Grant `pollen_app` only the privileges your actions need.
-- Never write an `UPDATE` or `DELETE` on `action_log`. The database refuses it.
+- Never write an `UPDATE` or `DELETE` on `action_log`, or change an inbox event's own columns. The database refuses it.
 - Never filter `sponsors` (or any table) by party in code. Say who is asking, and let row-level security answer.
 - When you add, change or remove a table, update this page in the same change.
 

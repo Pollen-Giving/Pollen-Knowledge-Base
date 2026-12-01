@@ -16,42 +16,57 @@ So an action only *records* that a call should happen. The call happens later, o
 ```mermaid
 flowchart LR
   A[Action commits] --> O[(Outbox effect)]
-  O --> W[Outbox worker]
+  O --> W[Worker]
   W --> P[Provider]
   P -- direct answer --> W
   W --> R[Action records the answer]
 ```
 
-When an action's `apply` wants something from a provider, it returns an **effect**. The effect is written to the outbox in the same transaction as the action's rows. Each effect is typed, and names the one action that will record the provider's answer.
+Each kind of call is defined with `defineEffect` in `src/outbox/effects.ts`: its provider interface, its params (ids and provider tokens only), the action that records the answer (`answeredBy`) and the one that records later events (`eventsBy`). An action's `apply` returns **effects** beside its edits. The engine writes them to the `outbox` table in the action's own transaction, lists them in the action log, and sends `pg_notify('outbox', …)`, which Postgres delivers only at commit.
 
-The outbox worker picks up effects after commit. It wakes on Postgres `NOTIFY`, so there is no reason to bypass the outbox for speed; even sign-in emails go through it. Every call ends one of three ways:
+The worker (`src/worker/worker.ts`) wakes on `NOTIFY` and polls every 5 seconds as a fallback. It claims one pending effect at a time with `FOR UPDATE SKIP LOCKED` under a 60-second lease. The effect's id is the provider's idempotency key, so a retry never sends twice. Every call ends one of three ways:
 
 | Ending | What happens |
 | --- | --- |
-| Answered | The answer comes back as an action. |
-| Declined | A final no, with a reason, also comes back as an action. |
-| Unavailable | Retried with backoff. If it stays unavailable it is dead-lettered and pages someone. |
+| Answered | The worker runs the `answeredBy` action as a `provider` actor, keyed `effect:<id>`, and its transaction marks the effect `answered`. |
+| Declined | A final no, with a reason. The same action records it; the effect is `declined`. |
+| Unavailable | Retried after 30 seconds, doubling to at most an hour. After 8 attempts the effect is `dead`, with the last code in `last_reason`. |
 
-The effect's id is the provider's idempotency key, so a retry after a timeout never sends a transfer twice. Two workers may run at once during a deploy, so effects are claimed with `FOR UPDATE SKIP LOCKED` under a lease that expires.
+If the answering action fails, the effect is retried too (`answer_not_recorded`). On SIGTERM the worker finishes the effect in hand, claims nothing more, and exits.
 
-Reads from a provider go this way too. Releasing a batch is two steps: `prepareRelease` queues the outside facts the release gate needs, such as the sponsor's balance. Their answers return as actions, and release passes only when each fact is fresh enough (15 minutes for the balance).
+The worker claims only effects whose interface has an adapter for this environment's mode (`src/worker/providers.ts`). Today that is only the fake Email provider, so every other interface, and email in prod, waits as `pending`; the worker logs `worker.unserved` at start.
 
 ## The inbox: providers telling Pollen
 
-A webhook is verified, saved raw to the append-only inbox, and acknowledged. A worker then turns each one into an action, keyed by the provider's event id. An event refused as too early stays pending and retries. One refused for a final reason is marked handled, with the refusal in the action log.
+A webhook arrives at `POST /inbox/<provider>` (`src/api/inbox.ts`). The provider interface checks the signature on the raw body and strips the event to its id, type, ids and outcome. It is saved once per provider and event id, and the route answers 200 `{ received: true }`, or 401 `signature_invalid`.
 
-Keeping the raw message means reconciliation always has the original to compare against.
+The worker turns each event into an action keyed `inbox:<provider>:<event id>`. Done, it's `handled`. A refusal coded `not_yet_…` stays `pending` and retries with backoff, then goes `dead`. A final refusal is `handled`, with its reasons in the action log. An event no action takes is `dead` (`no_action_for_event`). A trigger keeps the event itself append-only; only its handling moves.
 
 <Note>
-  **What exists today.** The outbox and inbox are designed but not built. The action engine is built (`src/engine/engine.ts`), but an action's `apply` returns only edits and an answer: there is no effect type, no outbox or inbox table, and no webhook route. The worker process (`src/worker/main.ts`) starts and idles; the outbox worker arrives with the outbox. Pollen's fakes aren't built either: each provider interface is named in `src/environment.ts` with its mode (`fake`, `sandbox` or `live`) and the rules for each environment, and that is all so far.
+  **The code and ADR 0008 disagree.** The ADR says a webhook is "saved raw". The code saves only the stripped event, never the raw body, so the inbox holds no personal data, as the glossary requires.
 </Note>
+
+## Fakes, the contract suite and the guard
+
+The Email provider interface (`src/providers/email/email.ts`) has a stateful fake (`fake.ts`), steered by tests through a control surface (`failNext`, `hold`, `emit`) and a fake clock (`fakeClock` in `src/providers/call.ts`). It delivers signed webhooks through the real inbox route. Deployed, it has no signing secret, so `/inbox/email` answers 401. `test/providers/email.contract.ts` is the contract suite every Email adapter must pass; CI runs it against the fake.
+
+`test/guards/no-providers-in-actions.test.ts` fails if a module in `src/actions`, `src/reads`, `src/engine` or `src/outbox` imports a provider adapter.
+
+## The round trip: `sendTestEmail`
+
+`sendTestEmail` (operators only) inserts a `test_emails` row and returns a `testEmail` effect. The worker reads the recipient from `POLLEN_TEST_EMAIL_RECIPIENT` only as it sends, so the address is never stored or logged; without one, the send is declined (`test_email_recipient_missing`). The answer comes back as `recordTestEmailAnswer` (`sent` or `declined`), and events as `recordTestEmailDelivery` (`delivered` or `bounced`). `GET /reads/testEmail?id=…` shows its state. `test/outbox.test.ts` and `test/inbox.test.ts` drive it end to end.
+
+<Info>
+  Still planned: any live or sandbox adapter; paging on a dead effect (today the worker only logs `outbox.dead`); contract suites run against vendor sandboxes nightly and at prod approval; and provider reads such as `prepareRelease`, which asks for the facts the release gate needs (the balance must be under 15 minutes old).
+</Info>
 
 ## What this means for your work
 
-- Never call a provider from an action or a request handler. Return an effect, and write the action that records its answer.
-- Put ids and provider tokens in an effect, never personal data or account numbers. The worker loads what it needs at send time, and those reads go in the access log.
+- Never call a provider from an action or a request handler. Define an effect in `src/outbox/effects.ts`, return it from `apply`, and write the action that records its answer.
+- Put ids and provider tokens in an effect, never personal data or account numbers.
 - Never assume one worker. Anything the worker does must be safe if a second worker is running.
-- Test against Pollen's fakes once they exist. They will be stateful, steered by tests, and will deliver signed webhooks through the real inbox route. Demo uses only fakes, and live keys are refused outside production.
+- Give a "too early" refusal a code beginning `not_yet_`, so an inbox event retries instead of being marked handled.
+- Steer the fake from tests, and make any new adapter pass its interface's contract suite.
 
 ## The full detail
 
@@ -59,4 +74,5 @@ Keeping the raw message means reconciliation always has the original to compare 
 - [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): why actions never call providers.
 - [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): how an effect carrying a vault token is sent through the vault's proxy.
 - [Glossary: Outside providers](/reference/glossary/outside-providers): provider, provider interface, vault, outbox and inbox.
+- [Tables](/engineering/database/tables): the `outbox`, `inbox` and `test_emails` columns.
 - [The vault](/engineering/security/vault) and [Protected data](/engineering/security/protected-data): what effects may and may not carry.

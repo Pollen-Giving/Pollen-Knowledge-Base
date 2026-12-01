@@ -1,0 +1,104 @@
+---
+title: "How traffic flows"
+description: "Every public host Pollen runs, and the path a request takes behind each one."
+---
+
+This page is the map of Pollen's network. It names every public host under `pollengiving.com`, says which outside company serves it, and follows a request from the internet down to the database and back out to providers. Each hop has a short section below and a page of its own where there is more to say. Some of the map is decided but not built yet, so the note right after the diagram says which parts are live.
+
+```mermaid
+flowchart TB
+  DNS["Squarespace DNS for pollengiving.com"]
+  People["People and API clients"]
+  Prov["Providers"]
+  CF["Cloudflare shield (planned, ADR 0020)"]
+  RD["Render custom domain: app., staff admin host, api. (planned)"]
+  ORD["onrender.com address (today)"]
+  API["API service"]
+  W["Worker"]
+  PL["Render Private Link, one per environment"]
+  DB[("PlanetScale Postgres, us-east-1")]
+  Mint["Mintlify: handbook."]
+  Vercel["Vercel: apex, www., demo., nonprofit., sponsor."]
+
+  DNS -.-> CF
+  DNS --> Mint
+  DNS --> Vercel
+  People -.-> CF
+  Prov -. "webhooks to the inbox" .-> CF
+  CF -.-> RD
+  RD -.-> API
+  People --> ORD
+  ORD --> API
+  API --> PL
+  W --> PL
+  PL --> DB
+  W -. "outbox calls" .-> Prov
+```
+
+Solid lines exist today. Dashed lines are decided or only partly built.
+
+<Note>
+  **What exists today vs decided** (checked 2026-12-01). Live: Squarespace DNS, the website and four other hosts on Vercel, the handbook on Mintlify, and on Render the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link. The API answers at its `onrender.com` address; staging's, `pollen-api-staging.onrender.com`, is the only one the sources name. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: Cloudflare in front of every public host, the custom domains `app.`, `api.` and the staff admin host, and turning the `onrender.com` addresses off (ADRs 0019 and 0020). DNS has no records for those hosts yet.
+</Note>
+
+## DNS: Squarespace
+
+`pollengiving.com` is registered with Squarespace Domains, and Squarespace serves its DNS. Every host below starts as a record there, changed by hand in the Squarespace dashboard. See [Domains and DNS](/engineering/networking/domains-and-dns) for every record and how to change one safely.
+
+## The shield: Cloudflare (planned)
+
+ADR 0020 puts Cloudflare in front of every public host that reaches Render, from the first deploy: the dashboard on `app.`, the staff admin host, and `api.` once the public API exists. Cloudflare handles floods, managed firewall rules and bots. The app still decides who is calling. See [The Cloudflare shield](/engineering/networking/cloudflare).
+
+## The front door: a Render custom domain
+
+Behind Cloudflare, each host will be a custom domain on a Render service. Two locks stop anyone going around the shield: the service's `onrender.com` address is turned off, and the app refuses any request without a secret header that Cloudflare adds. Neither lock exists yet, so today the API answers at its `onrender.com` address.
+
+## The API service
+
+`pollen-api-<env>` runs `node src/api/main.ts` on Hono, in Render's Virginia region. It serves `/health`, `POST /actions/<name>`, `GET /reads/<name>` and `POST /inbox/<provider>`. ADR 0019 adds a second service from the same image for the public API, on `api.`, so a flood of API calls can't slow the dashboard. That service doesn't exist yet, and `/v1/` isn't mounted anywhere. See [Render](/engineering/partners/render).
+
+## The worker
+
+`pollen-worker-<env>` runs `node src/worker/main.ts`. It has no public address and takes no requests. It wakes on Postgres `NOTIFY` and sends outbox effects, and it turns inbox events into actions. Two workers can overlap during a deploy, so everything it does is safe to run twice.
+
+## The Private Link to PlanetScale
+
+Both services reach Postgres only through a Render Private Link to PlanetScale's AWS PrivateLink endpoint. The database refuses every connection from the internet. See [Private network and database access](/engineering/networking/private-network).
+
+## Out to providers: the outbox
+
+An action never calls a provider. It writes an effect to the outbox, and the worker makes the call after the action commits. Those calls will leave Render for each provider's API. Today the only adapter is the fake Email provider, which runs in the worker's own process, so nothing crosses the network. Prod has no live Email adapter yet, so its email effects stay pending.
+
+## In from providers: the inbox
+
+A provider's webhook arrives at `POST /inbox/<provider>` on the API. The route checks the signature on the raw body, saves the event stripped to ids, type and outcome, and answers 200. The worker then turns it into an action. Today only the fake Email provider has an inbox route. On staging and demo it answers 401 to everything, because the fake signs webhooks only in tests. Prod mounts no inbox route yet. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
+
+<Info>
+  Not written down yet: which public host providers will send webhooks to (`app.` or `api.`), and how Cloudflare's bot filtering will let them through.
+</Info>
+
+## The handbook: Mintlify
+
+`handbook.pollengiving.com` is this site. It is a CNAME to Mintlify, behind Mintlify's Private sign-in, with a certificate from Let's Encrypt. It moved there from `hosted.pollengiving.com` on 2026-12-01.
+
+## The website and other Vercel hosts
+
+The apex `pollengiving.com` answers with `server: Vercel`, so the website runs on Vercel. `www.`, `demo.`, `nonprofit.` and `sponsor.` point to Vercel too. What each of the last four serves isn't written down.
+
+## What this means for your work
+
+- Treat the `onrender.com` address as temporary. Once the shield is up it stops answering, so don't build anything that depends on it.
+- Never call a provider from a request handler or an action. Write an outbox effect and let the worker make the call.
+- Expect every request to the API to pass through Cloudflare. Never trust the shield for who is calling: identify the caller in the app.
+- Don't expect to reach the database from anywhere but Render. Use the break-glass steps in an emergency.
+- Record any DNS or dashboard change where the team will see it. See [Where it's all managed](/engineering/networking/where-its-managed).
+
+## The full detail
+
+- [ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host): Cloudflare in front of every public host.
+- [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): two hosts and two services on one engine.
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the Private Link.
+- [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox) and [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): the outbox and inbox.
+- [Glossary: Outside providers](/reference/glossary/outside-providers) and [Changing anything](/reference/glossary/changing-anything): provider, outbox, inbox, dashboard and public API.
+- [Engineering rules](/reference/engineering/agents): the hosting row of the stack table.
+- [Render](/engineering/partners/render), [PlanetScale](/engineering/partners/planetscale), [Providers](/engineering/partners/overview) and [Environments](/engineering/practices/environments).
