@@ -1,8 +1,63 @@
 ---
 title: "Nonprofits"
-description: "US charities, known by EIN, whether or not anyone has claimed them."
+description: "US charities, known by EIN whether or not anyone has claimed them, and the Pollen account each one owns."
 ---
 
-**Sources of truth:** [Glossary: Parties](/reference/glossary#parties)
+A nonprofit is a US charity, known to Pollen by its EIN (its federal tax ID number) whether or not anyone has claimed it yet. Pollen's job on this side is to make sure a nonprofit is real, that the person acting for it may do so, and that grants land in an account the nonprofit owns.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Known before anyone claims it
+
+Pollen knows about a nonprofit before anyone from it signs in. It keeps organization records: dated facts from sources of record, such as the IRS files, a state registry or a sanctions list, each kept with its source and release date. For the pilot, the plan is to refresh them nightly.
+
+So a sponsor can upload a grant to a nonprofit that has never heard of Pollen. The grant can't be released until the nonprofit is verified, and the sponsor can send it an invitation to claim itself.
+
+## Claiming, and the Pollen account
+
+```mermaid
+flowchart LR
+  A["Known by EIN"] --> B["A person makes a claim"]
+  B --> C["The rules decide: Verified, Review or Blocked"]
+  C -->|Verified| D["Pollen account opened, if the bank agrees"]
+  D --> E["Grants land here"]
+```
+
+A claim is a person's request to act for a nonprofit and receive its grants into a Pollen account. It is backed by evidence about the person, the nonprofit and its external account. The rules put the claim in a lane: Verified, Review or Blocked. A nonprofit is never shown Blocked as a rejection. See [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification).
+
+Once a nonprofit is Verified, Pollen opens a Pollen account for it, if the bank agrees. The nonprofit owns that account, not Pollen, and grants land only there. The claimant on the Verified claim is the control person: the one person the bank holds responsible for the account.
+
+Money leaves a Pollen account only to a transfer destination. The first is the external account on the nonprofit's Verified claim. Adding another places a change hold and needs evidence that the nonprofit owns it, plus a second admin's approval. If a sponsor's payment comes back after the bank's hold has ended, that is Pollen's loss, never the nonprofit's.
+
+## Members and what they see
+
+A nonprofit's team has three roles: admins, finance members and viewers. A new admin counts only once an operator approves. A second admin matters, because adding a transfer destination needs one. For the pilot, the plan is to prompt strongly for a second admin.
+
+<Info>
+  Not written down yet: exactly what finance members and viewers may each do.
+</Info>
+
+Nonprofit members work in Receive, the nonprofit app. For the pilot it is planned to show:
+
+- Each grant, with only the donor fields the donor allowed. Anonymous grants are labelled plainly.
+- Each deposit, with every grant inside it and a total that matches the bank.
+- A CSV export, and emails about grants.
+- A "Question about this?" link on every grant and deposit, which goes to Pollen support.
+
+Sponsors never see a nonprofit's ledger or external account.
+
+## What to remember
+
+- A nonprofit exists in Pollen by EIN before anyone claims it.
+- The nonprofit owns its Pollen account. Pollen never holds sponsor money.
+- Grants are paid only to a Verified nonprofit, and only into its Pollen account.
+- Blocked is never shown to a nonprofit as a rejection.
+- Say nonprofit. Never grantee (except about one grant), recipient, charity or org.
+
+## The full detail
+
+- [Glossary: Parties](/reference/glossary#parties): nonprofit, fiscal sponsor and member.
+- [Glossary: Verifying](/reference/glossary#verifying): claim, organization record, lane and tier.
+- [Glossary: Money](/reference/glossary#money): Pollen account, control person, transfer destination and ledger.
+- [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): why nonprofits own their accounts.
+- [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): the claim's account as evidence, and transfer destinations.
+- [The claim account](/product/money/claim-account) and [Fiscal sponsors](/product/parties/fiscal-sponsors): related pages.
+- The MVP feature list (pollen-mvp-features sheet, rows F-A1, F-D1 to F-D7): what Receive is planned to include.

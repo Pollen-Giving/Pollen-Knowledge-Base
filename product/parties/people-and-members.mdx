@@ -1,8 +1,63 @@
 ---
 title: "People and members"
-description: "People who use Pollen, and their roles on a sponsor's or nonprofit's team."
+description: "People who use Pollen, their roles on a sponsor's or nonprofit's team, how they sign in, and API clients."
 ---
 
-**Sources of truth:** [Glossary: Parties](/reference/glossary#parties), [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval)
+Pollen keeps the human apart from the job they hold. A person is one human who uses Pollen, on any side. A member is that person's place on one sponsor's or one nonprofit's team, with a role. Roles belong to the member, so the same person can do different things on different teams.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## A person and their members
+
+**Example.** Dana is one person. She is a grants member at a donor-advised fund, and an admin at a small food bank where she volunteers. That is one person with two members. When she acts, she acts as one of her members, and Pollen records which.
+
+Pollen staff are people too, but they are operators, never members. See [Operators](/product/parties/operators).
+
+## Roles on each side
+
+| | Sponsor | Nonprofit |
+| --- | --- | --- |
+| Roles | Admin, grants member, viewer | Admin, finance member, viewer |
+| Needs two people | Releasing a batch; issuing a grants API key | Adding a transfer destination |
+
+The rules that hold on both sides:
+
+- **A new admin counts only once an operator approves.**
+- Adding or removing a member, or changing a role, asks for a fresh second factor.
+- Removing a member takes effect at once.
+- In a two-person action, the person who proposes can never be the one who approves.
+
+<Info>
+  Not written down yet: exactly what grants members, finance members and viewers may each do.
+</Info>
+
+## Signing in
+
+Members sign in through WorkOS, an outside sign-in provider. There are no passwords. The first factor is an email code, Google or Microsoft, or a passkey. The second is a passkey, an authenticator app or SMS (US numbers only). A passkey counts as both. Some actions, such as approving a batch or changing a role, ask for the second factor again. A sponsor whose IT team wants single sign-on can have it set up for that sponsor.
+
+If a member loses their factors, any other admin on the same team can reset them. A person with no other admin contacts Pollen support, and two operators reset them after confirming who they are. Operators sign in a different way. See [Sign-in](/engineering/security/sign-in).
+
+## API clients
+
+Large sponsors want to send grants from their own systems. Such a system acts for the sponsor as an API client, identified by an API key that Pollen issues.
+
+- A key belongs to the sponsor, not to the admin who issued it.
+- It carries one role, grants or viewer, never admin.
+- Issuing a grants key takes two admins. A viewer key takes one. Any admin can revoke a key alone, at once.
+- A stolen key still can't move money alone. Releasing a batch always needs a person's approval.
+
+## What to remember
+
+- Person: one human. Member: that person's place on one team, with a role. Never say user or seat.
+- Sponsor roles are admin, grants member and viewer. Nonprofit roles are admin, finance member and viewer.
+- A new admin counts only once an operator approves.
+- An operator is never a member.
+- An API client acts for one sponsor with one role, and can never release a batch alone.
+
+## The full detail
+
+- [Glossary: Parties](/reference/glossary#parties): person, member and operator.
+- [Glossary: Changing anything](/reference/glossary#changing-anything): actor, API client, API key and approval.
+- [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval): how two-person actions work.
+- [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): sign-in, second factors and resets.
+- [ADR 0018](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys): API keys for sponsors' systems.
+- [Sign-in](/engineering/security/sign-in) and [Two-person approvals](/product/trust-and-safety/two-person-approvals): related pages.
+- The MVP feature list (pollen-mvp-features sheet, rows F-D2, F-F2, F-F3): team roles and sign-in, as planned for the pilot.

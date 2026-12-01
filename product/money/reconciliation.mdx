@@ -1,6 +1,52 @@
 ---
 title: "Reconciliation"
-description: "How we check that what Pollen recorded matches what the bank did."
+description: "The daily check that Pollen's records match the bank, and that every payment arrived."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+**Reconciliation** is Pollen's daily check that what it recorded matches what the bank actually did. It answers two questions: does our copy of each nonprofit's account match the bank, and did every payment a sponsor made actually arrive? Anything that doesn't match goes to a person.
+
+## The two checks
+
+**Each ledger against the bank.** Every nonprofit's Pollen account has a **ledger**: the list of its **ledger entries**, each one something that happened in the account as the bank reports it, such as a deposit or a transfer out. Pollen keeps a copy, including the bank's current balance and its **available balance** (the part the bank lets the nonprofit move now). Each day, Pollen checks that its copy matches the bank, entry by entry and balance by balance.
+
+**Each payment against a deposit.** Every **payment** in a sponsor's grant history must be matched to a **deposit**: the money arriving in the nonprofit's Pollen account. A matched deposit is the only proof a grant arrived. Pollen matches each deposit to its payment as it lands:
+
+| How the sponsor pays | How the deposit is matched |
+| --- | --- |
+| Pollen pulls the payment (the default) | By the reference Pollen gave the bank when it sent the debit |
+| The sponsor pushes the payment | By sender, amount and the payment reference on the deposit |
+
+Matching one deposit to one payment is a **match**. Reconciliation is the daily check that every payment has one.
+
+_Example:_ a sponsor releases a batch with a $350 payment to a food bank. The deposit lands in the food bank's Pollen account and is matched to that payment, so its three grants count as arrived. The next daily check finds the deposit in both Pollen's copy and the bank's, and the payment matched.
+
+## The nonprofit-never-pays check
+
+The pilot plans another daily check that a nonprofit never pays for Pollen's money movement. It fails if any payment doesn't equal the sum of its grants, or if any fee touches a nonprofit. Pollen pays the bank's debit and return fees from its own account. If a sponsor's bank sends a payment back after the nonprofit could already use it, Pollen puts the same amount into the nonprofit's account from its own operating account. Pollen's daily checks count that late return as settled only once that make-whole deposit is matched to it.
+
+## When something doesn't match
+
+- **An unmatched deposit** becomes a **case**: something a person must look at and settle. Matching a deposit by hand takes two operators, one proposing and a different one approving.
+- **A returned payment** also opens a case for the sponsor, and the nonprofit is told. Its grants go back to released but not arrived.
+- **A difference between a ledger and the bank** is planned to raise an alert.
+
+<Info>
+  Not written down yet: who investigates a difference between a ledger and the bank, and what happens to the account while they do. The pilot plans five clean days of reconciliation in a row on every Pollen account before the first pilot batch.
+</Info>
+
+## What to remember
+
+- Reconciliation runs daily: each ledger against the bank, and each payment against a deposit.
+- A matched deposit is the only proof a grant arrived.
+- A nonprofit never pays a fee or a late return. Pollen does.
+- Anything unmatched goes to a person as a case. Matching by hand needs two operators.
+
+## The full detail
+
+- [Glossary: Money](/reference/glossary#money): reconciliation, ledger, ledger entry, deposit, payment, grant history.
+- [Glossary: Changing anything](/reference/glossary#changing-anything): case and approval.
+- [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): what daily reconciliation checks, and why a sponsor has no balance.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): matching on each rail, returns, late returns and fees.
+- [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval): matching a deposit by hand as a two-person action.
+- [After payment](/product/grant-flow/after-payment) and [Banking partner (Engineering)](/engineering/partners/banking): related pages.
+- The MVP feature list (pollen-mvp-features sheet, rows F-C2, F-C5, F-C7, F-C8, F-F8): what the pilot plans for reconciliation and its checks.

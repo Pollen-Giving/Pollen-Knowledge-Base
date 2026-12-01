@@ -21,6 +21,10 @@ The glossary and the ADRs are the domain docs. An agent reads them before it tou
 
 All of these files are synced into this handbook under **Reference**, so you can read them here. The handbook has its own `AGENTS.md` too, for agents that edit the handbook. It says that pages under `reference/` are synced from pollen and must never be edited here. The site's assistant follows `.mintlify/Assistant.md`, which tells it to trust the reference pages over handbook pages and never guess at a rule.
 
+## The skills we plan and build with
+
+Pollen's agents run Matt Pocock's engineering skills for Claude Code: `/grill-with-docs` to plan, `/to-spec` and `/to-tickets` to turn a plan into Linear issues, `/implement` and `/tdd` to build, `/pocock-code-review` and `/pr` to review and ship. Planning exhaustively is the default. [How we plan](/engineering/practices/planning) explains the flow and when to use each skill.
+
 ## How agents fit the workflow
 
 ```mermaid
@@ -39,7 +43,7 @@ The `ready-for-agent` label means an issue is fully specified and ready for an a
 Agents keep issues readable for people. Long agent detail, such as plans, file lists or reproduction logs, goes in a collapsible section at the end of the issue description, opened with `+++ Agent notes` and closed with `+++`.
 
 <Info>
-  Not written down yet: which agents and tools the team uses beyond Claude Code and the Linear MCP tools, and any rule on reviewing an agent's pull request differently from a person's.
+  Not written down yet: any rule on reviewing an agent's pull request differently from a person's.
 </Info>
 
 ## What this means for your work
@@ -58,4 +62,5 @@ Agents keep issues readable for people. Long agent detail, such as plans, file l
 - [Domain docs](/reference/engineering/domain): how agents read the glossary and ADRs.
 - [Glossary](/reference/glossary) and [Decisions](/reference/decisions/index): the domain docs themselves.
 - [Keeping it in sync](/handbook/keeping-in-sync): how reference pages follow pollen.
+- [How we plan](/engineering/practices/planning): the skills and the planning flow.
 - [Workflow](/engineering/practices/workflow): the same path from issue to `main`, for people.

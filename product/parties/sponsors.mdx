@@ -1,8 +1,68 @@
 ---
 title: "Sponsors"
-description: "Grantmakers that send grants through Pollen: donor-advised funds and foundations."
+description: "Donor-advised funds and foundations that send grants through Pollen: their teams, batches, holds and rail."
 ---
 
-**Sources of truth:** [Glossary: Parties](/reference/glossary#parties)
+A sponsor is a grantmaker that sends grants through Pollen: a donor-advised fund or a foundation. The sponsor decides which nonprofit gets how much, and Pollen makes sure the nonprofit is real before any money moves. Every grant starts with a sponsor.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## What a sponsor does in Pollen
+
+<Steps>
+  <Step title="Uploads a batch">
+    Each accepted line of the upload is one grant. The whole upload is one batch, which moves no money by itself.
+  </Step>
+  <Step title="Invites nonprofits that aren't ready">
+    If a nonprofit isn't verified yet, the sponsor can email it an invitation to claim itself in Pollen.
+  </Step>
+  <Step title="Releases the batch">
+    One of the sponsor's people proposes, and a different one approves. Every grant must pass the release gate, and the sponsor's balance must cover the grants that pass.
+  </Step>
+  <Step title="Pollen sends the payments">
+    One payment per nonprofit per batch carries that nonprofit's grants into its Pollen account.
+  </Step>
+</Steps>
+
+Pollen never holds sponsor money, so a sponsor has a grant history, not a balance. At release, Pollen freezes an evidence snapshot behind each grant, and it belongs to the sponsor.
+
+## Members and roles
+
+A sponsor's team has three roles: admins, grants members and viewers. A new admin counts only once an operator approves. A sponsor's own system can also act for it as an API client. See [People and members](/product/parties/people-and-members).
+
+<Info>
+  Not written down yet: exactly what grants members and viewers may each do, and which roles may propose or approve a release.
+</Info>
+
+## The rail
+
+Each sponsor has one rail: how its payments are sent.
+
+| Rail | How a payment moves |
+| --- | --- |
+| Pull (the default) | Pollen pulls the payment from the sponsor's business account straight into the nonprofit's Pollen account, under a standing debit authorization the sponsor signs once. |
+| Push | Pollen gives the sponsor payment instructions, and the sponsor sends the payment from its own bank. |
+
+Pollen sets the rail, and changing it takes two operators. Pull starts only once the bank and counsel both confirm it. Until then, every sponsor is on push.
+
+## Holds and decisions waiting on the sponsor
+
+A sponsor can place a hold, which stops payments to a nonprofit or to one grant until it is lifted. For the pilot, a one-button hold on a nonprofit, with a reason, is planned.
+
+Some things wait on the sponsor's choice, each as a case. For the pilot these are planned to be returned payments, grants held over the new-account limit, and nonprofits still not verified past the release date.
+
+A sponsor sees a nonprofit's lane, tier and reasons only for nonprofits in its own batches, and never a nonprofit's external account or ledger.
+
+## What to remember
+
+- A sponsor is not a [fiscal sponsor](/product/parties/fiscal-sponsors). A fiscal sponsor is a kind of nonprofit.
+- Releasing a batch always takes two of the sponsor's people. The one who proposes can't approve.
+- Pollen never holds sponsor money. A sponsor has a grant history, not a balance.
+- Each sponsor has one rail. Until written confirmations arrive, every sponsor is on push.
+
+## The full detail
+
+- [Glossary: Parties](/reference/glossary#parties), [Money](/reference/glossary#money) and [Changing anything](/reference/glossary#changing-anything): sponsor, batch, release, rail, hold, approval and case.
+- [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): the pull and push rails and the debit authorization.
+- [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): why Pollen never holds sponsor money.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): what a sponsor can and can't see.
+- [Invitations](/product/grant-flow/invitations) and [The money](/product/grant-flow/the-money): the grant flow from the sponsor's side.
+- The MVP feature list (pollen-mvp-features sheet, rows F-B1 to F-B6, F-C3, F-C4, F-E4, F-E5): the planned sponsor console.

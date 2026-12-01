@@ -1,6 +1,86 @@
 ---
 title: "Fraud signals"
-description: "The signals that make Pollen slow down or stop, and why."
+description: "The signals that make Pollen slow down or stop a claim or a payment, and why."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+Pollen pays a nonprofit only once it is sure the nonprofit, the person acting for it and its bank account are real. Fraud signals are the facts that suggest one of them might not be: recent changes to a nonprofit, one person behind many nonprofits, a bank account claimed twice, a sanctions match, or unusual payments. Some signals send a claim to Review. Others stop a payment until someone looks.
+
+## Recent-change signals
+
+A recent-change signal is evidence on a claim. The MVP feature list plans these:
+
+| Signal              | What it means                                              |
+| ------------------- | ---------------------------------------------------------- |
+| Dormant             | The nonprofit has been inactive for two years or more.     |
+| Address change      | Its address changed in the last 24 months.                 |
+| New filer or preparer | Someone new filed or prepared its annual tax return (the 990). |
+| Lookalike domain    | Its domain imitates someone else's.                        |
+| New or young domain | Its domain is new or was registered recently.              |
+| New bank            | The account is at a bank the nonprofit hasn't used before. |
+
+Two or more signals send a claim to Review. One alone doesn't. This lets ordinary changes through: a nonprofit that just moved offices has one signal and still passes. Several changes at once are what earn a closer look.
+
+Because an address may be one of the recent changes, a **mailed code** goes to the address on record from before any recent change.
+
+<Info>
+  Not written down yet: how "lookalike" and "young" domains are measured. These thresholds belong in the rules version.
+</Info>
+
+## One person, one account
+
+- **One person behind several nonprofits.** When the same verified person claims several unrelated nonprofits, that is flagged. Pollen matches on the verified name and date of birth, never a typed name.
+- **One account per nonprofit.** A bank account already registered to one nonprofit can't be claimed by another: that claim is Blocked. A parent-account rule, set up by operations, covers special cases.
+- **Two claims for one nonprofit at once** stop both until it is settled.
+
+These rules look across every sponsor, but see only counts or yes/no answers, never another sponsor's data.
+
+## Sanctions and standing
+
+Each nonprofit and each person acting for it is checked against sanctions lists. The nonprofit's standing comes from **organization records**: dated facts from the IRS files, state registries and sanctions lists, planned to be refreshed nightly. Before every release, the release gate requires sanctions and standing to be freshly checked. A nonprofit whose tax-exempt status is revoked is stopped by the gate after the next refresh.
+
+<Info>
+  Not written down yet: how fresh a sanctions or standing check must be at release. The release gate's interface will set it.
+</Info>
+
+## At payment time
+
+**New-account limit.** In its first days after it is verified, a nonprofit can be sent only so much, across every sponsor. A grant that would cross the limit is held whole, never split, and goes back to the sponsor to decide.
+
+**Fraud monitoring.** The MVP feature list plans flags for first payments to new accounts, unusual amounts, and unusually many payments in a short time. Each flag opens a case. These flags pair with Pollen's written fraud-monitoring procedures under the Nacha rules (the rules of the US ACH network), which require them since June 2026. A case about unusual activity reported to the bank is seen only by Pollen staff.
+
+<Info>
+  Not written down yet: the new-account limit's amount and length, the thresholds for "unusual", and the Nacha procedures themselves.
+</Info>
+
+## Bank-change control
+
+Money leaves a nonprofit's Pollen account only to a **transfer destination**. The first is the account on its verified claim. To add another:
+
+- Proposing it places a **change hold** on the nonprofit, which stops payments.
+- It needs a fresh second factor, ownership evidence in the nonprofit's name, and a second admin's approval.
+- An email alone can never add one.
+- A change made directly at the bank pauses the Pollen account.
+
+This is why Pollen strongly prompts every nonprofit to name a second admin.
+
+<Info>
+  Not written down yet: how a nonprofit with only one admin adds a transfer destination.
+</Info>
+
+## What to remember
+
+- One recent-change signal is normal. Two or more send a claim to Review.
+- Mailed codes go to the address from before any recent change.
+- One bank account belongs to one nonprofit, and one person behind many nonprofits is flagged.
+- Sanctions and standing are re-checked before every release.
+- A bank change needs a second admin and places a change hold. Email alone never changes where money goes.
+
+## The full detail
+
+- [Glossary: Verifying](/reference/glossary#verifying): evidence, mailed code and organization record.
+- [Glossary: Money](/reference/glossary#money): release gate, hold, new-account limit and transfer destination.
+- [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): bank-change control and transfer destinations.
+- [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment): the release gate.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): how cross-sponsor rules see only counts.
+- [Review](/product/trust-and-safety/review): what happens to a claim with two signals.
+- The MVP feature list (pollen-mvp-features sheet, rows F-A1, F-A6, F-A7, F-A8, F-A9, F-A11, F-C9, R-03).

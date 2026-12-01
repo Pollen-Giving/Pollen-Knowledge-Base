@@ -154,6 +154,7 @@
           {
             "group": "Practices",
             "pages": [
+              "engineering/practices/planning",
               "engineering/practices/workflow",
               "engineering/practices/testing",
               "engineering/practices/code-review",

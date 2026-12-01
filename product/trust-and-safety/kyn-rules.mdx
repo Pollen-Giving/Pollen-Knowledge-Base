@@ -1,8 +1,84 @@
 ---
 title: "KYN rules"
-description: "Know-your-nonprofit rules: what they read and how versions are frozen."
+description: "Know-your-nonprofit rules: what they read, the decision they make, and why each rules version is frozen."
 ---
 
-**Sources of truth:** [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)
+The KYN rules decide whether Pollen can pay a nonprofit. They read the evidence on a claim and give a **decision**: a lane, a tier when the lane is Verified, the reasons, and the rules version that made it. No person picks the lane. People can add evidence, and then the rules decide again.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## What the rules read
+
+The rules read only **evidence**: facts recorded on a claim and never edited. Evidence is one of these:
+
+- a person check (only its outcome and the provider's reference, never the ID images)
+- a bank ownership match
+- a match with a prior payment the sponsor made before Pollen
+- a redeemed mailed code
+- a recent-change signal (see [Fraud signals](/product/trust-and-safety/fraud-signals))
+- an operator's finding (see [Review](/product/trust-and-safety/review))
+
+The rules never ask a provider anything while deciding. If evidence hasn't arrived, or a provider errored, no decision is made: the claim sits in no lane and is tried again.
+
+## What a decision says
+
+Each check in a rules version returns pass, unclear or fail, with reasons. Every check runs on every decision. One rule then combines them:
+
+| Checks come back                                                     | Lane     | Tier |
+| -------------------------------------------------------------------- | -------- | ---- |
+| Any check fails                                                      | Blocked  | none |
+| Any check unclear                                                    | Review   | none |
+| All pass                                                             | Verified | A    |
+| Only the account-history checks unclear, with the Tier B evidence and two different operators' sign-off | Verified | B    |
+
+**Verified** is the only lane in which a nonprofit can be paid. **Review** means the evidence is incomplete or unclear. **Blocked** means the evidence rules the claim out, such as a clear officer mismatch or an account owned by someone else. A nonprofit is never shown Blocked as a rejection.
+
+**Tier A** meets every normal check. **Tier B** lacks the account history and is accepted with restrictions.
+
+<Info>
+  Not written down yet: the exact Tier B restrictions, and the thresholds inside each check. Each rules version holds them as fixed values.
+</Info>
+
+Every decision records its rules version, lane, tier, reasons, any Tier B restrictions, and the evidence it read. So any decision can be explained in plain words for any date, and rerun to get the same answer. A claim is in the lane of its latest decision.
+
+## Why rules versions are frozen code
+
+A **rules version** is a named, frozen set of every check, threshold and limit, such as `kyn-2026.11.0`. Pollen writes it as code, not as settings staff edit on a screen ([ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)). Editable settings would need their own approvals and versioning to be as safe, and a missing setting could quietly count as clear. The cost is that every rule change waits for a deploy, which in the pilot is the review Pollen wants anyway. A released version never changes, and old versions are kept for good.
+
+The **release gate** is different: its checks are fixed and have no versions.
+
+## How a rule change happens
+
+<Steps>
+  <Step title="Copy the current version">
+    A new version starts as a copy of the previous one, scenario table included.
+  </Step>
+  <Step title="Change the rules and the scenarios">
+    The change shows up as a difference in the scenario table.
+  </Step>
+  <Step title="Preview the effect">
+    Before deploy, a read-only preview over every current claim shows how many would move. The approver sees it.
+  </Step>
+  <Step title="Go live">
+    The new version re-sorts every claim that isn't Blocked. A claim whose evidence now fails or is unclear moves to Blocked or Review at once, and the release gate stops its payments. A claim missing evidence only because a new check asks for something never collected stays Verified until a deadline set in the version, then moves to Review.
+  </Step>
+</Steps>
+
+## Scenario tables
+
+A **scenario table** lists example claims, each with the lane, tier and reasons the rules must give it. A rules version is correct when every scenario passes, and every version's table keeps passing in the automated tests. The MVP feature list plans for every scenario in the CEO's KYN v2 scenario run to become one of these tests.
+
+## What to remember
+
+- The rules read only evidence. Nobody, operators included, sets a lane by hand.
+- A decision is a lane, a tier, reasons and a rules version. Only Verified can be paid.
+- Any fail means Blocked, any unclear means Review. Missing evidence means no decision yet.
+- Rules versions are frozen code. Changing a rule means a new version, a new scenario table and a deploy.
+- A new version re-sorts every claim that isn't Blocked, so a rule change can stop payments that are already flowing.
+
+## The full detail
+
+- [Glossary: Verifying](/reference/glossary#verifying): claim, evidence, decision, lane, tier, rules version and scenario table.
+- [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code): why rules are frozen code and how a new version takes over.
+- [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment): the release gate, which has no versions.
+- [Verification](/product/grant-flow/verification): the claim flow the rules sit inside.
+- [Review](/product/trust-and-safety/review): what operators do with claims in Review.
+- The MVP feature list (pollen-mvp-features sheet, rows F-A5, F-A6).

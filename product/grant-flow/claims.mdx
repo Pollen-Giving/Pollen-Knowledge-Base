@@ -1,8 +1,69 @@
 ---
 title: "Claims"
-description: "How a person claims a nonprofit, and the life of a claim."
+description: "How a person claims a nonprofit, the evidence behind a claim, and the life of a claim."
 ---
 
-**Sources of truth:** [Glossary: Verifying](/reference/glossary#verifying)
+A claim is a person's request to act for a nonprofit in Pollen and to receive its grants into a Pollen account. It is backed by evidence about three things: the person, the nonprofit, and the nonprofit's external account (a bank account outside Pollen). The claim is where Pollen settles who speaks for a nonprofit, so every grant to that nonprofit depends on it.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Who makes a claim, and what backs it
+
+Any person can make a claim for a nonprofit, usually after the nonprofit receives a sponsor's [invitation](/product/grant-flow/invitations). The person who makes it is the claimant. Pollen records evidence on the claim, such as a check of the person's identity and a match showing the bank account is the nonprofit's. [Verification](/product/grant-flow/verification) lists every kind.
+
+Evidence is never edited. The KYN rules read it and put the claim in a lane: Verified, Review or Blocked. New facts become new evidence, and the rules decide again.
+
+A claim's external account is evidence that the nonprofit is real and the claimant can act for it. Where money may leave the Pollen account to is a separate thing, a transfer destination. The claim's verified external account becomes the first one automatically; a later bank change adds another under a change hold and doesn't touch the claim.
+
+## Claim states
+
+A claim state says where a claim is in its life. It is separate from the lane, which says what the rules decided.
+
+| Claim state | Meaning |
+| --- | --- |
+| Open | The claim is live. A Verified claim stays open for as long as its external account is in use. |
+| Withdrawn | The claim is no longer pursued. |
+| Superseded | A later claim for the same nonprofit has replaced it. |
+
+A claim is superseded only when a new person must vouch for the nonprofit again, for example in account recovery, when no admin at the nonprofit can sign in. A bank change alone never supersedes a claim.
+
+<Info>
+  Not written down yet: who can withdraw a claim, and exactly when a claim becomes withdrawn.
+</Info>
+
+## One nonprofit, one account, one claimant
+
+The MVP feature list plans a claim registry that looks across every claim:
+
+- **One bank account per nonprofit.** A second nonprofit claiming an account already registered to another is Blocked, unless operations has set up a parent-account or fiscal-sponsor arrangement.
+- **Two claims on one EIN stop both.** If two people claim the same nonprofit at once, neither claim goes ahead until it is settled who really acts for the nonprofit.
+- **One person behind several unrelated nonprofits is flagged.**
+
+Each Verified nonprofit gets one Pollen account, which the nonprofit owns, if the bank agrees to open it.
+
+<Info>
+  Not written down yet: which lane two competing claims on one EIN go to, and how the race is settled.
+</Info>
+
+## The claimant becomes the control person
+
+The bank holds one person responsible for each Pollen account: the control person. That is always the claimant on the nonprofit's Verified claim. When a later claim supersedes it, the bank is told the new claimant.
+
+The control person's verified identity (name, date of birth and home address) is protected data: Pollen stores it encrypted and records every read of it. The bank also needs their Social Security number. Pollen asks for it only when it opens the Pollen account for a Verified claim, never earlier. The claimant types it into a field from a secure provider on Pollen's page, and it goes straight to the bank. Pollen never receives or stores it.
+
+## What to remember
+
+- A claim is a person's request to act for a nonprofit. The claimant is not the nonprofit; the nonprofit owns its Pollen account.
+- Evidence on a claim is never edited. New facts are new evidence, and the rules decide again.
+- Claim state (open, withdrawn, superseded) is not the lane (Verified, Review, Blocked).
+- A bank change never supersedes a claim; only a new person vouching for the nonprofit does.
+- The claimant on the Verified claim is always the control person the bank holds responsible.
+
+## The full detail
+
+- [Glossary: Verifying](/reference/glossary#verifying): claim, evidence, claim state, decision, lane.
+- [Glossary: Money](/reference/glossary#money): control person, external account, transfer destination, Pollen account.
+- [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): a claim's external account is evidence; money leaves only to a transfer destination.
+- [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): how the control person's Social Security number reaches the bank.
+- [Verification](/product/grant-flow/verification): the evidence and how the rules decide.
+- [The claim account](/product/money/claim-account) and [People and members](/product/parties/people-and-members).
+- [Vault](/engineering/security/vault) and [Protected data](/engineering/security/protected-data): the technical side.
+- The MVP feature list (pollen-mvp-features sheet, rows F-A3, F-A8, F-A14, M-A3, M-A4).
