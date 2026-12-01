@@ -1,54 +1,195 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "theme": "maple",
+  "name": "Pollen Handbook",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#2F4A43",
+    "light": "#79B648",
+    "dark": "#1E3530"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
+  "appearance": {
+    "default": "light",
+    "strict": true
+  },
+  "background": {
+    "color": {
+      "light": "#F7F6F2",
+      "dark": "#1B2725"
+    }
+  },
+  "fonts": {
+    "heading": {
+      "family": "Geist Serif",
+      "source": "/fonts/geist-serif.woff2",
+      "format": "woff2",
+      "weight": 400
+    },
+    "body": {
+      "family": "Geist",
+      "source": "/fonts/geist.woff2",
+      "format": "woff2",
+      "weight": 400
     }
   },
   "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "light": "/logo/pollen-wordmark.png",
+    "dark": "/logo/pollen-wordmark.png"
   },
-  "navbar": {
-    "links": [
+  "favicon": "/favicon.png",
+  "navigation": {
+    "tabs": [
       {
-        "label": "Support",
-        "href": "mailto:support@mintlify.com"
+        "tab": "Company",
+        "icon": "building",
+        "groups": [
+          {
+            "group": "Start here",
+            "pages": [
+              "index",
+              "company/mission",
+              "company/who-we-serve",
+              "company/glossary"
+            ]
+          },
+          {
+            "group": "Market",
+            "pages": [
+              "company/market-and-competitors"
+            ]
+          },
+          {
+            "group": "Company",
+            "pages": [
+              "company/team",
+              "company/how-we-work",
+              "company/tools",
+              "company/legal-entity",
+              "company/policies"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Product",
+        "icon": "box",
+        "groups": [
+          {
+            "group": "The parties",
+            "pages": [
+              "product/parties/sponsors",
+              "product/parties/nonprofits",
+              "product/parties/fiscal-sponsors",
+              "product/parties/people-and-members",
+              "product/parties/operators"
+            ]
+          },
+          {
+            "group": "How a grant flows",
+            "pages": [
+              "product/grant-flow/overview",
+              "product/grant-flow/invitations",
+              "product/grant-flow/claims",
+              "product/grant-flow/verification",
+              "product/grant-flow/the-money",
+              "product/grant-flow/after-payment"
+            ]
+          },
+          {
+            "group": "Trust & safety",
+            "pages": [
+              "product/trust-and-safety/kyn-rules",
+              "product/trust-and-safety/review",
+              "product/trust-and-safety/fraud-signals",
+              "product/trust-and-safety/two-person-approvals"
+            ]
+          },
+          {
+            "group": "Money & banking",
+            "pages": [
+              "product/money/no-commingling",
+              "product/money/banking-partner",
+              "product/money/claim-account",
+              "product/money/banking-days",
+              "product/money/reconciliation"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Operations",
+        "icon": "headset",
+        "groups": [
+          {
+            "group": "Operations",
+            "pages": [
+              "operations/operator-role",
+              "operations/runbooks",
+              "operations/support-resets",
+              "operations/exceptions"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Engineering",
+        "icon": "code",
+        "groups": [
+          {
+            "group": "Architecture",
+            "pages": [
+              "engineering/architecture/stack",
+              "engineering/architecture/action-pattern",
+              "engineering/architecture/outbox-and-inbox",
+              "engineering/architecture/data-model"
+            ]
+          },
+          {
+            "group": "Practices",
+            "pages": [
+              "engineering/practices/workflow",
+              "engineering/practices/testing",
+              "engineering/practices/code-review",
+              "engineering/practices/deploys",
+              "engineering/practices/incidents",
+              "engineering/practices/working-with-agents"
+            ]
+          },
+          {
+            "group": "Security & data",
+            "pages": [
+              "engineering/security/protected-data",
+              "engineering/security/vault",
+              "engineering/security/sign-in",
+              "engineering/security/audit-log",
+              "engineering/security/separating-parties"
+            ]
+          },
+          {
+            "group": "Partners & vendors",
+            "pages": [
+              "engineering/partners/overview",
+              "engineering/partners/banking",
+              "engineering/partners/persona",
+              "engineering/partners/workos",
+              "engineering/partners/render",
+              "engineering/partners/planetscale"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Decisions",
+        "icon": "scale-balanced",
+        "groups": [
+          {
+            "group": "Decisions",
+            "pages": [
+              "decisions/index"
+            ]
+          }
+        ]
       }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
-    }
+    ]
   },
   "contextual": {
     "options": [
@@ -61,12 +202,5 @@
       "cursor",
       "vscode"
     ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
   }
 }
