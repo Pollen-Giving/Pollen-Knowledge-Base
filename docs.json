@@ -46,6 +46,7 @@
             "group": "This handbook",
             "pages": [
               "index",
+              "handbook/what-it-is",
               "handbook/editing",
               "handbook/keeping-in-sync"
             ]

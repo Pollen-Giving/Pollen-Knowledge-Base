@@ -6,7 +6,7 @@ description: "Members through WorkOS, operators through Google and a passkey, an
 Three kinds of actor sign in to Pollen, and each comes in a different way. Sponsor and nonprofit members sign in through WorkOS. Pollen staff (operators) sign in with Google and then a passkey registered with Pollen, on a separate admin host. A sponsor's own system presents an API key that Pollen issued. Keeping these paths apart means a flaw in one can't hand out a session on another.
 
 <Info>
-  None of this is built yet. `signIn` is named as a provider interface in `src/environment.ts`, and the API today serves only `/health`.
+  None of this is built yet. `signIn` is named as a provider interface in `src/environment.ts`, and there are no sessions, members or API keys. The API already serves actions and reads, and works out who is asking in `src/api/askers.ts`. Until members sign in (POL-69) and staff sign in (POL-72), the only asker it knows is a stubbed operator: a shared secret sent as `Authorization: Bearer`, accepted on local and staging only. Demo and prod refuse to start with that secret set, and answer every action with 401.
 </Info>
 
 ## Members: WorkOS, with a second factor

@@ -6,7 +6,7 @@ description: "Which data is protected, how it is encrypted, and how reads are lo
 Pollen handles two kinds of data that it guards more closely than anything else: the donor's sharing fields on a grant, and the verified identity of a person acting for a nonprofit. That is **protected data**. Two rules always go together for it: every read is recorded, and the stored value is ciphertext under a key only the app holds. You will meet both rules the first time you write a query that touches one of these columns.
 
 <Info>
-  The schema in the pollen repo is still empty, so none of the protected columns, read functions or tests below exist yet. This page describes the design that ADR 0012 and ADR 0014 commit to.
+  The schema in the pollen repo has only `sponsors` and `action_log` so far, and neither holds protected data. So none of the protected columns, read functions, access log or tests below exist yet. This page describes the design that ADR 0012 and ADR 0014 commit to.
 </Info>
 
 ## What counts as protected

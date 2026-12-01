@@ -23,7 +23,7 @@ So the word "ontology" is retired. Instead:
 Only the engine checks moves between lifecycle states, never a database trigger.
 
 <Note>
-  The app is early. On `main` the schema declares no tables yet, and the only migration is an empty starting one. The rules below already hold: tests check them on every push.
+  **What exists today.** The schema declares two tables. `sponsors` holds a sponsor's name, its rail (`pull` or `push`) and when it was added; a sponsor has no lifecycle yet. `action_log` holds every action asked for (see [Audit log](/engineering/security/audit-log)). There are five migrations, `0000` to `0004`. No table holds money yet, so the cents rule below is checked by a test but has nothing to bite on.
 </Note>
 
 ## Migrations
@@ -34,27 +34,41 @@ You change the schema in TypeScript, then run `npx drizzle-kit generate` to writ
 - Generated migrations are never edited by hand. A backfill is a `--custom` migration.
 - CI fails if `drizzle-kit generate` would write a new file, so the schema and migrations can't drift apart.
 - Tests build their database by running the real migrations against Postgres.
-- Migrations run only as Render's pre-deploy command, connected as the role that owns the tables. The app itself connects as an app role that owns none.
+- Grants, forcing row-level security and the action log's append-only trigger are custom migrations beside the generated ones (`0002` and `0004`).
+- Migrations run only as Render's pre-deploy command (`src/database/migrate.ts`), connected as the role that owns the tables. The app itself connects as an app role that owns none. The migrations grant everything to `pollen_app`, a role that can't log in, and the pre-deploy command then makes `DATABASE_URL`'s user a member of it, because PlanetScale names each branch's login role differently.
 
 ## Words and money
 
 Code uses glossary words. A test will fail if a table, column, lifecycle state or action name uses a word the glossary lists under *Avoid*, such as `payout` or `disbursement`. So you name a table `payments`, never `payouts`.
 
-Money is integer cents in a `bigint` column (Drizzle `mode: 'number'`), USD only. A $525.00 payment is `52500`.
+Money is integer cents in a `bigint` column (Drizzle `mode: 'number'`), USD only. A $525.00 payment is `52500`. `test/schema.test.ts` fails on any `numeric`, `real` or `double` column, and on a cents column that isn't `bigint`.
+
+## Generated columns under row-level security
+
+One trap is already in the schema. A sponsor's name is unique ignoring case, so `addSponsor` looks it up by `lower(name)`. Under row-level security Postgres won't run `lower()` inside an index scan, because it isn't leakproof, so the lookup would scan the whole table. The fix is a generated column with its own unique index:
+
+```ts
+nameKey: text("name_key")
+  .notNull()
+  .generatedAlwaysAs(sql`lower(name)`),
+```
+
+The index test explains every query's plan as the app role, so it catches this kind of miss.
 
 ## How the logs and separation relate
 
 Two other decisions shape every table you add:
 
-- **The audit log** is two append-only tables: the action log for changes and the access log for reads of protected data. The database rejects UPDATE and DELETE on both. See [Audit log](/engineering/security/audit-log).
-- **Separating parties** happens only in Postgres row-level security. Each table declares its owner once in the Drizzle schema (a sponsor, a nonprofit, both for shared rows like grants and payments, or Pollen-wide), and the policies are generated from that into the migrations. See [Separating parties](/engineering/security/separating-parties).
+- **The audit log** is two append-only tables: the action log for changes and the access log for reads of protected data. The action log exists, and the database rejects UPDATE, DELETE and TRUNCATE on it; the access log is still to come. See [Audit log](/engineering/security/audit-log).
+- **Separating parties** happens only in Postgres row-level security. Each table declares its owner once in the Drizzle schema with `ownedBy` (a sponsor, a nonprofit, both for shared rows like grants and payments, or Pollen-wide), and drizzle-kit generates the policies from that into the migrations. `sponsors` is owned by the sponsor in its `id` column; `action_log` is Pollen-only for now. See [Separating parties](/engineering/security/separating-parties).
 
 ## What this means for your work
 
 - Change the schema, run `npx drizzle-kit generate`, and commit the migration with it. Never edit a generated migration.
 - Get row types from Drizzle. Don't write type files by hand.
 - Name things with glossary words. Check the glossary before you name a table or column.
-- Declare every new table's owner, and index every column an action filters on.
+- Declare every new table's owner with `ownedBy`, and add the table's `FORCE ROW LEVEL SECURITY` line in a custom migration. drizzle-kit can't write it, and a test fails without it.
+- Index every column an action or read filters on, and don't wrap an indexed column in a function such as `lower()`: use a generated column instead.
 - Store money as integer cents.
 
 ## The full detail

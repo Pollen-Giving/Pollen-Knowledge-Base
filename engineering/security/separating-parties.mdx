@@ -5,13 +5,21 @@ description: "How the database alone keeps one party's data from another."
 
 Many sponsors and nonprofits share one Pollen database. One sponsor must never see another sponsor's grants, and a sponsor must never see a nonprofit's external account. In Pollen, only Postgres enforces that, through row-level security. Application code never filters rows by party, so you will never write "where sponsor = …" yourself. The database itself is also locked down: it is reached only through a private link, and the app connects as its own role.
 
-<Info>
-  The connection rules are built: the private link, TLS checks and the app-role check at start. Row-level security is not yet, because the schema has no tables.
-</Info>
+<Note>
+  **What exists today.** All of this page is built for the two tables so far: `sponsors`, owned by the sponsor, and `action_log`, Pollen-only. Sponsors can't sign in yet (POL-69), so in a deployed app the only asker is a stubbed operator, who asks as Pollen. Tests ask as sponsors to prove the separation. No nonprofit-owned or shared table exists yet, and there are no cross-sponsor functions.
+</Note>
 
 ## One rule in one place
 
 Tributary, the earlier codebase whose patterns Pollen rebuilds, filtered rows in application code. A forgotten filter there would leak another sponsor's data, and nothing in the database would stop it. Adding hand-written RLS on top would have put the same rule in two places that drift apart. So each table declares its owner once in the Drizzle schema, and the RLS policies are generated from that into the checked-in migrations.
+
+The declaration is one line in the table's config, with `ownedBy` from `src/database/owners.ts`. For `sponsors`, a sponsor owns the row whose `id` is its own:
+
+```ts
+...ownedBy({ kind: "sponsor", sponsor: t.id }),
+```
+
+From that, drizzle-kit writes two policies: `asked_by_pollen`, which every table gets, and `asked_by_sponsor`, which matches the sponsor in the owning column. A custom migration then forces RLS on each table, so even the tables' owner obeys it.
 
 Every table has one of four owners:
 
@@ -20,15 +28,15 @@ Every table has one of four owners:
 - **Shared** by a grant's sponsor and its nonprofit, such as grants and payments.
 - **Pollen-wide**, such as organization records and rules versions.
 
-Operators are a third kind of asker that the policies allow. Separation is not permissions: whether a member may approve a batch is checked in the action, not by RLS.
+Pollen staff and scheduled jobs are a third kind of asker that the policies allow: they ask as Pollen and see everything. Separation is not permissions: whether a member may approve a batch is checked in the action, not by RLS.
 
 ## Telling the database who is asking
 
-At the start of every transaction the engine sets `pollen.scope` with `set_config('pollen.scope', …, true)`. The `true` makes it last only for that transaction. When no one is asking, the scope is empty, and an empty or missing scope sees no rows, never everything.
+At the start of every transaction the engine sets `pollen.scope` with `set_config('pollen.scope', …, true)` (`src/database/scope.ts`). The `true` makes it last only for that transaction. The value is `pollen`, `sponsor:<id>` or `nonprofit:<id>`. When no one is asking, the scope is empty, and an empty or missing scope sees no rows, never everything. Actions ask as their actor; reads run in a read-only transaction as whoever asked over HTTP.
 
 This matters because PlanetScale's pooler hands one server connection to many clients. In a probe (POL-43), one stray session-level `SET` let 20 of 120 transactions see another sponsor's rows. Transaction-local settings never leaked.
 
-If a person asks for another party's row, they get "no such …", which doesn't reveal that it exists.
+If a person asks for another party's row, they get "no such …", which doesn't reveal that it exists. `GET /reads/sponsor` for another sponsor's id answers 404 `no_such_sponsor`, exactly as for an id that doesn't exist.
 
 ## Locking down the database itself
 
@@ -37,7 +45,7 @@ If a person asks for another party's row, they get "no such …", which doesn't 
     PlanetScale accepts connections only from private IP ranges. The app reaches it through a Render Private Link, so a leaked connection string is useless from the internet. Your laptop can't connect either.
   </Step>
   <Step title="As the app role, never `postgres`">
-    The app connects as its own role (`DATABASE_URL`). That role is not a superuser, has no `BYPASSRLS` and owns no tables. In a deployed environment, the API and worker check this at start and refuse to run otherwise (`src/start.ts`).
+    The app connects as its own role (`DATABASE_URL`). That role is not a superuser, has no `BYPASSRLS` and owns no tables. Its grants come from membership in `pollen_app`, a role that can't log in. In a deployed environment, the API and worker check all of this at start and refuse to run otherwise (`src/start.ts`).
   </Step>
   <Step title="Migrations as a separate role">
     Migrations run from Render's pre-deploy command as the role that owns the tables (`MIGRATION_DATABASE_URL`), not from CI.
@@ -53,14 +61,15 @@ If a person asks for another party's row, they get "no such …", which doesn't 
 - Don't expect to query production from your laptop.
 
 <Info>
-  Not written down yet: how a person queries production. ADR 0015 says that until it is settled, the only way in is a temporary IP rule added in the PlanetScale dashboard and removed afterwards. Options are compared in research under consideration (`docs/research/production-access.md` on the `research/production-access` branch), not a decision.
+  Not built yet: a recorded way for a person to query production (POL-83, `requestProductionAccess`). Until then, the break-glass steps in `docs/runbook.md` add your IP to PlanetScale's one IP rule, query with read-only `pscale` credentials, and put the rule back. That rule covers every role, so keep the window short. See [Incidents](/engineering/practices/incidents).
 </Info>
 
 ## The full detail
 
 - [ADR 0007: the database alone separates parties](/reference/decisions/0007-the-database-alone-separates-parties): the four owners, cross-sponsor functions, scope setting, and the four tests that keep it honest.
+- `test/security/` in the pollen repo: the isolation, scope and session-setting tests. See [Testing](/engineering/practices/testing).
 - [ADR 0015: the database is reached only through a private link](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): options considered, TLS naming, latency, and why a restore needs a new link.
 - [Engineering rules](/reference/engineering/agents): the stack table, including the hosting and app-role rule.
 - [Glossary: Parties](/reference/glossary/parties): sponsor, nonprofit, member and operator.
-- `docs/runbook.md` in the pollen repo: restoring the database onto a new Private Link.
+- `docs/runbook.md` in the pollen repo: restoring the database onto a new Private Link, and break-glass access.
 - [PlanetScale](/engineering/partners/planetscale) and [Render](/engineering/partners/render): the partner pages.

@@ -5,9 +5,9 @@ description: "The two append-only logs and what they record."
 
 Pollen must be able to show an auditor, or a sponsor's compliance team, everything that happened to their data: every change and every look at protected data. That record is the **audit log**. It is not one table but two append-only logs read together as one timeline: the **action log** for changes and the **access log** for reads. Nothing in either is ever edited or deleted.
 
-<Info>
-  Neither log exists yet. The schema in the pollen repo is still empty, so this page describes the design in ADR 0005.
-</Info>
+<Note>
+  **What exists today.** The action log is built: the `action_log` table in `src/database/schema.ts`, written by the engine for every action, done or refused. The access log and the audit log view are not built yet, because nothing reads protected data so far. Until the logs ticket stamps entries with their parties, the action log is Pollen-only: sponsors and nonprofits can't read any of it.
+</Note>
 
 ## Two logs, one view
 
@@ -18,6 +18,8 @@ Pollen must be able to show an auditor, or a sponsor's compliance team, everythi
 | Never holds | Personal data (only ids of the rows that hold it) | The values that were read |
 
 A database view joins the two into the audit log. There is no third table.
+
+An action log entry, as the engine writes it, has the action's name, the idempotency key, the actor (for example `{"kind":"operator","id":"stub-operator"}`), the params as checked, the outcome (`done` or `refused`), the reasons (each a code and a sentence), the edits with each table by name, the answer, and when it was asked for. Params that didn't fit the action's schema are stored as null, so a bad request can't put arbitrary data in the log.
 
 Reads are not actions. Making every page view an action would push every read through the serializable engine and stretch "action" to cover things that change nothing. Two tables also let the read path hold only `INSERT` on the access log, so a bug there can't write a row that looks like a release.
 
@@ -37,7 +39,9 @@ A query that returns protected data writes its access entry in the same transact
 
 ## Append-only, enforced by the database
 
-The app role has only `INSERT` and `SELECT` on both logs. A trigger rejects `UPDATE` and `DELETE` from any role, and a CI test tries both as the app role and expects failure. There is no hash chain. Every entry is stamped with the parties whose data it concerns, so a sponsor or nonprofit can read the audit log about its own data and nothing else.
+The app role has only `INSERT` and `SELECT` on both logs. A trigger rejects `UPDATE` and `DELETE` from any role, and a CI test tries both as the app role and expects failure. There is no hash chain. Every entry is to be stamped with the parties whose data it concerns, so a sponsor or nonprofit can read the audit log about its own data and nothing else.
+
+For the action log this is built. Migration `0002` grants `pollen_app` only `SELECT` and `INSERT` on `action_log`, and triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` from every role, the tables' owner included. `test/action-log.test.ts` tries each and expects the refusal.
 
 ## What this means for your work
 

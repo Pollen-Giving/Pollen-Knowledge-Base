@@ -22,11 +22,13 @@ Pollen relies on outside companies to do what it can't do itself: hold bank acco
 | Render | Runs the API and the worker | Decided (ADR 0015) | [Render](/engineering/partners/render) |
 | PlanetScale | Postgres in AWS `us-east-1` | Decided (ADR 0015) | [PlanetScale](/engineering/partners/planetscale) |
 | Better Stack | Checks `/health` every minute and pages people | In use (`docs/runbook.md`) | [Incidents](/engineering/practices/incidents) |
-| respond.io | Sends Pollen's email: the `email` provider interface, including sign-in codes and invitations from WorkOS | In use | None yet |
+| Resend | Sends Pollen's email: the `email` provider interface, including sign-in codes and invitations from WorkOS | In use on the demo | None yet |
+| Lob | Prints and posts mailed codes to a nonprofit's address on record: the `mail` provider interface | Under evaluation | None yet |
+| Plaid Monitor | Screens nonprofits and the people acting for them against sanctions lists: the `sanctions` provider interface | Planned; no ADR yet | None yet |
 | Greptile | Reviews every pull request on the pollen repo and posts its findings | In use | [Code review](/engineering/practices/code-review#how-we-use-greptile) |
 
 <Info>
-  Not written down yet: which providers will do print-and-mail (mailed codes) and sanctions screening. The interfaces exist in `src/environment.ts`, but no ADR names a provider for them.
+  Not written down yet: an ADR recording Resend, Lob and Plaid Monitor, and which bank-data provider reads account ownership and history. Their interfaces exist in `src/environment.ts`, but no adapter does yet.
 </Info>
 
 ## How Pollen talks to a provider

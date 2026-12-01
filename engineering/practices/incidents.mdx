@@ -49,7 +49,7 @@ Staging and demo work the same way, with their own links.
 ## Other levers
 
 - **Roll back** by deploying an earlier green commit through **deploy-production**. A migration that already ran stays in place. See [Deploys](/engineering/practices/deploys).
-- **Querying prod by hand** isn't settled. Until it is, the only way in is a temporary IP rule added in the PlanetScale dashboard and removed afterwards ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). `docs/research/production-access.md` on the `research/production-access` branch looks at recorded access paths. It is research, not a decision.
+- **Querying prod by hand** goes through the break-glass steps in `docs/runbook.md`, until a recorded way in is built (POL-83, `requestProductionAccess`). PlanetScale has one IP rule, which normally allows only private ranges ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). You add your own IP to it with `pscale database ip-restriction update`, saying who, why and when in its description. Then you query with `pscale sql` or `pscale shell`, whose ephemeral credentials are read-only unless you ask for more. Then you put the rule back to private ranges only, check that `pscale sql` is refused again, and note what you ran and why where the team will see it. The rule covers every role, so the database is open to your IP for as long as it stays there.
 
 ## Who's in charge
 
@@ -65,12 +65,12 @@ Arjun owns everything to do with incidents: leading the response while it happen
 - Acknowledge a page quickly. After 10 minutes the whole team is called.
 - Follow `docs/runbook.md` step by step for a restore. Don't improvise around the Private Link.
 - Never write personal data into a log while you investigate. Personal data never appears in any log, the action log included.
-- Remove any temporary PlanetScale IP rule as soon as you are done with it.
+- Take your IP out of PlanetScale's IP rule as soon as you are done, and check that `pscale sql` is refused again.
 
 ## The full detail
 
-- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the Private Link, restores landing on a new host, and the only way to query prod today.
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the Private Link, restores landing on a new host, and the IP rule that break-glass opens.
 - [Glossary: Seeing anything](/reference/glossary/seeing-anything): what counts as personal data and protected data.
 - [Deploys](/engineering/practices/deploys): rolling back and how migrations run.
 - [PlanetScale](/engineering/partners/planetscale) and [Render](/engineering/partners/render): the hosting providers.
-- `docs/runbook.md` in the pollen repo: the exact paging setup and restore steps.
+- `docs/runbook.md` in the pollen repo: the exact paging setup, restore steps and break-glass commands.

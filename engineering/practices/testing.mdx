@@ -12,8 +12,25 @@ Much of Pollen's safety lives in the database itself, so a mock would test nothi
 Locally, Postgres runs in Docker from `compose.yaml` (the `postgres:17` image on port `54329`, so it keeps clear of any other local Postgres). In CI, the same image runs as a service container. Tests reach either one through `DATABASE_URL`, and fall back to the local Docker one when it is unset.
 
 <Note>
-  Many tests the ADRs describe, such as the row-level security and protected data tests, belong to parts of Pollen that are designed but not built yet. Today the suite covers the platform: the database connection, migrations, the Docker image, the deploy script and `/health`.
+  **What exists today.** The suite covers the platform, the action engine, the first action and read over HTTP, the action log, the app role, the schema rules and party separation. The protected data and access log tests, and the leak sweep across every read route, are still to come with the parts they test.
 </Note>
+
+## Tests that prove the rules
+
+Each rule in an ADR comes over as a test. A few worth reading in your first week:
+
+| Test | What it proves |
+| --- | --- |
+| `test/engine.test.ts` | Rows and the log entry commit together, a refusal writes no rows, a repeat key returns the stored answer, `preview()` writes nothing, and a conflict reruns at most three times. It uses test-only tables and actions. |
+| `test/security/isolation.test.ts` | Every table declares its owner and the live policies match. For every table, a fixture writes rows for two sponsors and each sees only its own. |
+| `test/security/asking.test.ts` | The engine opens every transaction by setting `pollen.scope` for that transaction only, and a read can't write. |
+| `test/security/session-settings.test.ts` | No file sets a `pollen.` setting for a whole session. |
+| `test/action-log.test.ts` | No role, the owner included, can update, delete or truncate the action log. |
+| `test/schema.test.ts` | Money is `bigint` cents, and every query an action or read runs is served by an index, explained as the app role. |
+
+## Saying who you act as
+
+Every query a test runs must say who is asking. `test/support/database.ts` wraps the app's connection so that a query outside `database.as(scope, …)` or the engine throws, so a test can't pass by seeing no rows because it forgot. Tests connect as a role that owns no tables, and migrate as an owner that isn't a superuser, so forced row-level security applies as it does on PlanetScale.
 
 ## What one check runs
 
@@ -39,6 +56,8 @@ CI runs the same steps in the `ci` workflow on every pull request and every push
 - Install Node 24 (`.nvmrc`) and Docker, then run `npm install` so the hook is in place.
 - Run `npm run check` before you open a pull request. A red `ci` run blocks staging and prod deploys.
 - Write tests that touch the database against real Postgres. Don't mock it.
+- Say who each query acts as, with `database.as(scope, …)` or through the engine.
+- When you add a table, add its fixture to `test/security/isolation.test.ts`.
 - When you change the schema, generate and commit the migration with `drizzle-kit`. Never edit a migration by hand.
 - Write TypeScript only. If a tool truly needs a JavaScript file, add it to the guard's list with its reason.
 
@@ -47,5 +66,5 @@ CI runs the same steps in the `ci` workflow on every pull request and every push
 - [Engineering rules](/reference/engineering/agents): the stack table, including the test and type-checking rules.
 - [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer): migrations, generated docs and the staleness and naming tests.
 - [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): the four tests that keep party separation honest, and why tests must say who they act as.
-- [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read): the security tests planned for `test/security/`.
+- [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read): the protected data tests still to come in `test/security/`.
 - `README.md` and `compose.yaml` in the pollen repo: local setup and the test database.
