@@ -26,6 +26,10 @@ _Avoid_: Portal, web app, UI (as a defined term)
 The actions and reads Pollen promises to outside systems, under stable names and a version. Changing one in a way that breaks a caller needs a new version and notice. Everything not in it is internal.
 _Avoid_: External API, integration API, v1 (as a name for the whole)
 
+**Breaking change**:
+A change to the public API after which a caller written for it could fail or be misled: something removed, renamed, required, narrowed or given a new meaning. It ships only in a new version. Adding something a caller can ignore is not a breaking change.
+_Avoid_: Major change, incompatible change
+
 **Action**:
 A named change that someone (a person, a provider's answer, or a scheduled job) asks for. It is the only way anything in Pollen changes, and it either happens whole or not at all.
 _Avoid_: Command, mutation, operation

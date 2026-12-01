@@ -1,0 +1,23 @@
+---
+title: "0021: The public API is versioned by path, and breaks only in a new version"
+---
+
+<Note>
+  Synced from [`docs/adr/0021-the-public-api-is-versioned-by-path-and-breaks-only-in-a-new-version.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0021-the-public-api-is-versioned-by-path-and-breaks-only-in-a-new-version.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+The public API is a promise to sponsors' systems ([ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine)), so we have to say what may change under them and how they hear about it. Tributary served `/v1/` but had no rule for what a change to it could do. We version by path only: `/v1/` stays compatible for its whole life, and a change that would break a caller ships as `/v2/` beside it. With a handful of sponsors we talk to directly, avoiding breaking changes is cheaper than a compatibility layer for every change.
+
+## Considered options
+
+- **Dated versions per request** (Stripe-style, a `Pollen-Version` header with each sponsor pinned to a date). Small changes ship without disturbing anyone, but every change needs code that translates old requests and answers, forever.
+- **Path and dated versions together.** The most flexible, and the most to build and explain.
+- **Path only, breaking changes only in a new path (chosen).**
+
+## Consequences
+
+- **Breaking changes**, which need a new version: removing or renaming a public action, read or field; adding a required param; accepting fewer values than before (a narrower type, a shorter enum, a tighter limit on a value); changing a field's type or meaning; changing what an action writes or when it refuses.
+- **Not breaking**, which ships in the current version: a new action or read, a new optional param, a new field in an answer, a new value in a response enum, a new refusal code. The docs say from the start that clients must ignore fields they don't know and treat unknown enum values and refusal codes as something new.
+- **A new major version needs an ADR**, saying what breaks and why it can't be done compatibly.
+- **An old version lives at least 12 months after its replacement ships.** Its responses carry the `Deprecation` and `Sunset` headers. The changelog says so on the first day, and each sponsor's admins are emailed then, and again at 90 and 30 days. After its sunset, the old version answers `410 Gone` with a link to the migration guide. A stricter rate limit isn't a contract change, but gets the same notice.
+- **CI holds the promise.** Each version's public OpenAPI document is committed as a snapshot (`docs/api/v1.json`). CI regenerates it and compares the two using the rules above. A non-breaking difference passes once the snapshot is regenerated in the same commit, so every public change shows up in review. A breaking difference fails unless it lands in a new version's snapshot.
