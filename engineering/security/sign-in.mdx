@@ -1,8 +1,51 @@
 ---
 title: "Sign-in"
-description: "Customers through WorkOS, staff through Google and a passkey."
+description: "Members through WorkOS, operators through Google and a passkey, and sponsors' systems through Pollen-issued API keys."
 ---
 
-**Sources of truth:** [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)
+Three kinds of actor sign in to Pollen, and each comes in a different way. Sponsor and nonprofit members sign in through WorkOS. Pollen staff (operators) sign in with Google and then a passkey registered with Pollen, on a separate admin host. A sponsor's own system presents an API key that Pollen issued. Keeping these paths apart means a flaw in one can't hand out a session on another.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+<Info>
+  None of this is built yet. `signIn` is named as a provider interface in `src/environment.ts`, and the API today serves only `/health`.
+</Info>
+
+## Members: WorkOS, with a second factor
+
+Members sign in through WorkOS AuthKit. There are no passwords. The first factor is an email code, Google or Microsoft, or a passkey. The second is a passkey, an authenticator app (TOTP), or SMS. A passkey counts as both factors. Pollen builds its own sign-in screens on WorkOS's APIs, because hosted AuthKit offers only TOTP.
+
+WorkOS was chosen because national donor-advised funds will want SAML, and WorkOS gives each sponsor SAML and an Admin Portal its IT team can set up. WorkOS's own emails are turned off: sign-in codes reach Pollen as events and go out through the outbox.
+
+Some actions ask for a fresh second factor, called **step-up**: changing the external account, adding or removing a member or changing a role, approving a batch, and resetting someone else's factors. The engine refuses such an action unless the session's last step-up is under 5 minutes old.
+
+## Operators: Google, then a Pollen passkey
+
+Operators never touch WorkOS. Google sign-in accepts only Pollen's Workspace domain, and the server checks it. The operator then signs in with a passkey registered with Pollen, and again for every money action and factor reset they approve or carry out. Each operator registers two passkeys. Taking over an operator's Google account is not enough to get in.
+
+## Sponsors' systems: API keys
+
+A sponsor's system acts as an **API client** for exactly one sponsor, with one role: `grants` or `viewer`, never admin. It sends a Pollen-issued key as `Authorization: Bearer`. Pollen stores only the key's SHA-256 and last four characters, so nothing outside Pollen sits in the request path. A stolen key still can't move money alone: releasing a batch always needs a person's approval.
+
+| | Members | Operators | API clients |
+| --- | --- | --- | --- |
+| Signs in with | WorkOS (code, Google, Microsoft, passkey) | Google Workspace, then a Pollen passkey | API key |
+| Second factor | Passkey, TOTP or SMS | Pollen passkey | None; a key may carry an IP allowlist |
+
+## Sessions and the audit log
+
+Pollen issues its own session cookie, on separate hosts for members and operators, and checks it against its session table on every request. Removing a member takes effect at once, whatever WorkOS caches. A successful sign-in is an action. Failed sign-ins and factor changes arrive from WorkOS through the inbox, stripped to the event id, type, WorkOS user id, outcome and time. Issuing and revoking an API key are actions too.
+
+## What this means for your work
+
+- If your action changes an external account, membership or roles, or approves a batch, declare that it needs step-up.
+- Never trust a WorkOS token to say whether MFA happened. Each step-up is Pollen's own action.
+- Never store a WorkOS event's email, IP address or user agent. Save only the fields listed above.
+- Treat an API client like a person in every "who may run it" check. Row-level security applies to it the same way.
+- Production refuses `pollen_test_` keys and the sandbox refuses `pollen_live_` keys. Use test keys outside production.
+
+## The full detail
+
+- [ADR 0016: members through WorkOS, staff through Google and a passkey](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): factors, step-up, SAML, factor resets, sessions and email.
+- [ADR 0018: sponsors' systems use Pollen-issued API keys](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys): key format, issuing, rotation and revocation.
+- [ADR 0009: two-person actions go through one approval](/reference/decisions/0009-two-person-actions-go-through-one-approval): how a `grants` key and a reset get their second person.
+- [Glossary: Parties](/reference/glossary#parties) and [Changing anything](/reference/glossary#changing-anything): member, operator, actor, API client and API key.
+- [WorkOS](/engineering/partners/workos): the partner page.

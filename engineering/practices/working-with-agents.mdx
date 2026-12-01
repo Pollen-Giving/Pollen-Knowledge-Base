@@ -3,6 +3,59 @@ title: "Working with agents"
 description: "How we use coding agents, and where their instructions live."
 ---
 
-**Sources of truth:** [AGENTS.md](/reference/engineering/agents)
+Pollen builds with coding agents alongside people. An agent reads the same rules you do, works from the same Linear issues, and lands its changes through the same pull requests. What makes this work is that the instructions an agent follows are short files in the repo, so you can read exactly what it was told.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Where an agent's instructions live
+
+In the pollen repo:
+
+| File                           | What it tells an agent                                                                                          |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `AGENTS.md`                    | The stack (one tool per concern), the pull request rule, and pointers to the three files below                  |
+| `CLAUDE.md`                    | Only `@AGENTS.md`, so Claude Code reads the same guide as every other agent                                      |
+| `docs/agents/issue-tracker.md` | How to create, read, label and close Linear issues through the Linear MCP tools                                 |
+| `docs/agents/triage-labels.md` | Which Linear label stands for each triage role the skills speak of                                              |
+| `docs/agents/domain.md`        | Read `GLOSSARY.md` and the relevant ADRs before exploring, use the glossary's words, and flag ADR conflicts     |
+
+The glossary and the ADRs are the domain docs. An agent reads them before it touches an area, for the same reason you should: they hold the words and the hard-to-reverse decisions.
+
+All of these files are synced into this handbook under **Reference**, so you can read them here. The handbook has its own `AGENTS.md` too, for agents that edit the handbook. It says that pages under `reference/` are synced from pollen and must never be edited here. The site's assistant follows `.mintlify/Assistant.md`, which tells it to trust the reference pages over handbook pages and never guess at a rule.
+
+## How agents fit the workflow
+
+```mermaid
+flowchart LR
+  A[Issue in Linear] --> B{Fully specified?}
+  B -- yes --> C[ready-for-agent]
+  B -- needs a person --> D[ready-for-human]
+  C --> E[Agent works it]
+  E --> F[Pull request]
+  F --> G[One approval]
+  G --> H["main, with Fixes POL-n"]
+```
+
+The `ready-for-agent` label means an issue is fully specified and ready for an agent working unattended. `ready-for-human` means a person must build it. Either way the change goes through a pull request with one approval, and the commit that finishes the issue says `Fixes POL-n`.
+
+Agents keep issues readable for people. Long agent detail, such as plans, file lists or reproduction logs, goes in a collapsible section at the end of the issue description, opened with `+++ Agent notes` and closed with `+++`.
+
+<Info>
+  Not written down yet: which agents and tools the team uses beyond Claude Code and the Linear MCP tools, and any rule on reviewing an agent's pull request differently from a person's.
+</Info>
+
+## What this means for your work
+
+- Read `AGENTS.md` yourself. It is the shortest complete statement of how Pollen is built.
+- Only label an issue `ready-for-agent` when it is fully specified. Otherwise use `needs-info` or `ready-for-human`.
+- An agent's pull request needs the same one approval as anyone's before it reaches `main`.
+- To change a rule an agent follows, change its file in pollen through a pull request. Never edit the copy under `reference/` in the handbook: the next sync overwrites it and a check fails the commit.
+- When an agent uses a word the glossary lists under _Avoid_, correct it. The glossary is the agent's vocabulary as well as yours.
+
+## The full detail
+
+- [Engineering rules](/reference/engineering/agents): the synced `AGENTS.md`.
+- [Issue tracker](/reference/engineering/issue-tracker): every Linear convention agents follow, including the wayfinding operations.
+- [Triage labels](/reference/engineering/triage-labels): the five labels.
+- [Domain docs](/reference/engineering/domain): how agents read the glossary and ADRs.
+- [Glossary](/reference/glossary) and [Decisions](/reference/decisions/index): the domain docs themselves.
+- [Keeping it in sync](/handbook/keeping-in-sync): how reference pages follow pollen.
+- [Workflow](/engineering/practices/workflow): the same path from issue to `main`, for people.

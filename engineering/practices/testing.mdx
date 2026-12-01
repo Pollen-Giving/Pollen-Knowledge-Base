@@ -3,6 +3,49 @@ title: "Testing"
 description: "How and why we test against real Postgres."
 ---
 
-**Sources of truth:** [AGENTS.md](/reference/engineering/agents)
+Pollen's tests are its specification: the codebase is built as deep modules behind few seams, and the tests at those seams say what the system must do. They run with Node's own test runner against a real Postgres database, never a mock. One command, `npm run check`, runs everything CI runs, and a hook runs it for you before every push.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Why real Postgres
+
+Much of Pollen's safety lives in the database itself, so a mock would test nothing that matters. For example, [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) makes row-level security the only thing that keeps one party from seeing another's data. Real Postgres in every test exercises that rule. [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs) has a CI test that tries to update and delete log rows as the app role and expects both to fail. Neither check means anything against a fake database.
+
+Locally, Postgres runs in Docker from `compose.yaml` (the `postgres:17` image on port `54329`, so it keeps clear of any other local Postgres). In CI, the same image runs as a service container. Tests reach either one through `DATABASE_URL`, and fall back to the local Docker one when it is unset.
+
+<Note>
+  Many tests the ADRs describe, such as the row-level security and protected data tests, belong to parts of Pollen that are designed but not built yet. Today the suite covers the platform: the database connection, migrations, the Docker image, the deploy script and `/health`.
+</Note>
+
+## What one check runs
+
+`npm run check` does four things, in order:
+
+1. Starts the test Postgres (`npm run db:up`).
+2. Checks formatting with Prettier.
+3. Type-checks with strict `tsc`.
+4. Runs every `test/**/*.test.ts` file with `node --test`.
+
+The tests also build the Docker image, and check that `drizzle-kit` would generate no new migration from the schema. So a schema change without its migration fails.
+
+CI runs the same steps in the `ci` workflow on every pull request and every push to `main`. A separate `gitleaks` workflow scans the full git history for committed secrets.
+
+## Two guards
+
+**The pre-push hook.** `.githooks/pre-push` runs `npm run check` before anything leaves your machine. `npm install` installs it, by pointing git's `core.hooksPath` at `.githooks`.
+
+**The no-JavaScript guard.** Pollen is TypeScript everywhere, run by Node 24's type stripping with no build step. `test/guards/no-javascript.test.ts` fails the build on any `.js`, `.mjs`, `.cjs` or `.jsx` file in the repo, tracked or not yet added. A file can be allowed only by listing it in that test with a reason. Today the list is empty.
+
+## What this means for your work
+
+- Install Node 24 (`.nvmrc`) and Docker, then run `npm install` so the hook is in place.
+- Run `npm run check` before you open a pull request. A red `ci` run blocks staging and prod deploys.
+- Write tests that touch the database against real Postgres. Don't mock it.
+- When you change the schema, generate and commit the migration with `drizzle-kit`. Never edit a migration by hand.
+- Write TypeScript only. If a tool truly needs a JavaScript file, add it to the guard's list with its reason.
+
+## The full detail
+
+- [Engineering rules](/reference/engineering/agents): the stack table, including the test and type-checking rules.
+- [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer): migrations, generated docs and the staleness and naming tests.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): the four tests that keep party separation honest, and why tests must say who they act as.
+- [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read): the security tests planned for `test/security/`.
+- `README.md` and `compose.yaml` in the pollen repo: local setup and the test database.

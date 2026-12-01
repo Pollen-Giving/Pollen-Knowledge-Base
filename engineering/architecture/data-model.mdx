@@ -3,6 +3,65 @@ title: "Data model"
 description: "Drizzle as the model, and how the schema maps to the domain."
 ---
 
-**Sources of truth:** [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer)
+Pollen's model of the world is its Drizzle schema, written in TypeScript in `src/database/schema.ts`. It is the only description of what is stored. There is no separate modelling language and no code generator on top of it. This page explains how that schema, the migrations, and the words of the domain fit together.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Drizzle is the model
+
+Tributary, Pollen's earlier codebase, described its world in its own "ontology" language and generated SQL from it, with migrations kept by hand. Pollen dropped that. Drizzle already describes what is stored, and does it with real Postgres types, indexes, check constraints, row-level security policies, generated migrations and inferred TypeScript types. A second language would have to learn every Postgres feature first.
+
+So the word "ontology" is retired. Instead:
+
+| You want | Where it lives |
+| --- | --- |
+| What a table or column stores | The Drizzle schema, with comments on columns |
+| What an object *is* | The [glossary](/reference/glossary) |
+| How an action changes things | The action's `doc`, next to it in TypeScript |
+| TypeScript types for rows | Inferred from Drizzle (`$inferSelect`, `$inferInsert`) |
+| Validation of action params | Zod schemas built from the columns by drizzle-zod |
+| A lifecycle (state machine) | Plain TypeScript; states stored as `text` with a `CHECK` |
+
+Only the engine checks moves between lifecycle states, never a database trigger.
+
+<Note>
+  The app is early. On `main` the schema declares no tables yet, and the only migration is an empty starting one. The rules below already hold: tests check them on every push.
+</Note>
+
+## Migrations
+
+You change the schema in TypeScript, then run `npx drizzle-kit generate` to write the SQL migration, and commit both. The migrations are the SQL; there is no `schema.sql` and no ER diagram.
+
+- `drizzle-kit push` is never used.
+- Generated migrations are never edited by hand. A backfill is a `--custom` migration.
+- CI fails if `drizzle-kit generate` would write a new file, so the schema and migrations can't drift apart.
+- Tests build their database by running the real migrations against Postgres.
+- Migrations run only as Render's pre-deploy command, connected as the role that owns the tables. The app itself connects as an app role that owns none.
+
+## Words and money
+
+Code uses glossary words. A test will fail if a table, column, lifecycle state or action name uses a word the glossary lists under *Avoid*, such as `payout` or `disbursement`. So you name a table `payments`, never `payouts`.
+
+Money is integer cents in a `bigint` column (Drizzle `mode: 'number'`), USD only. A $525.00 payment is `52500`.
+
+## How the logs and separation relate
+
+Two other decisions shape every table you add:
+
+- **The audit log** is two append-only tables: the action log for changes and the access log for reads of protected data. The database rejects UPDATE and DELETE on both. See [Audit log](/engineering/security/audit-log).
+- **Separating parties** happens only in Postgres row-level security. Each table declares its owner once in the Drizzle schema (a sponsor, a nonprofit, both for shared rows like grants and payments, or Pollen-wide), and the policies are generated from that into the migrations. See [Separating parties](/engineering/security/separating-parties).
+
+## What this means for your work
+
+- Change the schema, run `npx drizzle-kit generate`, and commit the migration with it. Never edit a generated migration.
+- Get row types from Drizzle. Don't write type files by hand.
+- Name things with glossary words. Check the glossary before you name a table or column.
+- Declare every new table's owner, and index every column an action filters on.
+- Store money as integer cents.
+
+## The full detail
+
+- [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer): why Drizzle is the model, and the migration rules.
+- [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs): the action log and the access log.
+- [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): row-level security, the four owners, and the tests that keep it honest.
+- [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read): how protected columns are read.
+- [Glossary](/reference/glossary): what each object is, and the words to avoid.
+- [Engineering rules](/reference/engineering/agents): the stack, including how money is stored.

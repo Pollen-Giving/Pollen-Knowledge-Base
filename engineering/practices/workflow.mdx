@@ -3,6 +3,64 @@ title: "Workflow"
 description: "From a Linear issue to a commit on main."
 ---
 
-**Sources of truth:** [AGENTS.md](/reference/engineering/agents)
+Every piece of work at Pollen starts as an issue in Linear and ends as a commit on `main` that closes it. Between the two sits a pull request that someone else approves. Knowing this path tells you where to find work, how to claim it, and how your change reaches staging.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## Where work lives
+
+Issues live in Linear: workspace **Pollen**, team **Pollen** (key `POL`, so issues read `POL-12`), project **Foundation**. GitHub Issues are not used. The `Pollen-Giving/pollen` repo holds code only.
+
+An issue moves through these statuses:
+
+| Status      | Means                                              |
+| ----------- | -------------------------------------------------- |
+| Backlog     | Recorded, not yet planned                          |
+| Todo        | Planned, not started                               |
+| In Progress | Someone is working on it                           |
+| In Review   | Its pull request is waiting for its approval       |
+| Done        | Finished, usually closed by a commit on `main`     |
+| Canceled    | Ruled out                                          |
+
+Five team labels say what an issue needs next. `needs-triage` means a maintainer must evaluate it. `needs-info` means it waits on the person who reported it. `ready-for-agent` means it is fully specified, so a coding agent can take it unattended. `ready-for-human` means a person must build it. `wontfix` means it will not be done.
+
+## From issue to main
+
+<Steps>
+  <Step title="Pick up an issue">
+    Take one in Todo, assign it to yourself and move it to In Progress. Read its comments as well as its description.
+  </Step>
+  <Step title="Make the change and run the checks">
+    `npm run check` runs the same checks as CI. The pre-push hook runs it for you before every push.
+  </Step>
+  <Step title="Open a pull request">
+    Move the issue to In Review while the pull request waits for its one approval.
+  </Step>
+  <Step title="Merge with Fixes POL-n">
+    The commit that finishes the issue says `Fixes POL-n` in its message. Landing it on `main` moves the issue to Done.
+  </Step>
+</Steps>
+
+A `main: pull requests only` ruleset enforces the pull request. Only Arjun may push to `main` directly: the ruleset lets the `main-direct-push` team, which holds only him, bypass it. His commits close issues with `Fixes POL-n` too.
+
+A bare `POL-n` mention in a commit only links the commit to the issue. It does not close it. Use that for partial work.
+
+Once your commit is on `main` and green on both `ci` and `gitleaks`, it deploys to staging by itself. See [Deploys](/engineering/practices/deploys).
+
+<Info>
+  Not written down yet: how branches are named, how pull requests are merged (merge commit, squash or rebase), and who should be asked to approve.
+</Info>
+
+## What this means for your work
+
+- Check Linear for an existing issue before you create one. New issues go in team `POL`, project Foundation.
+- Put `Fixes POL-n` in the commit that finishes an issue, and only in that one.
+- Close ruled-out work as Canceled, with a comment saying why. Close finished work with a comment on the outcome.
+- Adding a dependency or a vendor needs a one-line reason in its commit.
+- Use the glossary's words in issue titles and commit messages, not the words it lists under _Avoid_.
+
+## The full detail
+
+- [Issue tracker](/reference/engineering/issue-tracker): the Linear conventions, statuses, how commits close issues and how agents create and label issues.
+- [Triage labels](/reference/engineering/triage-labels): the five labels and what each means.
+- [Engineering rules](/reference/engineering/agents): the stack, the pull request rule and the deploy rule in one place.
+- [Glossary](/reference/glossary): the words to use and the ones to avoid.
+- [Working with agents](/engineering/practices/working-with-agents): how coding agents fit this same flow.

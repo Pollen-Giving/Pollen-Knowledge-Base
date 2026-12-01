@@ -3,6 +3,68 @@ title: "Render"
 description: "Hosting for the API and worker."
 ---
 
-**Sources of truth:** [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)
+Render runs Pollen's code. Each environment has two services, the API and the worker, built from one Docker image. They run in Render's Virginia region, next to the PlanetScale database in AWS `us-east-1`. You'll touch Render when you deploy, change a setting, or restore the database.
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+## What runs where
+
+Render runs one project, `pollen`, with three environments: `staging`, `demo` and `prod`. Each has the same two services.
+
+| Service | Command | Job |
+| --- | --- | --- |
+| API (`pollen-api-<env>`) | `node src/api/main.ts` | Serves HTTP. Its health check is `/health`. |
+| Worker (`pollen-worker-<env>`) | `node src/worker/main.ts` | Will call providers from the outbox. It idles for now. |
+
+The `Dockerfile` builds the one image. Node 24 runs the TypeScript as it is, with no build step. `render.yaml` is the Render Blueprint that declares all of this. Read it before you change a service.
+
+## How a deploy works
+
+Render never deploys on its own: `autoDeployTrigger` is off. GitHub workflows choose the commit.
+
+<Steps>
+  <Step title="Staging">
+    Each push to `main` deploys to staging once it is green on both `ci` and `gitleaks`.
+  </Step>
+  <Step title="Prod and demo">
+    They deploy together, by hand, through the **deploy-production** workflow. Only the deployers named in `scripts/deploy.ts` may start it.
+  </Step>
+  <Step title="Migrations">
+    The API's pre-deploy command runs `node src/database/migrate.ts`. If a migration fails, the deploy stops and the old version keeps serving.
+  </Step>
+</Steps>
+
+Rolling back is a deploy of an earlier green commit through the same workflow. It doesn't undo a migration that already ran.
+
+During a deploy, Render starts the new worker before it stops the old one. In a test they overlapped for about 76 seconds. So nothing in the worker may assume it runs alone.
+
+## Settings and secrets
+
+Each service gets `POLLEN_ENVIRONMENT` and its database settings:
+
+- `DATABASE_URL`: the app role, which owns no tables and can't bypass row-level security.
+- `MIGRATION_DATABASE_URL` (API only): the role that owns the tables, used by migrations.
+- `DATABASE_TLS_SERVERNAME`: the database branch's private host, which TLS checks the certificate against.
+
+Provider settings (`POLLEN_<INTERFACE>_PROVIDER`) are left at each environment's default: live in prod, fake elsewhere. The key that encrypts protected data is a Render secret too.
+
+The API and the worker refuse to start if a setting breaks an environment's rules. For example, prod refuses a fake provider, and every deployed service refuses to connect as `postgres`.
+
+## The Private Link
+
+The database accepts connections only from private addresses. Render reaches it through a **Render Private Link** to PlanetScale's AWS PrivateLink endpoint. This needs a Render Pro workspace and costs $30 a month for up to 3 links. Each link is limited to the environments chosen when it was created, and prod's link allows only prod. See [PlanetScale](/engineering/partners/planetscale) for what this means when you restore.
+
+## What this means for your work
+
+- Change services in `render.yaml`, not only in the dashboard, so the Blueprint stays the record.
+- Never set `DATABASE_URL` to the `postgres` role. The app refuses to start, and should.
+- Write worker code that is safe with two workers running at once, and that finishes its current job on SIGTERM.
+- Fix a failed migration forward with a new migration. Never edit one that has been committed.
+- Don't run migrations from CI or your laptop. They run from Render, because nothing outside Render reaches the database.
+
+## The full detail
+
+- [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the Private Link, its cost and its limits.
+- [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox): why the worker must allow a second worker during a deploy.
+- [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): the encryption key kept as a Render secret.
+- [Engineering rules](/reference/engineering/agents): the hosting and deploy rows of the stack table.
+- [Deploys](/engineering/practices/deploys): the handbook page on deploying.
+- `render.yaml`, `Dockerfile` and `docs/runbook.md` in the pollen repo: the Blueprint, the image, and what to do when a deploy or restore needs a person.
