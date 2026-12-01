@@ -21,13 +21,13 @@ Issues and specs for this repo live in Linear: workspace **Pollen**, team **Poll
 
 ## Statuses
 
-Backlog → Todo → In Progress → Done. **Canceled** is for ruled-out work. **In Review is unused**: there are no PRs, since commits go straight to `main`.
+Backlog → Todo → In Progress → Done. **Canceled** is for ruled-out work. **In Review** is for an issue whose pull request is waiting for its approval.
 
 ## Commits close issues
 
-Commits on `Pollen-Giving/pollen` go straight to `main`. Linear's GitHub integration links them by issue ID:
+Commits on `Pollen-Giving/pollen` reach `main` through a pull request with one approval; only Arjun may push to `main` directly. Linear's GitHub integration links them by issue ID:
 
-- The commit that finishes an issue says **`Fixes POL-n`** in its message. Pushing it to `main` moves the issue to Done.
+- The commit that finishes an issue says **`Fixes POL-n`** in its message. Landing it on `main` moves the issue to Done.
 - A bare `POL-n` mention only links the commit; it does not close the issue.
 
 ## Pull requests as a triage surface

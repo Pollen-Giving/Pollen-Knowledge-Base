@@ -1,5 +1,5 @@
 ---
-title: "Pollen: agent guide"
+title: "Engineering rules"
 ---
 
 <Note>
@@ -20,13 +20,13 @@ One tool per concern. Adding a dependency or vendor needs a one-line reason in i
 | Tests                | `node --test`. Tests that touch the database run against real Postgres (Docker locally, a service container in CI).                                                                                                                |
 | Formatting and types | Prettier; strict `tsc` with `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`.                                                                                                                      |
 | Hosting              | Render (API and worker, one Docker image) and PlanetScale Postgres in us-east-1, reached only through a Render Private Link ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). The app connects as its own role, never as `postgres`.                                     |
-| Deploys              | `main` deploys to staging. Prod and demo deploy together through a manual workflow that needs one approval; the pusher may approve their own.                                                                                      |
+| Deploys              | `main` deploys to staging. Prod and demo deploy together through a manual workflow; starting it is the one approval, so only the deployers named in `scripts/deploy.ts` may start it.                                              |
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues live in Linear: workspace Pollen, team Pollen (`POL`), project Foundation, through the Linear MCP tools. Commits go straight to `main` and close issues with `Fixes POL-n`. See `docs/agents/issue-tracker.md`.
+Issues live in Linear: workspace Pollen, team Pollen (`POL`), project Foundation, through the Linear MCP tools. Commits reach `main` through a pull request with one approval, except Arjun's, which may go straight to `main`. Either way, they close issues with `Fixes POL-n`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
