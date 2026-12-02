@@ -1,0 +1,26 @@
+---
+title: "0026: Staging has its own PlanetScale database"
+---
+
+<Note>
+  Synced from [`docs/adr/0026-staging-has-its-own-planetscale-database.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0026-staging-has-its-own-planetscale-database.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Scope: the MVP._
+
+PlanetScale held one Postgres database, named `prod`, with three branches: `main` for prod, and `staging` and `demo`. Each branch is its own cluster with its own data and login roles, but PlanetScale scopes some controls to the whole database, not the branch (POL-134): people's access, the IP rule, and deletion, which takes every branch and its backups with it. Staging is where work happens: it deploys every green commit on `main`, and it's where someone who shouldn't touch real data would work. So staging moved into its own database, **`pollen-staging`**. **`prod`** holds the two production environments, `main` and `demo`, before the pilot holds real data.
+
+## Considered options
+
+- **One database, three branches.** Cheapest, but access, the IP rule and deletion are shared, so anyone who works on staging reaches prod.
+- **Prod alone, with demo and staging together.** Tried first, the same day. It treated demo as non-production, but demo runs prod's release, deploys with prod, and is operated by the same people; it's production with separate data, shown to clients.
+- **One database per environment.** Separates demo from prod too, but the people who operate demo's database already operate prod's, so it adds a database without separating anyone.
+- **Prod and demo together, staging alone (chosen).** The split follows who works where: the deployers run prod and demo; staging is open to more people.
+
+## Consequences
+
+- **Staging access never reaches prod or demo.** A person, team or service token can be given `pollen-staging` alone.
+- **Prod and demo share access, the IP rule and deletion.** Their data stays separate: each branch is its own cluster with its own login roles, and a role on one branch can't connect to another. A break-glass window on `prod` opens both branches to your IP unless the rule is narrowed to one role.
+- **Each database has its own IP rule,** private ranges only ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)).
+- **Every branch is a deletion-protected production branch:** `main` (M-10, highly available), `demo` (PS-5, single node) and `staging` (PS-5, single node). Demo can be down for a few minutes during PlanetScale maintenance, where prod fails over.
+- **A branch can't move between databases.** Moving one means a new branch, new roles and new connection settings in Render, and its data starts empty unless copied. Demo and staging both started empty on 2026-12-02; the migrations rebuilt the schema on deploy.

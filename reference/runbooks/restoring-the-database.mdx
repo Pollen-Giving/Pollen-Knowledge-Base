@@ -14,4 +14,4 @@ A point-in-time restore in PlanetScale **lands on a new host**, and the Private 
 4. Redeploy prod through **deploy-production** with the commit that is already live, and check that `/health` answers `ok`.
 5. Delete the old Private Link once nothing uses it.
 
-The same applies to staging and demo with their own links, in the `pollen-nonprod` database ([ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database)).
+The same applies to demo, in the `prod` database, and to staging, in `pollen-staging` ([ADR 0026](/reference/decisions/0026-staging-has-its-own-planetscale-database)), each with its own link.

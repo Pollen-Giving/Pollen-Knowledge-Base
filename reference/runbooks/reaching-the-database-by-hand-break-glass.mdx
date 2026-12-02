@@ -6,14 +6,14 @@ title: "Reaching the database by hand (break-glass)"
   Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#reaching-the-database-by-hand-break-glass) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
-PlanetScale lets in only private ranges, so nothing outside Render reaches the database, `pscale` included. Prod is the `prod` database (only `main`); staging and demo are branches of `pollen-nonprod` ([ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database)). Each database has its own IP rule:
+PlanetScale lets in only private ranges, so nothing outside Render reaches the database, `pscale` included. Prod and demo are the `main` and `demo` branches of the `prod` database; staging is the `staging` branch of `pollen-staging` ([ADR 0026](/reference/decisions/0026-staging-has-its-own-planetscale-database)). Each database has its own IP rule:
 
-| Database         | Branches          | IP rule id     |
-| ---------------- | ----------------- | -------------- |
-| `prod`           | `main`            | `q8ejoldz5oh8` |
-| `pollen-nonprod` | `demo`, `staging` | `exb5y21zc1qa` |
+| Database         | Branches       | IP rule id     |
+| ---------------- | -------------- | -------------- |
+| `prod`           | `main`, `demo` | `q8ejoldz5oh8` |
+| `pollen-staging` | `staging`      | `exb5y21zc1qa` |
 
-Until POL-83 builds `requestProductionAccess`, an emergency query goes like this (shown for prod; for staging or demo, use `pollen-nonprod` and its rule id):
+Until POL-83 builds `requestProductionAccess`, an emergency query goes like this (shown for prod and demo; for staging, use `pollen-staging` and its rule id):
 
 1. Find your IP: `curl -s https://checkip.amazonaws.com`.
 2. Add it to that database's IP rule, keeping the private ranges, and say who and why in the description (`pscale database ip-restriction list <database> --org pollen`):
