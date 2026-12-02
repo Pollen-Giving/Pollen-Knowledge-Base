@@ -44,12 +44,12 @@ A point-in-time restore in PlanetScale lands on a **new host**. The Render Priva
   </Step>
 </Steps>
 
-Staging and demo work the same way, with their own links.
+Staging and demo work the same way, with their own links, in the `pollen-nonprod` database.
 
 ## Other levers
 
 - **Roll back** by deploying an earlier green commit through **deploy-production**. A migration that already ran stays in place. See [Deploys](/engineering/practices/deploys).
-- **Querying prod by hand** goes through the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass), until a recorded way in is built (POL-83, `requestProductionAccess`). PlanetScale has one IP rule, which normally allows only private ranges ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)). You add your own IP to it with `pscale database ip-restriction update`, saying who, why and when in its description. Then you query with `pscale sql` or `pscale shell`, whose ephemeral credentials are read-only unless you ask for more. Then you put the rule back to private ranges only, check that `pscale sql` is refused again, and note what you ran and why where the team will see it. The rule covers every role, so the database is open to your IP for as long as it stays there.
+- **Querying prod by hand** goes through the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass), until a recorded way in is built (POL-83, `requestProductionAccess`). Each PlanetScale database has its own IP rule, which normally allows only private ranges ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)): `prod` for prod, `pollen-nonprod` for staging and demo ([ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database)). You add your own IP to that database's rule with `pscale database ip-restriction update`, saying who, why and when in its description. Then you query with `pscale sql` or `pscale shell`, whose ephemeral credentials are read-only unless you ask for more. Then you put the rule back to private ranges only, check that `pscale sql` is refused again, and note what you ran and why where the team will see it. The rule covers every role in that database, though never the other database, so it is open to your IP for as long as it stays there.
 
 ## Who's in charge
 
@@ -65,7 +65,7 @@ Arjun owns everything to do with incidents: leading the response while it happen
 - Acknowledge a page quickly. After 10 minutes the whole team is called.
 - Follow [the runbook](/reference/runbooks/restoring-the-database) step by step for a restore. Don't improvise around the Private Link.
 - Never write personal data into a log while you investigate. Personal data never appears in any log, the action log included.
-- Take your IP out of PlanetScale's IP rule as soon as you are done, and check that `pscale sql` is refused again.
+- Take your IP out of the PlanetScale IP rule you opened as soon as you are done, and check that `pscale sql` is refused again.
 
 ## The full detail
 

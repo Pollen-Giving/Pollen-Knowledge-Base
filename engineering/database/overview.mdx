@@ -7,7 +7,7 @@ Everything Pollen knows lives in Postgres, one database per environment, hosted 
 
 ## One database per environment
 
-Render runs three environments from one Docker image (`render.yaml`): **staging**, **demo** and **prod**. Each has an API service and a worker, in Render's Virginia region next to PlanetScale, and each has its own database, its own Private Link and its own connection settings. Staging deploys each green commit on `main`; demo and prod deploy together through the manual **deploy-production** workflow (see [Deploys](/engineering/practices/deploys)). A fourth environment, **local**, is Postgres in Docker on your laptop.
+Render runs three environments from one Docker image (`render.yaml`): **staging**, **demo** and **prod**. Each has an API service and a worker, in Render's Virginia region next to PlanetScale, and each has its own database branch, its own Private Link and its own connection settings. Prod's branch, `main`, is the only branch of a PlanetScale database called `prod`. Staging and demo are branches of a second database, `pollen-nonprod` ([ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database)). PlanetScale scopes people's access, the IP rule and deletion to a whole database, so this keeps non-prod access and break-glass windows away from prod. Staging deploys each green commit on `main`; demo and prod deploy together through the manual **deploy-production** workflow (see [Deploys](/engineering/practices/deploys)). A fourth environment, **local**, is Postgres in Docker on your laptop.
 
 ```mermaid
 flowchart LR
@@ -20,18 +20,18 @@ flowchart LR
   DA & DW --> DL[Private Link: demo]
   PA & PW --> PL[Private Link: prod]
   subgraph PS["PlanetScale Postgres (us-east-1)"]
-    SDB[(staging)]
-    DDB[(demo)]
-    PDB[(prod)]
+    subgraph NP["database pollen-nonprod"]
+      SDB[(branch staging)]
+      DDB[(branch demo)]
+    end
+    subgraph PR["database prod"]
+      PDB[(branch main)]
+    end
   end
   SL --> SDB
   DL --> DDB
   PL --> PDB
 ```
-
-<Info>
-  Not written down yet: whether staging and demo are separate PlanetScale databases or branches of one database. The runbook's commands name a PlanetScale database called `prod` and say staging and demo have their own links.
-</Info>
 
 ## Two roles, never `postgres`
 
@@ -72,7 +72,7 @@ The tests read `DATABASE_URL`, or default to `postgres://pollen:pollen@localhost
 
 ## Reaching production by hand
 
-You can't, normally: PlanetScale's one IP rule allows only private ranges, so your laptop and `pscale` are refused. Until POL-83 builds `requestProductionAccess`, an emergency query follows the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass): add your IP to the rule with who and why, query with `pscale sql` (read-only credentials by default), then put the rule back and check you're refused again. The rule covers every role, so keep the window short. See [Incidents](/engineering/practices/incidents).
+You can't, normally: each PlanetScale database has its own IP rule (`prod`, and `pollen-nonprod` for staging and demo), and each allows only private ranges, so your laptop and `pscale` are refused. Until POL-83 builds `requestProductionAccess`, an emergency query follows the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass): add your IP to that database's rule with who and why, query with `pscale sql` (read-only credentials by default), then put the rule back and check you're refused again. The rule covers every role in that database, though never the other database, so keep the window short. See [Incidents](/engineering/practices/incidents).
 
 ## What this means for your work
 
@@ -91,5 +91,6 @@ You can't, normally: PlanetScale's one IP rule allows only private ranges, so yo
 - [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer): Drizzle is the model.
 - [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): the database alone separates parties.
 - [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the database is reached only through a private link.
+- [ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database): prod has its own PlanetScale database.
 - [Engineering rules](/reference/engineering/agents): the stack, including hosting and the app role.
 - [Runbooks](/reference/runbooks/index): deploys, restores and break-glass.
