@@ -11,6 +11,7 @@
     "reference/runbooks/protected-data-keys",
     "reference/runbooks/irs-records",
     "reference/runbooks/uploaded-irs-letters",
+    "reference/runbooks/bank-accounts-and-mailed-codes",
     "reference/runbooks/paging"
   ]
 }

@@ -1,0 +1,17 @@
+---
+title: "Bank accounts and mailed codes"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#bank-accounts-and-mailed-codes) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+A claimant connects the account grants will go to through BankData (POL-114). Pollen keeps its last four and a blind index of routing and number, never the numbers. The connection's token is ciphertext that only the worker reads, through `read_bank_connection`, and each read is in the access log. Key rotation re-encrypts tokens with everything else.
+
+A mailed code is posted to the nonprofit's qualified address once identity has passed, the account is connected and the address is known. The address is the one on record for 12 months or more, or one an operator corroborated at step 11a (`addOperatorEvidence` with `address`). The letter carries the code and an objection code. Pollen keeps only their hashes.
+
+- **Expiry:** the worker's `mailed codes` job expires codes older than 30 days, daily.
+- **A lost letter:** the claimant can ask for two new letters (`reissueMailedCode`). After that, an operator reissues.
+- **An undeliverable address:** the code is voided. An operator corroborates a current address at step 11a, then reissues.
+- **An objection** (`POST /objections`, no sign-in) voids the code and stops the claim. Look into it, then record `addOperatorEvidence` at step `objection`: "not confirmed" if it was unfounded, which lets the claim go on with a reissued code. "Confirmed" keeps it stopped.
+- **A shared parent's or chapter's account:** record step 8a with `sharedParent: true`. That lets the account back more than one Verified claim.
