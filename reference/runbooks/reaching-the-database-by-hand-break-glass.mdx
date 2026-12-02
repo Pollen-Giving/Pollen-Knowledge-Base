@@ -13,7 +13,12 @@ PlanetScale lets in only private ranges, so nothing outside Render reaches the d
 | `prod`           | `main`, `demo` | `q8ejoldz5oh8` |
 | `pollen-staging` | `staging`      | `exb5y21zc1qa` |
 
-Until POL-83 builds `requestProductionAccess`, an emergency query goes like this (shown for prod and demo; for staging, use `pollen-staging` and its rule id):
+Opening the `prod` database (prod or demo) needs an approved request first. Staging holds made-up data, so it needs only step 5. Until POL-83 builds `requestProductionAccess` into the app, the request is a Linear issue:
+
+1. **Ask.** Open an issue in the Pollen team with the `prod-access` label, titled "Production access: &lt;database>/&lt;branch>, &lt;who>". Say who, which branch, read-only or write, why, and the longest you'll keep it open. Read-only is the default; write needs a reason the application or a migration can't serve.
+2. **Get approval.** Another member of staff, never you, approves it in a comment. In an emergency nobody can wait for, open the issue first, go ahead, and get the approval within one working day.
+
+Then (shown for prod and demo; for staging, use `pollen-staging` and its rule id):
 
 1. Find your IP: `curl -s https://checkip.amazonaws.com`.
 2. Add it to that database's IP rule, keeping the private ranges, and say who and why in the description (`pscale database ip-restriction list <database> --org pollen`):
@@ -21,7 +26,7 @@ Until POL-83 builds `requestProductionAccess`, an emergency query goes like this
    ```sh
    pscale database ip-restriction update prod q8ejoldz5oh8 --org pollen \
      --cidrs "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,&lt;your-ip>/32" \
-     --description "BREAK-GLASS OPEN: &lt;who>, &lt;why>, &lt;time>. Remove it."
+     --description "BREAK-GLASS OPEN: &lt;POL-n>, &lt;who>, &lt;time>. Remove it."
    ```
 
 3. Query with ephemeral credentials. They default to read-only; ask for more only if you must: `pscale sql prod <branch> --org pollen --query "…"`, or `pscale shell prod <branch> --org pollen`.
@@ -33,6 +38,6 @@ Until POL-83 builds `requestProductionAccess`, an emergency query goes like this
      --description "Private ranges only: Render reaches PlanetScale through Private Links ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link))"
    ```
 
-5. Note what you ran, and why, where the team will see it.
+5. Comment on the issue what you ran and that `pscale sql` is refused again, then close it. Each quarter's access review lists every `prod-access` issue.
 
 This opens the whole database to your IP for every role while it's open, though never the other database. To narrow it, add `--role <role>` to a separate rule instead. Keep the window short.
