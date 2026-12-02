@@ -7,12 +7,16 @@ A sponsor is a grantmaker that sends grants through Pollen: a donor-advised fund
 
 ## What a sponsor does in Pollen
 
+For the KYN MVP, Pollen invites the sponsor to sign in. The sponsor looks up a nonprofit by EIN, sees an existing claim or Verified result, or invites an unclaimed nonprofit. The API and UI expose the same information and flow. Sending an invitation is an explicit action after lookup.
+
+The steps below describe the later payment product; batching, bank-account opening and payments are outside the KYN MVP.
+
 <Steps>
   <Step title="Uploads a batch">
     Each accepted line of the upload is one grant. The whole upload is one batch, which moves no money by itself.
   </Step>
   <Step title="Invites nonprofits that aren't ready">
-    If a nonprofit isn't verified yet, the sponsor can email it an invitation to claim itself in Pollen.
+    If the nonprofit is unclaimed, the sponsor can email it an invitation. An existing claim is shared across sponsors, so no duplicate invitation goes out.
   </Step>
   <Step title="Releases the batch">
     One of the sponsor's people proposes, and a different one approves. Every grant must pass the release gate, and the sponsor's balance must cover the grants that pass.
@@ -49,7 +53,7 @@ A sponsor can place a hold, which stops payments to a nonprofit or to one grant 
 
 Some things wait on the sponsor's choice, each as a case. For the pilot these are planned to be returned payments, grants held over the new-account limit, and nonprofits still not verified past the release date.
 
-A sponsor sees a nonprofit's lane, tier and reasons only for nonprofits in its own batches, and never a nonprofit's external account or ledger.
+After looking up a nonprofit, a sponsor sees its lane, reasons and check results. It never sees the internal verification route or tier, claimant identity, protected bank data or which sponsor supplied evidence. If an invitation has not led to a claim after 14 days, the sponsor and an operator decide how to follow up.
 
 ## What to remember
 
@@ -60,6 +64,8 @@ A sponsor sees a nonprofit's lane, tier and reasons only for nonprofits in its o
 
 ## The full detail
 
+- [December 1 decisions](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796183748196939): agreed KYN changes and open follow-ups.
+- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): evidence and exception rules.
 - [Glossary: Parties](/reference/glossary/parties), [Money](/reference/glossary/money) and [Changing anything](/reference/glossary/changing-anything): sponsor, batch, release, rail, hold, approval and case.
 - [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account): the pull and push rails and the debit authorization.
 - [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): why Pollen never holds sponsor money.

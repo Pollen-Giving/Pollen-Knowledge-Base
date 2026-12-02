@@ -3,11 +3,13 @@ title: "The claim account"
 description: "A claim's external account as evidence, and the transfer destinations that are the only place money can leave to."
 ---
 
-When a person claims a nonprofit, they usually connect the nonprofit's existing bank account, its **external account**. That account does two separate jobs. On the claim, it is **evidence** that the nonprofit is real and that this person can act for it. After verification, it becomes the nonprofit's first **transfer destination**: a place money may leave the Pollen account to. Pollen keeps these two jobs apart on purpose, and the rules for changing where money goes follow from that.
+When a person claims a nonprofit, they connect its existing bank account, the **external account**, and establish that the nonprofit owns it. The account is one part of the evidence that the nonprofit is real and the person can act for it. In the later payment product it also becomes the first **transfer destination**, where money may leave the Pollen account to. Opening Pollen accounts and moving money are outside the KYN MVP.
 
 ## The account as evidence
 
-A bank sign-in that shows the nonprofit owns the account is the strongest proof a claimant can act for it. It is the default fast track. A bank-data provider (Plaid or similar) reads the account: who owns it and its history. It never moves money. If the account belongs to someone other than the nonprofit, the claim lands in **Blocked**. A claimant who can't connect a bank can take the slow path, where a code posted to the nonprofit's address on record stands in for it.
+Bank access alone does not prove authority. A bank-data provider reads ownership and history for the exact selected account; identity, role and organizational evidence are also required. Warn the claimant before they connect a personal account. If they select a personal or unrelated account, let them choose another and restart the bank checks. Block if they insist on their own account or fraud signals warrant it.
+
+A mailed code can support missing history or a permitted exception. It never replaces evidence that the nonprofit owns the bank account. Routine mail needs one reviewer; defined exceptions need two different operators.
 
 Evidence is never edited. A bank change later on doesn't touch the claim at all.
 
@@ -40,7 +42,7 @@ A destination can later be retired. Adding one opens no new claim: a claim prove
 _Example:_ a food bank switches banks. Its finance lead, an admin, proposes the new account in Pollen. A hold stops new payments to the food bank. She connects the new account, which shows the food bank as owner, and the executive director, the other admin, approves. The new destination is active, and the old one can be retired.
 
 <Info>
-  Not written down yet: how a nonprofit verified through the slow path, without a connected bank, gets ownership evidence for its first transfer destination; and what a nonprofit with only one admin does to add a destination. The planned nonprofit app strongly prompts every nonprofit to add a second admin for this reason.
+  The later transfer-destination procedure still needs to define what a nonprofit with only one admin does to add a destination. The planned nonprofit app prompts nonprofits to add a second admin.
 </Info>
 
 ## What to remember
@@ -53,6 +55,8 @@ _Example:_ a food bank switches banks. Its finance lead, an admin, proposes the 
 
 ## The full detail
 
+- [December 1 decisions](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796183748196939): agreed KYN changes and open follow-ups.
+- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): evidence and exception rules.
 - [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): why the evidence account and transfer destinations are separate, and the destination lifecycle.
 - [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval): how two-person approvals work.
 - [Glossary: Money](/reference/glossary/money): external account, transfer destination, transfer out, hold, available balance.

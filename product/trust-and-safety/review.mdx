@@ -24,18 +24,18 @@ description: "The lane for claims with incomplete or unclear evidence, and how o
 
 ## What operators record
 
-Operators add evidence. They never set a lane, and there is no "approve" button for a claim. The evidence an operator can record includes:
+Operators add evidence and record whether it meets the policy. They never set a lane by hand. The evidence an operator can record includes:
 
 - an independent confirmation of the nonprofit's officer
 - corroboration of where the bank account came from
 - a redeemed mailed code
 - their own sign-off
 
-**Tier B** needs the sign-off of two different operators. Each sign-off is evidence the rules read. It is not a two-person approval, because there is no action for a second person to approve (see [Two-person approvals](/product/trust-and-safety/two-person-approvals)).
+Routine mail without an exception needs one reviewer. An IRS-letter, email or other defined exception needs two different operators. Each operator checks off the evidence reviewed; the record includes their name, the time and the evidence checked. These reviews do not waive any required evidence.
 
-The default is that nothing moves. Until the rules give Verified, the claim stays in Review, and the release gate pays only Verified nonprofits. In the pilot there is no daily cap on how many claims one operator works.
+Missing evidence stays unresolved until the required checks and reviews are complete. The KYN MVP ends at a verification result; the later payment product pays only Verified nonprofits.
 
-The nonprofit never sees an outcome framed as a rejection. That holds for Blocked too.
+The nonprofit sees a useful next step, without internal fraud reasons or a rejection screen. Blocked is final for that claim. Reconsideration requires a new claim, new evidence and review by two different operators.
 
 ## Procedures for harder cases
 
@@ -44,9 +44,11 @@ The MVP feature list plans written operator procedures for claims the normal che
 | Situation                         | Planned procedure                                                                                                                       |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Slow path through a paid preparer | The operator finds the firm that prepared the nonprofit's tax filing independently, contacts it, and records the result.                |
-| Churches                          | An established bank account, plus a mailed code sent to the address in the state record.                                                |
+| Officer list unavailable or insufficient | A 147C or CP 575 can support the role exception only with a mailed code and two different operators. |
+| State-standing flag or missing IRS record | Reconcile with an operator; a listing or missing record is not an automatic rejection. |
+| Churches | Route to an operator in the MVP. CP 575 supports some cases with mailed proof and two operators; the full church policy remains open (POL-116). |
 | Public entities                   | A .gov domain and a treasury account.                                                                                                   |
-| Fiscal sponsors and parent accounts | Operations sets up the routing. See [Fiscal sponsors](/product/parties/fiscal-sponsors).                                              |
+| Fiscal sponsors, parent accounts and group-exemption chapters | The dedicated path remains to be defined (POL-109). Do not treat shared tax status or a shared account as automatic acceptance. See [Fiscal sponsors](/product/parties/fiscal-sponsors). |
 | No admin can sign in              | Account recovery. Payments to the verified account continue meanwhile. A new person vouching for the nonprofit means a new claim that supersedes the old one. |
 
 <Info>
@@ -58,11 +60,13 @@ The MVP feature list plans written operator procedures for claims the normal che
 - Review means the evidence is incomplete or unclear. It is not a hold, and it is not "pending".
 - Operators record evidence. The rules set the lane. No one approves a claim by hand.
 - Until the rules give Verified, the nonprofit can't be paid.
-- Tier B needs sign-off from two different operators, and each sign-off is evidence.
+- Defined exceptions need two different operators, with named, timed records of the evidence each checked.
 - Every procedure is written down, and every step leaves a record.
 
 ## The full detail
 
+- [December 1 decisions](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796183748196939): agreed KYN changes and open follow-ups.
+- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): evidence and exception rules.
 - [Glossary: Verifying](/reference/glossary/verifying): Review, evidence, mailed code and decision.
 - [Glossary: Changing anything](/reference/glossary/changing-anything): case and approval.
 - [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code): why operators add evidence rather than set lanes.
