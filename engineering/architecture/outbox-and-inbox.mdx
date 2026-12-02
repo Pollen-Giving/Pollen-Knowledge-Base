@@ -56,6 +56,8 @@ The Email provider interface (`src/providers/email/email.ts`) has a stateful fak
 
 `sendTestEmail` (operators only) inserts a `test_emails` row and returns a `testEmail` effect. The worker reads the recipient from `POLLEN_TEST_EMAIL_RECIPIENT` only as it sends, so the address is never stored or logged; without one, the send is declined (`test_email_recipient_missing`). The answer comes back as `recordTestEmailAnswer` (`sent` or `declined`), and events as `recordTestEmailDelivery` (`delivered` or `bounced`). `GET /reads/testEmail?id=…` shows its state. `test/outbox.test.ts` and `test/inbox.test.ts` drive it end to end.
 
+Not every effect goes to a vendor. The DNS check and the officer and address checks are effects the worker answers itself (`dns` and `internal`). A claimant's sealed IRS letter reaches Pollen's own documents bucket through `POST /uploads/irsLetter` before `uploadIrsLetter` runs, because the bytes can't ride in an action's params ([ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)). That bucket is Pollen's own storage, not a provider interface.
+
 <Info>
   Still planned: any live or sandbox adapter; paging on a dead effect (today the worker only logs `outbox.dead`); contract suites run against vendor sandboxes nightly and at prod approval; and provider reads such as `prepareRelease`, which asks for the facts the release gate needs (the balance must be under 15 minutes old).
 </Info>

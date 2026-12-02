@@ -1,6 +1,6 @@
 ---
 title: "Verification"
-description: "Evidence, decisions, lanes and tiers, mailed codes: how Pollen decides a claim is real."
+description: "Evidence, decisions, lanes and routes, mailed codes: how Pollen decides a claim is real."
 ---
 
 Verification is how Pollen decides whether a claim is real: that the nonprofit exists and is in good standing, that the claimant can act for it, and that the bank account is the nonprofit's. This is KYN, know your nonprofit. It works one way only: people and providers record evidence, and a frozen set of rules reads that evidence and decides. Nobody at Pollen sets a lane by hand.
@@ -20,23 +20,24 @@ Evidence is a fact recorded on a claim and never edited. The rules read only evi
 
 The MVP feature list plans the detail. The person check is an ID document, a selfie and a liveness check. A prior payment counts only if it was made in the last 12 months, its receipt was confirmed through a separate channel, and the sponsor shows no bank change in the last 180 days. The recent-change signals are: dormant two or more years, an address change in the last 24 months, a new 990 filer or preparer, a lookalike domain, a new or young domain, and a bank the nonprofit hasn't used before. One signal alone (say, an office move) still passes; two or more send the claim to Review.
 
-## Decisions, lanes and tiers
+## Decisions, lanes and routes
 
-A decision is the rules' answer on a claim at one moment: its lane, tier and reasons, with the rules version and the evidence it read. A claim is in the lane of its latest decision. Every check runs every time and comes out pass, unclear or fail:
+A decision is the rules' answer on a claim at one moment: its lane, route and reasons, with the rules version and the evidence it read. A claim is in the lane of its latest decision. Every check runs every time and comes out pass, unclear or fail:
 
 - **Any fail gives Blocked**, for example a clear officer mismatch or an account owned by someone else.
 - **Any unclear gives Review.** People gather more evidence, and the rules decide again.
-- **All pass gives Verified, Tier A.**
-- **Only the account-history checks unclear gives Verified, Tier B,** if the extra Tier B evidence and sign-off from two different operators are present. Tier B is accepted with restrictions.
+- **Every check satisfied gives Verified.** There are no tiers: every Verified claim meets one standard, and its decision records the **route** it took (standard, with an account at least 12 months old; mail, with a mailed code instead; or exception, with operators' corroboration) and how many operators checked the evidence (none, one or two).
 
 An unfinished check or a provider error means no decision: the claim is in no lane and is retried.
 
-Operators work claims in Review, but they add evidence, never lanes: an independent officer confirmation, corroboration of where the bank account came from, a redeemed mailed code, or their sign-off. Then the rules decide again.
+Verification is meant to stay current: new facts, such as a sanctions listing or an IRS revocation, would be recorded as evidence and re-sort the claim ([ADR 0022](/reference/decisions/0022-verification-stays-current-new-facts-re-sort-a-claim)). That monitoring waits until after the MVP. Until then a Verified claim is re-sorted only by a new rules version, and the release gate's fresh checks before each payment are the backstop.
+
+Operators work claims in Review, but they add evidence, never lanes: an independent officer confirmation, corroboration of where the bank account came from, a redeemed mailed code, or their check of the evidence. Then the rules decide again.
 
 The rules live in a rules version: a named, frozen set of checks, thresholds and limits. Every decision records its version, so it can always be explained in plain words, including what evidence would clear a claim in Review.
 
 <Info>
-  Not written down yet: the exact thresholds in the first rules version, and which restrictions Tier B carries.
+  Not written down yet: the exact thresholds in the first rules version.
 </Info>
 
 **Example.** A food bank's director passes the person check and connects the bank, which names the food bank as holder. But the food bank moved offices last year and changed its 990 preparer: two recent-change signals, so the claim goes to Review. An operator confirms with the preparer independently, and the director enters a mailed code sent to the pre-move address. The rules decide again; if every check now passes, the claim is Verified.
@@ -58,7 +59,7 @@ The rules live in a rules version: a named, frozen set of checks, thresholds and
 
 ## What the nonprofit sees
 
-The result is explained in plain language, and no result is a "rejection" screen. A Blocked claim is never shown to the nonprofit as a rejection. A sponsor sees a nonprofit's lane, tier and reasons only for nonprofits in its own batches.
+The result is explained in plain language, and no result is a "rejection" screen. A Blocked claim is never shown to the nonprofit as a rejection. A sponsor that has looked a nonprofit up sees its lane, reasons and each check's result, but not its route, and never protected data or which sponsor's evidence a check used.
 
 <Info>
   Not written down yet: the exact wording a nonprofit sees in each lane, including Blocked.
@@ -68,12 +69,12 @@ The result is explained in plain language, and no result is a "rejection" screen
 
 - The rules decide every lane, from evidence alone. People add evidence; nobody sets a lane.
 - Evidence is never edited. A person check's evidence is its outcome and reference, never ID images.
-- Fail means Blocked, unclear means Review, all pass means Verified Tier A. Tier B needs two operators' sign-off and carries restrictions.
+- Fail means Blocked, unclear means Review, every check satisfied means Verified, with the route it took recorded.
 - Never show or describe Blocked to a nonprofit as a rejection.
 
 ## The full detail
 
-- [Glossary: Verifying](/reference/glossary/verifying): evidence, mailed code, decision, lane, tier, rules version.
+- [Glossary: Verifying](/reference/glossary/verifying): evidence, mailed code, decision, lane, route, rules version.
 - [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code): rules as frozen versions, and operators adding evidence.
 - [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): the fast track and the slow path.
 - [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): what a sponsor can see of a nonprofit's lane.

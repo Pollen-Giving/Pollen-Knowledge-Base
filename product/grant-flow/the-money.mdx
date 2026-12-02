@@ -21,7 +21,7 @@ Every grant must pass the release gate to be released. It checks that:
 - the grant is within the new-account limit, and
 - no hold applies to it.
 
-The sponsor's balance must also cover every grant in the batch that passes. Pollen reads the balance of the sponsor's external account shortly before release, on either rail. The gate runs once, in the same step that queues the payment, so nothing is ever sent without a pass. Every release freezes an evidence snapshot for each grant: the lane, tier, rules version, evidence and gate result behind it.
+The sponsor's balance must also cover every grant in the batch that passes. Pollen reads the balance of the sponsor's external account shortly before release, on either rail. The gate runs once, in the same step that queues the payment, so nothing is ever sent without a pass. Every release freezes an evidence snapshot for each grant: the lane, route, rules version, evidence and gate result behind it.
 
 If something changes in the seconds before a payment is sent (a new hold, or the nonprofit dropping out of Verified), the payment is cancelled and the sponsor gets a case. Once sent, Pollen asks the provider to cancel where it can; otherwise the money lands and is the nonprofit's.
 
