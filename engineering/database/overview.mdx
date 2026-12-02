@@ -72,7 +72,7 @@ The tests read `DATABASE_URL`, or default to `postgres://pollen:pollen@localhost
 
 ## Reaching production by hand
 
-You can't, normally: each PlanetScale database has its own IP rule (`prod` for prod and demo, and `pollen-staging` for staging), and each allows only private ranges, so your laptop and `pscale` are refused. Until POL-83 builds `requestProductionAccess`, an emergency query follows the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass): add your IP to that database's rule with who and why, query with `pscale sql` (read-only credentials by default), then put the rule back and check you're refused again. The rule covers every role in that database, though never the other database. On `prod` that includes demo's branch, so keep the window short. See [Incidents](/engineering/practices/incidents).
+You can't, normally: each PlanetScale database has its own IP rule (`prod` for prod and demo, and `pollen-staging` for staging), and each allows only private ranges, so your laptop and `pscale` are refused. Until POL-83 builds `requestProductionAccess`, an emergency query follows the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass): get an approved `prod-access` request in Linear first (staging needs none), add your IP to that database's rule naming the issue, query with `pscale sql` (read-only credentials by default), then put the rule back, check you're refused again and close the issue with what you ran. The rule covers every role in that database, though never the other database. On `prod` that includes demo's branch, so keep the window short. See [Incidents](/engineering/practices/incidents).
 
 ## What this means for your work
 
@@ -80,7 +80,7 @@ You can't, normally: each PlanetScale database has its own IP rule (`prod` for p
 - Change the database only through a committed migration. It reaches each environment at that environment's next deploy.
 - Never set a `pollen.` setting for a session. The engine sets the scope per transaction; in tests, use the helper.
 - Run `npm run db:up` before the tests. Nothing on your laptop can reach a deployed database.
-- To query prod in an emergency, follow [the runbook's](/reference/runbooks/reaching-the-database-by-hand-break-glass) break-glass steps exactly, and close the rule as soon as you're done.
+- To query prod in an emergency, follow [the runbook's](/reference/runbooks/reaching-the-database-by-hand-break-glass) break-glass steps exactly, starting with an approved `prod-access` issue, and close the rule as soon as you're done.
 
 ## The full detail
 
