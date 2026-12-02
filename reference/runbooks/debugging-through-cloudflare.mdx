@@ -1,0 +1,35 @@
+---
+title: "Debugging through Cloudflare"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#debugging-through-cloudflare) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Every request to an `app-*` host passes Cloudflare first, then reaches Render with the origin secret added. When something is wrong, first work out which side of that line it's on.
+
+**Read the error.**
+
+| What the caller sees                                              | Where the problem is                                                                                                                                              |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Cloudflare-branded page or `error code: 1xxx`                   | Cloudflare's own rules or settings. Look it up in Security ▸ Analytics ▸ Events.                                                                                  |
+| `429` with Cloudflare's rate limiting response                    | The per-IP rate limit. Events shows the IP and the rule.                                                                                                          |
+| `520`, `521`, `522`, `524`                                        | Cloudflare reached for Render and got nothing useful: the service is down, restarting or too slow. Check the service in Render.                                   |
+| `525`, `526`                                                      | TLS between Cloudflare and Render failed, usually because Render hasn't issued the custom domain's certificate yet. Check the domain under the service in Render. |
+| `403` with the body `forbidden`                                   | Our app's origin check: the request reached Render without the right `pollen-origin-secret`. The transform rule and Render's `POLLEN_ORIGIN_SECRET` differ.       |
+| A JSON refusal with a `code` (`not_allowed`, `invalid_params`, …) | Our app ran and refused. Cloudflare isn't involved; read the code and Render's logs.                                                                              |
+
+**Follow one request.** Every response carries a `cf-ray` header (`curl -sI https://app-staging.pollengiving.com/health | grep -i cf-ray`). Search that ID in Security ▸ Analytics ▸ Events to see whether a rule touched it.
+
+**Take Cloudflare out of the picture.** `/health` skips the origin check, so ask Render's edge directly, with Cloudflare's network bypassed:
+
+```sh
+curl -s --connect-to app-staging.pollengiving.com:443:pollen-api-staging.onrender.com:443 \
+  https://app-staging.pollengiving.com/health
+```
+
+`ok` there but a failure through the normal address means the problem is in Cloudflare (a rule, the transform, TLS). A failure in both means it's Render or our app. Any other path asked this way answers `forbidden`, which is the shield working.
+
+**Act fast without a deploy.** Block an abusive IP or country, or rate-limit one path harder, as a custom rule under Security ▸ Security rules; it applies within seconds. Note what you added, and why, where the team will see it, and remove it when it's no longer needed.
+
+**After rotating an origin secret**, change Render's `POLLEN_ORIGIN_SECRET` and the Cloudflare transform rule together. Until both match, that environment answers `forbidden` to everything but `/health`.

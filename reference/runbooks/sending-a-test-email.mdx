@@ -9,7 +9,7 @@ title: "Sending a test email"
 `sendTestEmail` proves the outbox end to end: the action queues an effect, the worker sends it through the environment's Email provider, and the answer comes back as `recordTestEmailAnswer`. Read its progress with `GET /reads/testEmail?id=<testEmailId>`: queued, then sent or declined, then delivered or bounced.
 
 ```sh
-curl -X POST https://pollen-api-staging.onrender.com/actions/sendTestEmail \
+curl -X POST https://app-staging.pollengiving.com/actions/sendTestEmail \
   -H "Authorization: Bearer $(cat ~/.config/pollen/staging-stub-operator-secret)" \
   -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" -d '{}'
 ```

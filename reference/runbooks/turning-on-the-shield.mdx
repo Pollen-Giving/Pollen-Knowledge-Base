@@ -1,0 +1,28 @@
+---
+title: "Turning on the shield"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#turning-on-the-shield) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+Every API sits behind Cloudflare ([ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host)), at its own host on `pollengiving.com`:
+
+| Environment | Host                           | Render service       |
+| ----------- | ------------------------------ | -------------------- |
+| staging     | `app-staging.pollengiving.com` | `pollen-api-staging` |
+| demo        | `app-demo.pollengiving.com`    | `pollen-api-demo`    |
+| prod        | `app.pollengiving.com`         | `pollen-api-prod`    |
+
+Each API refuses, with 403, any request but `/health` that lacks the `pollen-origin-secret` header, and a deployed API won't start without `POLLEN_ORIGIN_SECRET`. Its `onrender.com` address is off (`renderSubdomainPolicy: disabled`). So the order matters: put Cloudflare in front first, then merge the check.
+
+The apex `pollengiving.com` and `www` stay on the Vercel landing page until the new repo serves it. Moving DNS to Cloudflare must not interrupt them.
+
+1. **Copy the zone before moving it.** List every record from the DNS provider's own page (Squarespace ▸ DNS ▸ DNS Settings), not from lookups: Cloudflare's automatic scan missed `handbook` (Mintlify), `nonprofit` and `sponsor` (Vercel) and the Resend records under `verify`.
+2. **Add the zone to Cloudflare** on the Pro plan, and check that it answers exactly as the old provider does for every record (`dig <name> @miles.ns.cloudflare.com` against `@nsb1.squarespacedns.com`). Every record that isn't one of ours stays **DNS only** (grey cloud): Vercel, Mintlify, Google Workspace and Resend.
+3. **Turn DNSSEC off at the old provider, then wait.** Check `dig DS pollengiving.com @a.gtld-servers.net` until it's empty, then wait out its TTL (24 hours) so no resolver still expects the old keys. Only then change the nameservers at the registrar to Cloudflare's, and check that every name still resolves through `8.8.8.8` and `1.1.1.1`. Afterwards, turn DNSSEC on in Cloudflare and add its DS record at the registrar.
+4. **Make a secret per environment** with `openssl rand -hex 32 | pbcopy` (in your own terminal, so it's never printed), keep it in the password manager, and set it as `POLLEN_ORIGIN_SECRET` on that environment's API in Render (Environment ▸ Edit ▸ Save only).
+5. **Add the three hosts** in Cloudflare as **proxied** CNAMEs to `pollen-api-staging.onrender.com`, `pollen-api-demo.onrender.com` and `pollen-api-prod.onrender.com`, with SSL/TLS set to Full (strict).
+6. **Add a transform rule per host** (Rules ▸ Request Header Transform Rule, matching `http.host eq "<host>"`) that sets `pollen-origin-secret` to that environment's secret. Deploy asks twice: the first click only validates. Then, under Security rules, deploy the **Cloudflare Managed Ruleset** and a rate limiting rule on the three hosts (per IP, more than 600 requests a minute, block with 429 for 1 minute). Leave Super Bot Fight Mode off, since it challenges sponsors' servers, and add the OWASP Core Ruleset only in log mode once there is traffic. When the staff admin host exists, allow only the US on it.
+7. **Merge the shield PR and sync the Blueprint.** Render adds each custom domain and turns off the `onrender.com` address. Wait for Render to show each domain as verified.
+8. **Check from outside:** each host answers `/health` with `ok`; each `onrender.com` address answers 404; and a request to a host that skips the transform rule (for example, with the rule briefly disabled on staging) answers 403.

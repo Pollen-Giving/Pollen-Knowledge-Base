@@ -9,7 +9,7 @@ title: "Asking for an action on staging"
 Until staff sign in (POL-72), a shared secret stands in for an operator, on staging only (`POLLEN_STUB_OPERATOR_SECRET`; Arjuna keeps a copy in `~/.config/pollen/staging-stub-operator-secret`). Demo and prod answer every action with 401.
 
 ```sh
-curl -X POST https://pollen-api-staging.onrender.com/actions/addSponsor \
+curl -X POST https://app-staging.pollengiving.com/actions/addSponsor \
   -H "Authorization: Bearer $(cat ~/.config/pollen/staging-stub-operator-secret)" \
   -H "Idempotency-Key: $(uuidgen)" -H "Content-Type: application/json" \
   -d '{"name": "Example Foundation", "rail": "push"}'
@@ -18,7 +18,7 @@ curl -X POST https://pollen-api-staging.onrender.com/actions/addSponsor \
 Reads work the same way, as `GET /reads/<name>` with the params in the query string. The stubbed operator reads as Pollen, so it sees every sponsor; an id that doesn't exist is 404 "no such sponsor", exactly as another sponsor's would be once sponsors sign in (POL-69):
 
 ```sh
-curl "https://pollen-api-staging.onrender.com/reads/sponsor?id=<sponsor id>" \
+curl "https://app-staging.pollengiving.com/reads/sponsor?id=<sponsor id>" \
   -H "Authorization: Bearer $(cat ~/.config/pollen/staging-stub-operator-secret)"
 ```
 
