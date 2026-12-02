@@ -6,6 +6,8 @@ title: "0007: The database alone separates parties, declared once per table"
   Synced from [`docs/adr/0007-the-database-alone-separates-parties.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0007-the-database-alone-separates-parties.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: the MVP._
+
 _Amended by POL-69: a person is a fifth owner, so a signed-in person can see their own sessions, factors and memberships before acting for any team. Pollen-wide rows are Pollen's alone (POL-67)._
 
 _Extended by POL-114: the first cross-party functions count competing claims, other nonprofits behind one verified person or one account, and accounts connected for a nonprofit. Each takes a claim, looks as Pollen, and returns only an integer. `src/database/crossParty.ts` lists them, and a test checks the list against `pg_proc`. Someone holding a mailed-code letter can object without signing in. They ask as a letter holder, who can do nothing but object, and the objection finds its claim only by the code's hash._

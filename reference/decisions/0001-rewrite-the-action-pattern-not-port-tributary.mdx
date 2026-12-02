@@ -6,6 +6,8 @@ title: "0001: Rewrite the action pattern; don't port tributary's engine"
   Synced from [`docs/adr/0001-rewrite-the-action-pattern-not-port-tributary.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0001-rewrite-the-action-pattern-not-port-tributary.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: the MVP._
+
 Tributary's ontology kernel and action engine (about 1,250 lines) are small and pass their tests, but we rewrite the pattern from scratch rather than port the code. Its persistence model doesn't fit a system that moves money for more than one sponsor: a synchronous engine, every table loaded into memory, and every write serialised behind one global sequence number. And the engine has domain leaks (grant-specific id prefixes, verification-service routing) and loose typing (`ActionDef<any, any>`).
 
 What carries over is the pattern, rebuilt and re-tested here:

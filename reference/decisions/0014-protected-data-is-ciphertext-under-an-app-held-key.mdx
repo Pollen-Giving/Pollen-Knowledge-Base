@@ -6,6 +6,8 @@ title: "0014: Protected data is ciphertext under an app-held key, and the SSN is
   Synced from [`docs/adr/0014-protected-data-is-ciphertext-under-an-app-held-key.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0014-protected-data-is-ciphertext-under-an-app-held-key.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: the MVP; the SSN's path to the bank ([ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault)) comes with Payments._
+
 _Extended by [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): the SSN reaches the bank through a vault, the verified identity includes the control person's home address, and a second blind index covers prior payments._
 
 _Extended by POL-114: a claim's bank account is kept as its last four and the routing-and-account blind index. That index's key is derived with HKDF from `POLLEN_BLIND_INDEX_KEY` under its own label, so it needs no secret of its own, and F-A4's prior payments will use the same index. The token that reads a bank connection is protected data too: ciphertext the app role can't select, returned only by `read_bank_connection`, to Pollen alone, and re-encrypted with the rest._

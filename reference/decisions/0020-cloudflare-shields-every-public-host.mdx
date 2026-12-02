@@ -6,6 +6,8 @@ title: "0020: Cloudflare shields every public host"
   Synced from [`docs/adr/0020-cloudflare-shields-every-public-host.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0020-cloudflare-shields-every-public-host.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: the MVP._
+
 A public API host is a bigger target than a dashboard used by a few known sponsors ([ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine)). Rather than add a shield at API launch, with a DNS cutover under live traffic, we put Cloudflare in front of every public host from the first deploy: the dashboard (`app.`), the staff admin host, and `api.` when it exists. Render already runs on Cloudflare and supports a Cloudflare-proxied custom domain in front of a service, so this adds a vendor but not a new network path.
 
 ## Considered options

@@ -31,7 +31,7 @@ A sponsor looking a nonprofit up by EIN. It answers eligible, not eligible or un
 _Avoid_: Search, check, KYN
 
 **Invitation**:
-A sponsor's request that a nonprofit claim itself in Pollen, started by looking the nonprofit up. It reaches the nonprofit by letter, by email to its officers, or both, as the sponsor chooses. An invitation is never evidence, and its letter is not a mailed code.
+A sponsor's request that a nonprofit claim itself in Pollen, started by looking the nonprofit up. It reaches the nonprofit by letter, by email to the sponsor's own contact there, or both, as the sponsor chooses. Officers' emails wait for a source (POL-100). An invitation is never evidence, and its letter is not a mailed code.
 _Avoid_: Invite, outreach, member invitation (for this meaning)
 
 **Member invitation**:
@@ -51,7 +51,7 @@ A dated fact about a nonprofit from a source of record, such as the IRS files, a
 _Avoid_: Source record, IRS data (for this meaning)
 
 **Lane**:
-Where a claim's decision puts it: Verified, Review or Blocked. A claim is in exactly one lane, and a provider error or an unfinished check puts it in none (it is retried, not decided).
+Where a claim's decision puts it: Verified, Review or Blocked. A claim is in exactly one lane once decided. Until then it is **pending**: a provider is still answering or a check is still running, so there is nothing to decide yet, and a provider error is retried, not decided. Evidence that is missing because a person must act, or that is unclear, puts the claim in Review, not pending.
 _Avoid_: Status, verdict, outcome
 
 **Verified**:
@@ -75,11 +75,11 @@ A named, frozen set of the KYN rules, thresholds and limits. Every decision on a
 _Avoid_: Policy, ruleset (as a separate term), config
 
 **Monitoring**:
-Pollen's watch for new facts about a Verified nonprofit and its claimant, such as a revocation, a sanctions listing or a return that no longer lists the claimant. A new fact reruns the checks it affects, and the claim can move to Review or Blocked.
+Pollen's watch for new facts about a Verified nonprofit and its claimant, such as a revocation, a sanctions listing or a return that no longer lists the claimant. A new fact reruns the checks it affects, and the claim can move to Review or Blocked. Not in the MVP.
 _Avoid_: Re-verification, ongoing KYN
 
 **Evidence snapshot**:
-The record, frozen when a sponsor releases a grant, of the lane, route, rules version, evidence and release-gate result behind it. It belongs to that sponsor and never names another sponsor's evidence.
+The record, frozen when a sponsor releases a grant, of the lane, route, rules version, evidence and release-gate result behind it. It belongs to that sponsor and never names another sponsor's evidence. Not in the MVP.
 _Avoid_: Audit packet, proof, record (for this meaning)
 
 **Scenario table**:

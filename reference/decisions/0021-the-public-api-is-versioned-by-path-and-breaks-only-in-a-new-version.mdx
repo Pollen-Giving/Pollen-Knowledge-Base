@@ -6,6 +6,8 @@ title: "0021: The public API is versioned by path, and breaks only in a new vers
   Synced from [`docs/adr/0021-the-public-api-is-versioned-by-path-and-breaks-only-in-a-new-version.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0021-the-public-api-is-versioned-by-path-and-breaks-only-in-a-new-version.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: after the MVP: no public API is served yet._
+
 The public API is a promise to sponsors' systems ([ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine)), so we have to say what may change under them and how they hear about it. Tributary served `/v1/` but had no rule for what a change to it could do. We version by path only: `/v1/` stays compatible for its whole life, and a change that would break a caller ships as `/v2/` beside it. With a handful of sponsors we talk to directly, avoiding breaking changes is cheaper than a compatibility layer for every change.
 
 ## Considered options

@@ -1,0 +1,28 @@
+---
+title: "0025: The MVP ships KYN; the money model stays decided but unbuilt"
+---
+
+<Note>
+  Synced from [`docs/adr/0025-the-mvp-ships-kyn-and-the-money-model-stays-decided.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0025-the-mvp-ships-kyn-and-the-money-model-stays-decided.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Scope: the MVP, and how every other ADR says its own scope._
+
+Pollen is a place where sponsors' grants reach nonprofits' own Pollen accounts, after Pollen has verified each nonprofit, the person acting for it and its bank account. We ship the verifying part first. The MVP is the flow in `docs/flows/kyn-from-sponsor-lookup.md`: a sponsor looks a nonprofit up and invites it, someone at the nonprofit claims it, and the claim ends in a lane (Verified, Review or Blocked). No money moves in the MVP. The money model (Pollen accounts, transfer destinations, payments, the release gate, the ledger) stays decided in its ADRs and its Linear milestone, so that what we ship now is a subset of it, never a fork of it.
+
+The claimant connects their external account through the bank-data provider (Plaid) in the MVP purely as KYN evidence: who owns it, how old it is, and the last four digits a mailed code names. Later the same connection may also make that account the nonprofit's first transfer destination. That reuse is a separate, recorded step, not something the MVP's connection implies.
+
+## Considered options
+
+- **Build the money objects now and leave them unused.** Tables, actions and tests for things nobody can reach would slow every change and drift before they were needed.
+- **Drop the money decisions from the repo until Payments starts.** The KYN work would then make choices (one account for evidence and money, consent to read only) that later need undoing.
+- **Ship KYN as a subset, keep the money decisions as written, and mark each decision's scope (chosen).**
+
+## Consequences
+
+- **Every ADR says its scope in one line under its title:** the MVP, after the MVP (with its Linear milestone), or the MVP with a later part. An ADR whose scope is after the MVP still governs design: MVP work must not contradict it.
+- **Where MVP work meets a deferred decision, the ADR gets an "In the MVP:" note** saying what applies now, rather than being quietly worked around. [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations) is the first: in the MVP a claim's external account is evidence only, and it becomes a transfer destination when Payments ships.
+- **Nothing deferred is built early, and nothing built now forecloses it.** In particular, a claim's external account and a transfer destination stay separate objects ([ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations)), so the KYN connection never becomes somewhere money goes by default.
+- **The connection records why it was made.** When the claim's account is next changed in the schema, `bank_accounts` gains a purpose (only "verification" for now) and the version of the consent the claimant gave. A transfer destination later references the account, with its own consent and ownership evidence.
+- **The glossary marks terms that aren't in the MVP**, so everyone uses one vocabulary without assuming it is built.
+- **Linear keeps the split:** KYN MVP work is in its milestone; decided-but-deferred work is in Payments.

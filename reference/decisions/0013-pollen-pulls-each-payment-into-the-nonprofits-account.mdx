@@ -6,6 +6,8 @@ title: "0013: Pollen pulls each payment into the nonprofit's own account; a spon
   Synced from [`docs/adr/0013-pollen-pulls-each-payment-into-the-nonprofits-account.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0013-pollen-pulls-each-payment-into-the-nonprofits-account.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: after the MVP (Payments)._
+
 _Partly supersedes [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money): Pollen still never holds sponsor money, but it now moves it._
 
 A sponsor uses Pollen for everything, including paying. So by default, once a batch is released, Pollen sends each payment as an Increase ACH debit that pulls the money from the sponsor's external account straight into the nonprofit's Pollen account. No Pollen-owned account touches the money. A sponsor whose **rail** is set to `push` instead sends each payment from its own bank, as [ADR 0003](/reference/decisions/0003-nonprofits-own-their-accounts-pollen-never-holds-sponsor-money) described. The rail is a per-sponsor setting, `pull` by default, set by Pollen in config and changed only by a two-person Pollen action. A batch takes its sponsor's rail at release.

@@ -6,6 +6,8 @@ title: "0015: The database is reached only through a private link"
   Synced from [`docs/adr/0015-the-database-is-reached-only-through-a-private-link.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0015-the-database-is-reached-only-through-a-private-link.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: the MVP._
+
 The hosting requirements (POL-10) say a leaked connection string alone must be useless: the database accepts connections only from our services. PlanetScale runs in AWS `us-east-1` and offers an AWS PrivateLink endpoint, and Render can connect to one with a Render Private Link. We reach PlanetScale only that way. Its IP rule allows only private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), so every connection from the internet is refused: Render's public route, our laptops, and PlanetScale's own `pscale` CLI. In the test (POL-10, 2026-11-17), every check that passed over the public route passed over the link, and the public routes were refused with `28000 connection not allowed for branch`.
 
 ## Considered options

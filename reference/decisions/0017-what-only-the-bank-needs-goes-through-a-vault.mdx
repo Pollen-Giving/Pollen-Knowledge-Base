@@ -6,6 +6,8 @@ title: "0017: What only the bank needs reaches it through a vault, and Pollen ne
   Synced from [`docs/adr/0017-what-only-the-bank-needs-goes-through-a-vault.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0017-what-only-the-bank-needs-goes-through-a-vault.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: after the MVP (Payments)._
+
 Under Managed compliance (POL-22) the bank verifies the control person, and Increase's Entity API asks for their full Social Security number. [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key) says Pollen never stores an SSN. We go further: Pollen's code never receives one, not even in memory. The control person types the SSN into a field from a **vault** (Basis Theory), embedded in Pollen's page. Pollen gets back a token, and the vault's proxy swaps the token for the number on the call to Increase. The same path carries any document the bank asks for. The line is: if Pollen reads it for a rule, it's ours, encrypted under [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key). If only the bank needs it, it goes through the vault.
 
 ## Considered options

@@ -6,6 +6,8 @@ title: "0005: The audit log is two append-only logs: actions and access"
   Synced from [`docs/adr/0005-the-audit-log-is-two-append-only-logs.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0005-the-audit-log-is-two-append-only-logs.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: the MVP._
+
 F-F4 asks for one append-only audit log covering sign-ins, views of donor data, releases, holds, decisions and exports. Tributary's action log was its audit trail, but it never recorded reads, and nothing stopped a row being edited. We keep the action log for changes and add an **access log** for reads of protected data. The **audit log** is the two read together through a database view, not a third table.
 
 Reads aren't actions. Making a page view an action would push every read through the serializable engine ([ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers)) and stretch "action" to cover things that change nothing. Two tables also let the read path hold INSERT on the access log only, so a bug or an attacker there can't write a row that looks like a release. One table with a kind column would save a `UNION` and little else: its rows have different shapes (an action carries params, edits, effects and an idempotency key; an access entry carries record ids and field classes), and reads would far outnumber the actions the engine looks up on every call.

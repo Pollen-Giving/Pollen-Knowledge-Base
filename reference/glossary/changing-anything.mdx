@@ -11,11 +11,11 @@ Who asked for an action: a person (acting as one of their members, as an operato
 _Avoid_: User, principal, caller
 
 **API client**:
-A sponsor's own system acting for that sponsor through Pollen's API, with one role, identified by the API key it presents.
+A sponsor's own system acting for that sponsor through Pollen's API, with one role, identified by the API key it presents. Not in the MVP.
 _Avoid_: Integration, bot, service account
 
 **API key**:
-The secret Pollen issues to a sponsor so its system can act as an API client. It belongs to the sponsor, carries one role (grants or viewer, never admin), and works in one environment only.
+The secret Pollen issues to a sponsor so its system can act as an API client. It belongs to the sponsor, carries one role (grants or viewer, never admin), and works in one environment only. Not in the MVP.
 _Avoid_: Secret key, credential (as a defined term)
 
 **Dashboard**:
@@ -23,11 +23,11 @@ Pollen's own screens, where people sign in and act for their sponsor, their nonp
 _Avoid_: Portal, web app, UI (as a defined term)
 
 **Public API**:
-The actions and reads Pollen promises to outside systems, under stable names and a version. Changing one in a way that breaks a caller needs a new version and notice. Everything not in it is internal.
+The actions and reads Pollen promises to outside systems, under stable names and a version. Changing one in a way that breaks a caller needs a new version and notice. Everything not in it is internal. Not in the MVP.
 _Avoid_: External API, integration API, v1 (as a name for the whole)
 
 **Breaking change**:
-A change to the public API after which a caller written for it could fail or be misled: something removed, renamed, required, narrowed or given a new meaning. It ships only in a new version. Adding something a caller can ignore is not a breaking change.
+A change to the public API after which a caller written for it could fail or be misled: something removed, renamed, required, narrowed or given a new meaning. It ships only in a new version. Adding something a caller can ignore is not a breaking change. Not in the MVP.
 _Avoid_: Major change, incompatible change
 
 **Action**:

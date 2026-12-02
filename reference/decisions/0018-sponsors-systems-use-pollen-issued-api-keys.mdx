@@ -6,6 +6,8 @@ title: "0018: Sponsors' systems use Pollen-issued API keys, not WorkOS"
   Synced from [`docs/adr/0018-sponsors-systems-use-pollen-issued-api-keys.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0018-sponsors-systems-use-pollen-issued-api-keys.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: after the MVP: no API keys are issued yet._
+
 Large sponsors want to send grants from their own systems (Customer API map, POL-84). People sign in through WorkOS ([ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)), but a sponsor's system authenticates with an **API key** that Pollen issues: a long random secret sent as `Authorization: Bearer`, checked against a hash in our own database. Each key acts as an **API client** for exactly one sponsor, with one role, so row-level security ([ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties)) and every action's "who may run it" apply exactly as they do for a person. Issuing and revoking a key are actions, so both land in the audit log.
 
 ## Considered options

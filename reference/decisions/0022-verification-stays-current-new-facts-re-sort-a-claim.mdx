@@ -6,6 +6,8 @@ title: "0022: Verification stays current: new facts re-sort a claim"
   Synced from [`docs/adr/0022-verification-stays-current-new-facts-re-sort-a-claim.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0022-verification-stays-current-new-facts-re-sort-a-claim.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: after the MVP (POL-108)._
+
 _Not in the MVP. Until it's built, a Verified claim is re-sorted only by a new rules version ([ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)), and the release gate's fresh sanctions and standing checks before each payment ([ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment)) are the backstop._
 
 "Verify once, payable everywhere" only holds while what was verified is still true. Officers leave, the IRS revokes exemptions, and organizations and people are added to sanctions lists. [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code) re-sorts claims when the rules version changes, but nothing re-sorts them when the facts change. We treat a new fact like new rules: **monitoring** records it as evidence on the claim, and the live rules version decides again, rerunning only the checks that fact affects. A Verified claim stays Verified, moves to Review, or becomes Blocked, and the release gate ([ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment)) holds payments for anything not Verified. The cost is that we have to watch feeds continuously and map each one to the checks it touches. A timer alone would leave a revoked nonprofit showing as Verified until its next date.

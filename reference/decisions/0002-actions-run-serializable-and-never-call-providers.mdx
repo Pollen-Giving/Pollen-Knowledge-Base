@@ -6,6 +6,8 @@ title: "0002: Actions run serializable and never call providers"
   Synced from [`docs/adr/0002-actions-run-serializable-and-never-call-providers.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0002-actions-run-serializable-and-never-call-providers.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: the MVP._
+
 Every action runs in a single Postgres transaction at SERIALIZABLE isolation. On a serialization failure, the engine re-runs the whole action (load, criteria, apply) up to three times. Several pilot rules are races across rows that per-row version checks or READ COMMITTED would let through:
 
 - one bank account per charity

@@ -6,6 +6,8 @@ title: "0019: The dashboard and the public API are two front doors on one engine
   Synced from [`docs/adr/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: the MVP for the dashboard; the public API comes after the MVP._
+
 Large sponsors want to send grants from their own systems (Customer API map, POL-84), but we don't yet know enough to design that product, so its questions are paused. What we settle now is how a public API fits the foundation, so it can grow as features ship. The dashboard and the public API both call the same actions and reads, with the same rules, permissions and audit log. Each has its own routes, host, credential and rate limits. An action can be public with no screen, so the API can lead the dashboard. A read built for one page stays internal, so the dashboard can change freely.
 
 ## Considered options

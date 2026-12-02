@@ -6,6 +6,8 @@ title: "0008: Providers are reached only through the outbox and answer only thro
   Synced from [`docs/adr/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
+_Scope: the MVP._
+
 _Amended by POL-69: one exception. `POST /sign-in` exchanges the code from WorkOS's sign-in synchronously, because the person is waiting for their session ([ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)); the `signIn` action it then runs stays pure. A guard test keeps every other route and every action from calling a provider._
 
 _Amended by POL-75: a second request waits on something outside Pollen. `POST /uploads/irsLetter` stores the claimant's sealed IRS letter in the documents bucket before it runs `uploadIrsLetter`, because the bytes can't ride in an action's params. It is Pollen's own storage, not a provider interface. The DNS check and the officer and address checks are effects the worker answers itself (`dns` and `internal`), not vendors.
