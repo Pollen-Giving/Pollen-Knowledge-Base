@@ -1,0 +1,26 @@
+---
+title: "0026: Prod has its own PlanetScale database"
+---
+
+<Note>
+  Synced from [`docs/adr/0026-prod-has-its-own-planetscale-database.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0026-prod-has-its-own-planetscale-database.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Scope: the MVP._
+
+PlanetScale held one Postgres database, named `prod`, with three branches: `main` for prod, and `staging` and `demo`. Each branch is its own cluster with its own data and login roles, but PlanetScale scopes some controls to the whole database, not the branch (POL-134): people's access, the IP rule, and deletion, which takes every branch and its backups with it. So no one could be given staging without prod, and a break-glass window on staging opened prod too. We split before the pilot holds real data: **`prod`** holds only `main`, and **`pollen-nonprod`** holds `demo` and `staging`.
+
+## Considered options
+
+- **One database, three branches.** Cheapest, but access, the IP rule and deletion are shared, so non-prod work reaches prod.
+- **One database per environment.** Isolates demo from staging as well, at $5/month more and a third set of database settings, with no one yet who needs demo but not staging.
+- **Prod and non-prod (chosen).** Separates prod from everything else for $5/month more: every database needs a production branch, and `pollen-nonprod`'s is `demo`.
+
+## Consequences
+
+- **Non-prod access never reaches prod.** A person, team or service token can be given `pollen-nonprod` alone.
+- **Each database has its own IP rule,** private ranges only ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)), so a break-glass window opens one database, not all three environments.
+- **Deletion protection is on** for `prod`'s `main` and both `pollen-nonprod` branches.
+- **`demo` is `pollen-nonprod`'s production branch** (PS-5, single node), and `staging` a development branch. Which branch is production there only sets size and console access, not who can reach prod.
+- **A branch can't move between databases.** Staging and demo started empty in the new database; the migrations rebuilt the schema on deploy.
+- **The `prod` database keeps its name,** so the `pscale` commands for prod are unchanged.

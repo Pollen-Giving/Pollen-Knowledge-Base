@@ -6,10 +6,17 @@ title: "Reaching the database by hand (break-glass)"
   Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#reaching-the-database-by-hand-break-glass) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
-PlanetScale lets in only private ranges, so nothing outside Render reaches the database, `pscale` included. Until POL-83 builds `requestProductionAccess`, an emergency query goes like this:
+PlanetScale lets in only private ranges, so nothing outside Render reaches the database, `pscale` included. Prod is the `prod` database (only `main`); staging and demo are branches of `pollen-nonprod` ([ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database)). Each database has its own IP rule:
+
+| Database         | Branches          | IP rule id     |
+| ---------------- | ----------------- | -------------- |
+| `prod`           | `main`            | `q8ejoldz5oh8` |
+| `pollen-nonprod` | `demo`, `staging` | `exb5y21zc1qa` |
+
+Until POL-83 builds `requestProductionAccess`, an emergency query goes like this (shown for prod; for staging or demo, use `pollen-nonprod` and its rule id):
 
 1. Find your IP: `curl -s https://checkip.amazonaws.com`.
-2. Add it to the one IP rule, keeping the private ranges, and say who and why in the description. The rule's id is `q8ejoldz5oh8` (`pscale database ip-restriction list prod --org pollen`):
+2. Add it to that database's IP rule, keeping the private ranges, and say who and why in the description (`pscale database ip-restriction list <database> --org pollen`):
 
    ```sh
    pscale database ip-restriction update prod q8ejoldz5oh8 --org pollen \
@@ -28,4 +35,4 @@ PlanetScale lets in only private ranges, so nothing outside Render reaches the d
 
 5. Note what you ran, and why, where the team will see it.
 
-PlanetScale allows one rule covering every role, so this opens the database to your IP for every role while it's open. Keep the window short.
+This opens the whole database to your IP for every role while it's open, though never the other database. To narrow it, add `--role <role>` to a separate rule instead. Keep the window short.
