@@ -21,14 +21,12 @@ Every request to an `app-*` host passes Cloudflare first, then reaches Render wi
 
 **Follow one request.** Every response carries a `cf-ray` header (`curl -sI https://app-staging.pollengiving.com/health | grep -i cf-ray`). Search that ID in Security ▸ Analytics ▸ Events to see whether a rule touched it.
 
-**Take Cloudflare out of the picture.** `/health` skips the origin check, so ask Render's edge directly, with Cloudflare's network bypassed:
+**Cloudflare or Render?** There is no path around our zone from outside: Render's own edge is on Cloudflare, so any request for an `app-*` host, at any Cloudflare address, runs our zone's rules first (a `--connect-to` aimed at the `onrender.com` address still does). Instead:
 
-```sh
-curl -s --connect-to app-staging.pollengiving.com:443:pollen-api-staging.onrender.com:443 \
-  https://app-staging.pollengiving.com/health
-```
-
-`ok` there but a failure through the normal address means the problem is in Cloudflare (a rule, the transform, TLS). A failure in both means it's Render or our app. Any other path asked this way answers `forbidden`, which is the shield working.
+- **Is the service up?** Look at the service in Render: its events, logs and health checks run inside Render, not through Cloudflare.
+- **Is a rule in the way?** Find the request's `cf-ray` in Security ▸ Analytics ▸ Events. No event and a Render log line for it means the request reached our app.
+- **Is it TLS or the custom domain?** A `525` or `526` means Render has no valid certificate for the host: check the custom domain under the service in Render.
+- **Last resort:** turn a host's record to DNS only in Cloudflare for a minute. Requests then skip our zone's rules, and our app answers `forbidden` to anything but `/health`, because the transform rule no longer adds the secret. Turn proxying back on straight after.
 
 **Act fast without a deploy.** Block an abusive IP or country, or rate-limit one path harder, as a custom rule under Security ▸ Security rules; it applies within seconds. Note what you added, and why, where the team will see it, and remove it when it's no longer needed.
 
