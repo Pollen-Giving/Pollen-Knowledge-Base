@@ -16,7 +16,7 @@ Every API sits behind Cloudflare ([ADR 0020](/reference/decisions/0020-cloudflar
 
 Each API refuses, with 403, any request but `/health` that lacks the `pollen-origin-secret` header, and a deployed API won't start without `POLLEN_ORIGIN_SECRET`. Its `onrender.com` address stays on for now, because Better Stack's `/health` checks still use it (see Paging); without the secret it answers `forbidden` to anything but `/health`. So the order matters: put Cloudflare in front first, then merge the check.
 
-The apex `pollengiving.com` and `www` stay on the Vercel landing page until the new repo serves it. Moving DNS to Cloudflare must not interrupt them.
+The apex `pollengiving.com` and `www` moved off Vercel later, once the new repo served the landing page (see Moving `www` and the apex). Moving DNS to Cloudflare must not interrupt them.
 
 1. **Copy the zone before moving it.** List every record from the DNS provider's own page (Squarespace ▸ DNS ▸ DNS Settings), not from lookups: Cloudflare's automatic scan missed `handbook` (Mintlify), `nonprofit` and `sponsor` (Vercel) and the Resend records under `verify`.
 2. **Add the zone to Cloudflare** on the Pro plan, and check that it answers exactly as the old provider does for every record (`dig <name> @miles.ns.cloudflare.com` against `@nsb1.squarespacedns.com`). Every record that isn't one of ours stays **DNS only** (grey cloud): Vercel, Mintlify, Google Workspace and Resend.

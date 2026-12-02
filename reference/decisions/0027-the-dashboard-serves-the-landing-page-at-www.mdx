@@ -1,0 +1,26 @@
+---
+title: "0027: The Dashboard serves the landing page at www"
+---
+
+<Note>
+  Synced from [`docs/adr/0027-the-dashboard-serves-the-landing-page-at-www.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0027-the-dashboard-serves-the-landing-page-at-www.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Scope: the MVP._
+
+`pollengiving.com` was served by tributary on Vercel. To retire it, the new codebase has to serve at least the landing page (POL-155). The landing page is part of the Dashboard, not a separate site: it's what the Dashboard shows a visitor who isn't signed in, as it was in tributary. So the prod service, which already serves the Dashboard's API at `app.`, also answers `www.pollengiving.com`, and the apex redirects there.
+
+## Considered options
+
+- **A separate static site** (a Render static site or another host) for the public pages. Keeps marketing apart from the API, but makes the landing page a second product with its own deploys, and isn't how we think of it.
+- **One address for everything, `www.` only**, as tributary had. The simplest address for people, but it moves [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine) and 0020's `app.` host, its Cloudflare rules and its cookies, for no gain today.
+- **One service, two addresses (chosen).** The prod service answers `www.` and `app.`. A signed-out visitor at `/` on any host gets the landing page; signing in and the signed-in screens stay at `app.`.
+
+## Consequences
+
+- **The landing page is plain files** in `site/`, served as they are by the customer door (`src/api/landing.ts`), with no build step. Its one browser script is allowed by the JavaScript guard, and Prettier leaves `site/` as designed.
+- **It ships like any other change:** staging and demo show it at `app-staging.` and `app-demo.` before `deploy-production` takes it to prod.
+- **Cloudflare in front of `www.`** too ([ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host)): its transform rule sends prod's origin secret, so `www.` gets the same shield, managed rules and per-host analytics as `app.`. Traffic for each host can be told apart in Cloudflare, since Render's metrics combine them.
+- **The apex redirects to `www.`** with a 308 at Cloudflare, as it did on Vercel; the mail records beside it don't change.
+- **The sign-up form opens an email** to Paul, Cyprien and Arjun, as tributary's page did when nothing stored entries. Storing them is its own action, to build later.
+- **`sponsor.`, `nonprofit.` and `demo.pollengiving.com` stay on Vercel** for now (POL-148).

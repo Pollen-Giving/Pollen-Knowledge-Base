@@ -1,0 +1,16 @@
+---
+title: "Moving `www` and the apex"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#moving-www-and-the-apex) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+The prod API also answers `www.pollengiving.com` with the landing page ([ADR 0027](/reference/decisions/0027-the-dashboard-serves-the-landing-page-at-www)); the apex redirects to `www`. Before the move both were Vercel records in Cloudflare, DNS only: `www` a CNAME to `73c6936003b284d2.vercel-dns-016.com`, the apex an A record to `216.150.1.1`. Putting those two back, DNS only, is the rollback, and takes effect within a minute.
+
+1. **Check the page first:** the landing page answers at `https://app.pollengiving.com/` once its commit is on prod, and looks like the live one.
+2. **Render:** `www.pollengiving.com` is in prod's `domains` in `render.yaml`, so the Blueprint has added it to `pollen-api-prod` (unverified until the next step).
+3. **Transform rule:** extend prod's rule to match `www` as well: `http.host in {"app.pollengiving.com" "www.pollengiving.com"}`. The secret doesn't change.
+4. **`www`:** change the record to a **proxied** CNAME to `pollen-api-prod.onrender.com`, then verify the domain in Render (Settings ▸ Custom Domains ▸ Verify).
+5. **Apex:** make its A record **proxied** (the target no longer matters), and add a redirect rule (Rules ▸ Redirect Rules): when the hostname equals `pollengiving.com`, redirect with 308 to `concat("https://www.pollengiving.com", http.request.uri.path)`, keeping the query string. Leave the MX, SPF, DKIM and verification records alone.
+6. **Check from outside:** `https://www.pollengiving.com/` answers 200 with the landing page and no `server: Vercel` header; `https://pollengiving.com/anything` answers 308 to the same path on `www`; mail still arrives.

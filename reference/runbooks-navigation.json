@@ -6,6 +6,7 @@
     "reference/runbooks/restoring-the-database",
     "reference/runbooks/reaching-the-database-by-hand-break-glass",
     "reference/runbooks/turning-on-the-shield",
+    "reference/runbooks/moving-www-and-the-apex",
     "reference/runbooks/debugging-through-cloudflare",
     "reference/runbooks/asking-for-an-action-on-staging",
     "reference/runbooks/sending-a-test-email",
