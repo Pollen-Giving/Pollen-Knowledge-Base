@@ -103,6 +103,9 @@
             ]
           },
           {
+            "$ref": "./reference/flows-navigation.json"
+          },
+          {
             "group": "Trust & safety",
             "pages": [
               "product/trust-and-safety/kyn-rules",
