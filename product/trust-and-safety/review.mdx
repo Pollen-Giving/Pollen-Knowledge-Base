@@ -31,7 +31,7 @@ Operators add evidence and record whether it meets the policy. They never set a 
 - a redeemed mailed code
 - their own sign-off
 
-Routine mail without an exception needs one reviewer. An IRS-letter, email or other defined exception needs two different operators. Each operator checks off the evidence reviewed; the record includes their name, the time and the evidence checked. These reviews do not waive any required evidence.
+Every MVP claim takes the mail route until POL-106 confirms bank-data coverage. Ordinary mail without an exception needs one operator. Any exception, including an IRS-letter or email exception, needs two different operators. Each operator ticks the evidence checked; the record includes their name and the time. These checks never waive required evidence.
 
 Missing evidence stays unresolved until the required checks and reviews are complete. The KYN MVP ends at a verification result; the later payment product pays only Verified nonprofits.
 
@@ -44,9 +44,9 @@ The MVP feature list plans written operator procedures for claims the normal che
 | Situation                         | Planned procedure                                                                                                                       |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Slow path through a paid preparer | The operator finds the firm that prepared the nonprofit's tax filing independently, contacts it, and records the result.                |
-| Officer list unavailable or insufficient | A 147C or CP 575 can support the role exception only with a mailed code and two different operators. |
+| Officer list unavailable or insufficient | An accepted IRS letter (147C, CP 575, 4168C or determination letter) can support the role exception only with a mailed code and two different operators checking it against IRS records. |
 | State-standing flag or missing IRS record | Reconcile with an operator; a listing or missing record is not an automatic rejection. |
-| Churches | Route to an operator in the MVP. CP 575 supports some cases with mailed proof and two operators; the full church policy remains open (POL-116). |
+| Churches | Missing records go to an operator, not automatic rejection. Usable IRS-letter evidence can support the defined exception. The dedicated path for churches without an IRS record is after-MVP work (POL-116). |
 | Public entities                   | A .gov domain and a treasury account.                                                                                                   |
 | Fiscal sponsors, parent accounts and group-exemption chapters | The dedicated path remains to be defined (POL-109). Do not treat shared tax status or a shared account as automatic acceptance. See [Fiscal sponsors](/product/parties/fiscal-sponsors). |
 | No admin can sign in              | Account recovery. Payments to the verified account continue meanwhile. A new person vouching for the nonprofit means a new claim that supersedes the old one. |
@@ -65,8 +65,8 @@ The MVP feature list plans written operator procedures for claims the normal che
 
 ## The full detail
 
-- [December 1 decisions](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796183748196939): agreed KYN changes and open follow-ups.
-- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): evidence and exception rules.
+- [Canonical KYN flow](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md): current flow and open implementation work. The source repository remains authoritative; see [Keeping in sync](/handbook/keeping-in-sync).
+- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): working explanation of the evidence and exceptions.
 - [Glossary: Verifying](/reference/glossary/verifying): Review, evidence, mailed code and decision.
 - [Glossary: Changing anything](/reference/glossary/changing-anything): case and approval.
 - [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code): why operators add evidence rather than set lanes.

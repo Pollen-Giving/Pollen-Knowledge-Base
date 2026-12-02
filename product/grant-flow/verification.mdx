@@ -22,15 +22,15 @@ Evidence is a fact recorded on a claim and never edited. The rules read only evi
 
 The person check uses Persona for an ID document, selfie and liveness check. A 990-N principal officer counts as listed-officer evidence. Control of the nonprofit's domain can be shown by an email link or DNS proof; DNS can also resolve a mismatch with the domain on the filing.
 
-If the officer list cannot establish the person's role, a 147C or CP 575 can support an exception, together with a mailed code and two different operators. The letter never proves authority on its own. Missing IRS records and state-standing flags go to an operator, not automatic rejection. Churches use operator review in the MVP; CP 575 supports some cases, while the full church policy remains open.
+If the officer list cannot establish the person's role, an accepted IRS letter can support an exception: 147C, CP 575, 4168C or a determination letter. It requires a mailed code and two different operators checking it against IRS records. The letter never proves authority on its own. Missing IRS records and state-standing flags go to an operator, not automatic rejection. A church with usable IRS-letter evidence may use that exception; the dedicated path for churches without an IRS record is after-MVP work (POL-116).
 
-## Decisions, lanes and tiers
+## Decisions, lanes and routes
 
-A decision is the rules' answer on a claim at one moment: its lane and reasons, with the rules version and evidence it read. A claim is in the lane of its latest decision. The MVP has one successful outcome, Verified, whether reached through ordinary evidence or supplemental review:
+A decision records the claim's lane, route and reasons, the rules version and the evidence it read. The route is standard, mail or exception, with the number of operators who checked the evidence. Only Pollen sees the route. The claim is in the lane of its latest decision, and every Verified claim meets the same standard:
 
 - **Confirmed fraud or ineligibility gives Blocked.**
 - **Unclear evidence gives Review.** People gather the required evidence, and the rules decide again.
-- **Complete evidence and required review give Verified.** There is no lower sponsor-facing acceptance tier.
+- **Complete evidence and required review give Verified.** There are no tiers.
 - **A personal-account mistake gets a warning and retry.** Warn before connection; if the claimant selects a personal or unrelated account, let them choose another and restart bank checks. Block if they insist on their own account or fraud signals warrant it.
 
 An unfinished check or a provider error means no decision: the claim is in no lane and is retried.
@@ -40,7 +40,7 @@ Operators work claims in Review, but they add evidence, never lanes: an independ
 The rules live in a rules version: a named, frozen set of checks, thresholds and limits. Every decision records its version, so it can always be explained in plain words, including what evidence would clear a claim in Review.
 
 <Info>
-  Still to define: what qualifies as 12 months of charity use, bank-data coverage and the sanctions match threshold. Missing history uses the defined supplemental route; it is not itself fraud. Continuous monitoring after verification is a fast follow, outside the MVP.
+  Every MVP claim takes the mail route until POL-106 confirms what the bank-data provider returns. The planned standard route uses an account at least 12 months old, shown by its oldest posted transaction or open date, or an independently confirmed sponsor grant settled to that exact account at least 12 months ago. Sponsor-grant evidence (POL-101) and the sanctions match threshold remain open. Monitoring after Verified is after-MVP work.
 </Info>
 
 **Example.** A sole officer passes identity checks but cannot establish their role from the officer list. A 147C or CP 575, a redeemed mailed code and two different operators can support the role exception. Bank ownership and every other required check must still pass.
@@ -49,10 +49,10 @@ The rules live in a rules version: a named, frozen set of checks, thresholds and
 
 <Steps>
   <Step title="Fast track: connect the bank">
-    The claimant connects the exact nonprofit-owned account. When identity, role, domain, ownership and qualifying history are established and no flags remain, the standard route needs no mail or supplemental reviewer.
+    The standard route requires an account at least 12 months old, a verified domain and no unresolved flags. It needs no mailed code or operator. This route is unavailable in the MVP until POL-106 confirms bank-data coverage; every MVP claim therefore takes the mail route.
   </Step>
   <Step title="Slow path: a mailed code">
-    A mailed code can support missing organizational history or a permitted exception. It does not replace identity, role or bank ownership. Use a qualified current organizational address; recent or unclear address history needs corroboration. Routine mail cases need one reviewer. IRS-letter, email and other defined exceptions need two different operators.
+    A mailed code supports the organizational connection or a permitted exception; identity, role and bank ownership must still be established. Use the nonprofit's own address, independently found in a record at least 12 months old and still current. For a nonprofit less than 12 months old, an IRS letter sent there, such as CP 575 or a determination letter, counts as the address record. Recent or unclear addresses need corroboration and two operators. Ordinary mail needs one operator; any exception needs two different operators.
   </Step>
 </Steps>
 
@@ -60,9 +60,11 @@ The rules live in a rules version: a named, frozen set of checks, thresholds and
   Lob is the planned mailing provider. The decision tree defines code expiry, invalidation and reissue controls; the delivery integration still needs validation.
 </Info>
 
+Pollen posts the mailed code as soon as identity has passed, the exact account is connected and a qualified address is known, so delivery overlaps the remaining checks. Final verification still waits for all required evidence and operator checks.
+
 ## What the nonprofit sees
 
-The nonprofit sees a useful next step, such as records being reconciled, without internal fraud reasons or a rejection screen. After looking up a nonprofit, a sponsor sees its lane, reasons and check results, not its internal route or tier, claimant identity, protected data or which sponsor supplied evidence.
+The nonprofit sees a useful next step, such as records being reconciled, without internal fraud reasons or a rejection screen. After looking up a nonprofit, a sponsor sees its lane, reasons and check results, not its internal route, claimant identity, protected data or which sponsor supplied evidence.
 
 Blocked is final for that claim. Reconsideration requires a new claim, new evidence and two different operators. Each operator records the evidence checked, their name and the time.
 
@@ -79,8 +81,8 @@ Blocked is final for that claim. Reconsideration requires a new claim, new evide
 
 ## The full detail
 
-- [December 1 decisions](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796183748196939): agreed KYN changes and open follow-ups.
-- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): evidence and exception rules.
+- [Canonical KYN flow](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md): current flow and open implementation work. The source repository remains authoritative; see [Keeping in sync](/handbook/keeping-in-sync).
+- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): working explanation of the evidence and exceptions.
 - [Glossary: Verifying](/reference/glossary/verifying): evidence, mailed code, decision, lane, tier, rules version.
 - [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code): rules as frozen versions, and operators adding evidence.
 - [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): the fast track and the slow path.

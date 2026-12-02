@@ -3,22 +3,22 @@ title: "Invitations"
 description: "How a sponsor asks a nonprofit to claim itself in Pollen, and how the sponsor tracks the answer."
 ---
 
-An invitation asks an unclaimed nonprofit to start its claim in Pollen. In the KYN MVP, a sponsor looks up the nonprofit by EIN and checks its shared status before inviting it. If a claim is already in progress or Verified, the sponsor sees that result and no second invitation goes out. An invitation itself proves nothing about the nonprofit or the person who receives it.
+An invitation asks a nonprofit to start its claim in Pollen. The sponsor first looks it up by EIN. If an invitation or claim is already underway, or the nonprofit is Verified, show its shared progress or result and send no second invitation. Do not reveal which sponsor started it. An invitation is never evidence.
 
 ## When a sponsor invites
 
-After looking up an unclaimed nonprofit, the sponsor approves the contact destination before sending. For the MVP, the sponsor enters the email manually; an email from an IRS filing can be prefilled when available. Candid contact enrichment is a fast follow. The lookup and invitation are separate actions in both the UI and API; exact endpoint names remain to be defined.
+The sponsor chooses a letter to the address on record, an email to its own contact, or both, and approves the destination before sending. IRS data provides addresses and officers' names and titles, not officer emails or phone numbers. Officer emails can be offered once a source is available (POL-100). The dashboard and public API expose the same flow; looking up a nonprofit and sending an invitation are separate actions.
 
-**Example.** A donor-advised fund looks up a food bank by EIN. If it is already Verified, the fund sees its result. If a claim is underway, the fund sees its progress. Only an unclaimed nonprofit needs a new invitation.
+**Example.** A donor-advised fund looks up a food bank by EIN. If it is already Verified, the fund sees its result. If an invitation or claim is underway, the fund sees its progress and no second invitation goes out. Otherwise, the fund chooses how to invite it.
 
 ## Reminders and tracking
 
-Every invitation and reminder is logged, and the sponsor can follow stages such as invitation sent, claim opened and checks running. Physical invitation delivery remains design work; it is not a mandatory step for every MVP claim. An invitation letter is separate from a mailed verification code.
+Every invitation and reminder is logged, and the sponsor can follow stages such as invited, claim opened and checks running. The sponsor chooses letter, email or both. An invitation letter carries no code and is never evidence; it is separate from a mailed code.
 
-After looking up a nonprofit, a sponsor can see its lane, reasons and check results. It cannot see the internal verification route or tier, claimant identity, protected bank data, or which sponsor supplied evidence. Other sponsors see the same shared claim progress.
+After looking up a nonprofit, a sponsor can see its lane, reasons and check results. It cannot see the internal verification route, claimant identity, protected bank data, or which sponsor supplied evidence. Other sponsors see the same shared claim progress.
 
 <Info>
-  Still to define: invitation expiry, exact message copy, timer-reset rules and recontact limits. The agreed stall threshold is 14 days.
+  The stall threshold is 14 days after the invitation goes out, whether by letter, email or both. Nothing is resent automatically. If the sponsor chooses not to contact the nonprofit again, the invitation stays open and a later claim still counts.
 </Info>
 
 ## What happens if the nonprofit doesn't respond
@@ -32,9 +32,9 @@ The earlier payment plan below applies after the KYN MVP:
 
 ## What the nonprofit experiences
 
-The nonprofit receives the invitation and follows it into Pollen to make a claim. The flow saves progress as they go. Verification checks the person, their authority, the nonprofit and its bank account. A mailed code may supply missing organizational evidence, but it does not replace identity or bank-ownership checks. The nonprofit sees a useful next step rather than internal fraud reasons or a rejection screen. See [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification).
+The nonprofit follows the invitation into Pollen and signs in to start a claim. Verification checks the person, their authority, the nonprofit and its exact bank account. Every MVP claim takes the mail route until POL-106 confirms bank-data coverage. A mailed code supports the organizational connection; it does not replace identity or bank ownership. The nonprofit sees a useful next step without internal fraud reasons or a rejection screen. See [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification).
 
-An invitation to claim a nonprofit is not the same as a team sign-in invitation, which adds a person as a member of a team that already exists. Both are emails Pollen sends, but only the first is an invitation in Pollen's glossary sense.
+An invitation to claim a nonprofit is not the same as a team sign-in invitation, which adds a person as a member of a team that already exists. A member invitation is an email; a nonprofit's invitation can be a letter, an email or both.
 
 ## What to remember
 
@@ -46,8 +46,8 @@ An invitation to claim a nonprofit is not the same as a team sign-in invitation,
 
 ## The full detail
 
-- [December 1 decisions](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796183748196939): agreed KYN changes and open follow-ups.
-- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): evidence and exception rules.
+- [Canonical KYN flow](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md): current flow and open implementation work. The source repository remains authoritative; see [Keeping in sync](/handbook/keeping-in-sync).
+- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): working explanation of the evidence and exceptions.
 - [Glossary: Verifying](/reference/glossary/verifying): invitation, claim, lane.
 - [Glossary: Parties](/reference/glossary/parties): sponsor, nonprofit, member.
 - [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): what a sponsor can and can't see about a nonprofit.
