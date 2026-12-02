@@ -9,7 +9,7 @@ description: "The lane for claims with incomplete or unclear evidence, and how o
 
 <Steps>
   <Step title="The rules send a claim to Review">
-    At least one check came back unclear. For example, two recent-change signals at once, or account history the rules can't confirm. The decision says what evidence would clear it.
+    At least one check needs a person to act at its exception step, and none found confirmed fraud. For example, two recent-change signals at once, or account history the rules can't confirm. The decision says what evidence would clear it.
   </Step>
   <Step title="A case opens">
     A claim in Review is a **case**: something a person must look at and settle. Each case says whether Pollen or the sponsor must act.
@@ -31,7 +31,7 @@ Operators add evidence. They never set a lane, and there is no "approve" button 
 - a redeemed mailed code
 - their own check of the evidence
 
-On the mail and exception routes, one operator or two check the evidence. Each check is evidence the rules read. It is not a two-person approval, because there is no action for a second person to approve (see [Two-person approvals](/product/trust-and-safety/two-person-approvals)).
+The mail route needs one operator and an exception route needs two; that count is a check in the rules version. Each check is evidence the rules read. It is not a two-person approval, because there is no action for a second person to approve (see [Two-person approvals](/product/trust-and-safety/two-person-approvals)).
 
 The default is that nothing moves. Until the rules give Verified, the claim stays in Review, and the release gate pays only Verified nonprofits. In the pilot there is no daily cap on how many claims one operator works.
 
@@ -58,7 +58,7 @@ The MVP feature list plans written operator procedures for claims the normal che
 - Review means the evidence is incomplete or unclear. It is not a hold, and it is not "pending".
 - Operators record evidence. The rules set the lane. No one approves a claim by hand.
 - Until the rules give Verified, the nonprofit can't be paid.
-- On the mail and exception routes one or two operators check the evidence, and each check is evidence, not an approval.
+- The mail route needs one operator and an exception route two, and each check is evidence, not an approval.
 - Every procedure is written down, and every step leaves a record.
 
 ## The full detail

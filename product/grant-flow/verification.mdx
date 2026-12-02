@@ -22,13 +22,14 @@ The MVP feature list plans the detail. The person check is an ID document, a sel
 
 ## Decisions, lanes and routes
 
-A decision is the rules' answer on a claim at one moment: its lane, route and reasons, with the rules version and the evidence it read. A claim is in the lane of its latest decision. Every check runs every time and comes out pass, unclear or fail:
+A decision is the rules' answer on a claim at one moment: its lane, route and reasons, with the rules version and the evidence it read. A claim is in the lane of its latest decision. Every check runs every time and comes out as one of four results: pass, pending, needs a person, or confirmed fraud. Then:
 
-- **Any fail gives Blocked**, for example a clear officer mismatch or an account owned by someone else.
-- **Any unclear gives Review.** People gather more evidence, and the rules decide again.
-- **Every check satisfied gives Verified.** There are no tiers: every Verified claim meets one standard, and its decision records the **route** it took (standard, with an account at least 12 months old; mail, with a mailed code instead; or exception, with operators' corroboration) and how many operators checked the evidence (none, one or two).
+- **Any check that found confirmed fraud gives Blocked**, for example a clear officer mismatch or an account owned by someone else. Blocked is final for that claim: the way back is a new claim with new evidence.
+- **Otherwise, any pending check means no decision yet.**
+- **Otherwise, any check that needs a person gives Review.** People gather more evidence, and the rules decide again.
+- **Every check passing gives Verified.** There are no tiers: every Verified claim meets one standard, and its decision records the **route** it took (standard, with an account at least 12 months old and a verified domain, which is not available in the MVP; mail, with a redeemed mailed code and one operator; or exception, with two operators).
 
-An unfinished check or a provider error means no decision: the claim is in no lane and is retried.
+A pending check or a provider error means no decision yet: the claim is in no lane and is retried. Missing or unclear evidence never gives Blocked.
 
 Verification is meant to stay current: new facts, such as a sanctions listing or an IRS revocation, would be recorded as evidence and re-sort the claim ([ADR 0022](/reference/decisions/0022-verification-stays-current-new-facts-re-sort-a-claim)). That monitoring waits until after the MVP. Until then a Verified claim is re-sorted only by a new rules version, and the release gate's fresh checks before each payment are the backstop.
 
@@ -73,7 +74,7 @@ The result is explained in plain language, and no result is a "rejection" screen
 
 - The rules decide every lane, from evidence alone. People add evidence; nobody sets a lane.
 - Evidence is never edited. A person check's evidence is its outcome and reference, never ID images.
-- Fail means Blocked, unclear means Review, every check satisfied means Verified, with the route it took recorded.
+- Confirmed fraud means Blocked, a check needing a person means Review, every check passing means Verified, with the route it took recorded.
 - Never show or describe Blocked to a nonprofit as a rejection.
 
 ## The full detail

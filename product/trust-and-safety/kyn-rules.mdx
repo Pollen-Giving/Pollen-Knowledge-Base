@@ -16,27 +16,28 @@ The rules read only **evidence**: facts recorded on a claim and never edited. Ev
 - a recent-change signal (see [Fraud signals](/product/trust-and-safety/fraud-signals))
 - an operator's finding (see [Review](/product/trust-and-safety/review))
 
-The rules never ask a provider anything while deciding. If evidence hasn't arrived, or a provider errored, no decision is made: the claim sits in no lane and is tried again.
+The rules never ask a provider anything while deciding. If evidence hasn't arrived, or a provider errored, no decision is made yet: the claim sits in no lane and is tried again.
 
 ## What a decision says
 
-Each check in a rules version returns pass, unclear or fail, with reasons. Every check runs on every decision. One rule then combines them:
+Each check in a rules version gives one of four results, with reasons. It passes; it is still waiting on a provider or a running check (pending); it needs a person to act at its exception step, such as an operator's corroboration (Review); or it found confirmed fraud or ineligibility (Blocked). Every check runs on every decision. One rule then combines them, in this order:
 
-| Checks come back      | Lane     | Route                                   |
-| --------------------- | -------- | --------------------------------------- |
-| Any check fails       | Blocked  | none                                    |
-| Any check unclear     | Review   | none                                    |
-| Every check satisfied | Verified | standard, mail or exception (see below) |
+| Checks come back                    | Result      | Route                                   |
+| ----------------------------------- | ----------- | --------------------------------------- |
+| Any check found fraud               | Blocked     | none                                    |
+| Otherwise, any check pending        | No decision | none                                    |
+| Otherwise, any check needs a person | Review      | none                                    |
+| Every check passes                  | Verified    | standard, mail or exception (see below) |
 
-**Verified** is the only lane in which a nonprofit can be paid. **Review** means the evidence is incomplete or unclear. **Blocked** means the evidence rules the claim out, such as a clear officer mismatch or an account owned by someone else. A nonprofit is never shown Blocked as a rejection.
+**Verified** is the only lane in which a nonprofit can be paid. **Review** means a person must act, such as an operator recording evidence. **Blocked** means the evidence confirms fraud or ineligibility. Missing or unclear evidence never gives Blocked. A nonprofit is never shown Blocked as a rejection.
 
 There are no tiers: every Verified claim meets one standard ([ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code), as amended by the KYN decision tree). What differs is the **route** it took, and the decision records it:
 
-- **Standard:** the bank account is at least 12 months old.
-- **Mail:** a mailed code stands in for the account history. Until charity use is defined, every MVP claim takes this route.
-- **Exception:** operators corroborated the evidence.
+- **Standard:** an account at least 12 months old and a verified domain, no flags, no operator. Not available in the MVP.
+- **Mail:** a redeemed mailed code and one operator.
+- **Exception:** any exception step, such as an IRS letter, no domain or a domain mismatch, and two operators.
 
-The decision also records how many operators checked the evidence (none, one or two). That check is evidence the rules read, not an approval. Only Pollen sees a route; a sponsor sees only Verified.
+How many operators a route needs is a check inside the rules version, not a rule in an action. An operator's check is evidence the rules read, not an approval. Only Pollen sees a route; a sponsor sees only Verified.
 
 <Info>
   Not written down yet: the thresholds inside each check. Each rules version holds them as fixed values.
@@ -46,7 +47,7 @@ Every decision records its rules version, lane, route, reasons, and the evidence
 
 ## Why rules versions are frozen code
 
-A **rules version** is a named, frozen set of every check, threshold and limit, such as `kyn-2026.11.0`. Pollen writes it as code, not as settings staff edit on a screen ([ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)). Editable settings would need their own approvals and versioning to be as safe, and a missing setting could quietly count as clear. The cost is that every rule change waits for a deploy, which in the pilot is the review Pollen wants anyway. A released version never changes, and old versions are kept for good.
+A **rules version** is a named, frozen set of every check, threshold and limit, such as `kyn-2026.11.0`. Pollen writes it as code, not as settings staff edit on a screen ([ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)). Editable settings would need their own approvals and versioning to be as safe, and a missing setting could quietly count as clear. The cost is that every rule change waits for a deploy, which in the pilot is the review Pollen wants anyway. A released version never changes, and old versions are kept for good. CI stores a hash of each released version's source, including every module it imports, and fails if it differs.
 
 The **release gate** is different: its checks are fixed and have no versions.
 
@@ -63,7 +64,7 @@ The **release gate** is different: its checks are fixed and have no versions.
     Before deploy, a read-only preview over every current claim shows how many would move. The approver sees it.
   </Step>
   <Step title="Go live">
-    The new version re-sorts every claim that isn't Blocked. A claim whose evidence now fails or is unclear moves to Blocked or Review at once, and the release gate stops its payments. A claim missing evidence only because a new check asks for something never collected stays Verified until a deadline set in the version, then moves to Review.
+    The new version re-sorts every claim that isn't Blocked. Blocked is final for that claim: the way back is a new claim with new evidence. A claim whose evidence now fails or needs a person moves to Blocked or Review at once, and, once payments exist, the release gate holds them. A claim missing evidence only because a new check asks for something never collected stays Verified until a deadline set in the version, then moves to Review.
   </Step>
 </Steps>
 
@@ -75,7 +76,7 @@ A **scenario table** lists example claims, each with the lane, route and reasons
 
 - The rules read only evidence. Nobody, operators included, sets a lane by hand.
 - A decision is a lane, a route, reasons and a rules version. Only Verified can be paid.
-- Any fail means Blocked, any unclear means Review. Missing evidence means no decision yet.
+- Confirmed fraud means Blocked, a check needing a person means Review, and anything pending means no decision yet. Missing or unclear evidence never gives Blocked.
 - Rules versions are frozen code. Changing a rule means a new version, a new scenario table and a deploy.
 - A new version re-sorts every claim that isn't Blocked, so a rule change can stop payments that are already flowing.
 
