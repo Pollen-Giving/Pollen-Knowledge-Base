@@ -38,7 +38,7 @@ CI runs the same checks in `.github/workflows/ci.yml`, with the same image as a 
 
 Render never deploys on its own. `deploy-staging` deploys staging; `deploy-production` deploys prod, then demo, and only a deployer named in `scripts/deploy.ts` may start it. See [Deploys](/engineering/practices/deploys). Prod also has Render's environment protection on (`protection: enabled`).
 
-Staging is the only deployed environment that names a host in the sources: `https://pollen-api-staging.onrender.com`. [The runbook](/reference/runbooks/asking-for-an-action-on-staging) shows how to ask for an action or a read there with the stubbed operator's secret and an `Idempotency-Key`.
+Each deployed API answers only at its own host behind Cloudflare: `https://app-staging.pollengiving.com`, `https://app-demo.pollengiving.com` and `https://app.pollengiving.com`. Its `onrender.com` address stays on until Better Stack checks the custom domains, and every request but `/health` must carry Cloudflare's origin secret (`POLLEN_ORIGIN_SECRET`, at least 32 characters, required on every deployed API). See [The Cloudflare shield](/engineering/networking/cloudflare). [The runbook](/reference/runbooks/asking-for-an-action-on-staging) shows how to ask for an action or a read there with the stubbed operator's secret and an `Idempotency-Key`.
 
 ## What changes between them
 
