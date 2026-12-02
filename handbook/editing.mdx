@@ -8,7 +8,7 @@ description: "How to change a page, and who is allowed to change what."
 | Role | Can | How they get it |
 | --- | --- | --- |
 | **Reader** | Read every page, search, ask the assistant | Signs in to the site |
-| **Editor** | Write and change handbook pages | A seat in the Mintlify dashboard, or write access to the `Pollen-Knowledge-Base` repo |
+| **Editor** | Write and change handbook pages | A seat in the Mintlify dashboard, or write access to the `pollen-knowledge-base` repo |
 | **Engineer** | Change reference pages, by changing their source in `pollen` | Commit access to the `pollen` repo |
 | **Admin** | Decide who can read and edit, and configure the site and the assistant | Admin role in the Mintlify dashboard |
 
@@ -26,14 +26,14 @@ Nobody edits a reference page on this site. Each one is a copy of a file in `pol
         Find the page in the sidebar and edit it. The editor shows the page as it will look.
       </Step>
       <Step title="Publish">
-        Publishing commits your change to `Pollen-Knowledge-Base`, and the site updates within a minute or two.
+        Publishing commits your change to `pollen-knowledge-base`, and the site updates within a minute or two.
       </Step>
     </Steps>
   </Tab>
   <Tab title="In the repo">
     <Steps>
       <Step title="Clone the repo">
-        `gh repo clone Pollen-Giving/Pollen-Knowledge-Base`
+        `gh repo clone Pollen-Giving/pollen-knowledge-base`
       </Step>
       <Step title="Change the page">
         Pages are MDX files at the same path as their URL. A new page also needs an entry in `docs.json`.
