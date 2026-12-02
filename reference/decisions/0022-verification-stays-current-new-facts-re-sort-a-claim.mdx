@@ -1,0 +1,24 @@
+---
+title: "0022: Verification stays current: new facts re-sort a claim"
+---
+
+<Note>
+  Synced from [`docs/adr/0022-verification-stays-current-new-facts-re-sort-a-claim.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0022-verification-stays-current-new-facts-re-sort-a-claim.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+"Verify once, payable everywhere" only holds while what was verified is still true. Officers leave, the IRS revokes exemptions, and organizations and people are added to sanctions lists. [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code) re-sorts claims when the rules version changes, but nothing re-sorts them when the facts change. We treat a new fact like new rules: **monitoring** records it as evidence on the claim, and the live rules version decides again, rerunning only the checks that fact affects. A Verified claim stays Verified, moves to Review, or becomes Blocked, and the release gate ([ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment)) holds payments for anything not Verified. The cost is that we have to watch feeds continuously and map each one to the checks it touches. A timer alone would let a revoked nonprofit go on being paid until its next date.
+
+## Considered options
+
+- **Re-verify on a timer** (every claim again each year). Simple to explain, but it misses a revocation or a sanctions listing for months, and it asks every claimant to redo checks whose facts haven't changed.
+- **No monitoring in the MVP.** The cheapest option, and it breaks the promise sponsors rely on when they pay a nonprofit someone else verified.
+- **Event-driven monitoring through the existing rules (chosen).**
+
+## Consequences
+
+- **Facts we watch:** sanctions re-screening of the nonprofit and the claimant; IRS revocations and Publication 78 changes; a newly filed return, which can drop the claimant from its officers; and state standing once there is a source (POL-107). Each arrives through the inbox ([ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)) and is recorded as evidence, never edited.
+- **Only affected checks rerun.** A new return reruns the officer check, not identity or the bank checks. This uses [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)'s re-sort, so the decision records its rules version and evidence like any other.
+- **A move to Review holds payments, it doesn't end the claim.** An operator gathers what's needed (for example, a current officer's confirmation once the claimant leaves the board) and the rules decide again. Only confirmed fraud or ineligibility gives Blocked.
+- **A change of where money goes isn't monitoring.** Money leaves only to a transfer destination, which takes two people ([ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations)), so a new bank account after verification never re-sorts the claim.
+- **Sponsors see the move.** A sponsor that looked the nonprofit up sees it back in Review or Blocked, with the reason ([ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties), as amended).
+- **Built in POL-108.** The flow in `docs/flows/kyn-from-sponsor-lookup.md` shows it after Verified.

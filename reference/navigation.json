@@ -23,7 +23,8 @@
       "reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys",
       "reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine",
       "reference/decisions/0020-cloudflare-shields-every-public-host",
-      "reference/decisions/0021-the-public-api-is-versioned-by-path-and-breaks-only-in-a-new-version"
+      "reference/decisions/0021-the-public-api-is-versioned-by-path-and-breaks-only-in-a-new-version",
+      "reference/decisions/0022-verification-stays-current-new-facts-re-sort-a-claim"
     ]
   }
 ]
