@@ -1,9 +1,9 @@
 ---
 title: "The Cloudflare shield"
-description: "Why Cloudflare will sit in front of every public host, what it does and doesn't do, and what's built."
+description: "Why Cloudflare sits in front of every public host, what it does and doesn't do, and how to debug through it."
 ---
 
-Pollen has decided to put Cloudflare in front of every public host that reaches its Render services, from the first deploy (ADR 0020). This page explains that decision in plain language: what the shield covers, how it stops anyone going around it, which job is the shield's and which is the app's, and what it costs. None of it is built yet. If you are adding a route, a host or a rate limit, read this first.
+Pollen has decided to put Cloudflare in front of every public host that reaches its Render services, from the first deploy (ADR 0020). This page explains that decision in plain language: what the shield covers, how it stops anyone going around it, which job is the shield's and which is the app's, and what it costs. The API's side of it is built; the Cloudflare setup is a runbook procedure done by hand in a dashboard. If you are adding a route, a host or a rate limit, read this first.
 
 ## Why from the first deploy
 
@@ -15,26 +15,30 @@ Render already runs on Cloudflare, and it supports a Cloudflare-proxied custom d
 
 | Host | Serves | When |
 | --- | --- | --- |
-| `app.` | The dashboard | From its first deploy |
+| `app-staging.pollengiving.com` | The staging API | Declared in `render.yaml` |
+| `app-demo.pollengiving.com` | The demo API | Declared in `render.yaml` |
+| `app.pollengiving.com` | The prod API, and the dashboard | Declared in `render.yaml` |
 | The staff admin host | Operators' sign-in and screens | From its first deploy |
 | `api.` | The public API, as a second Render service | When the public API exists |
 
-The handbook (on Mintlify) is not part of this decision. The website and the other hosts on Vercel aren't either, but the plan is to move them to Render behind Cloudflare too, which would put every Pollen host behind this shield. See [How traffic flows](/engineering/networking/overview#the-website-and-other-vercel-hosts).
+The apex `pollengiving.com` and `www` stay on the Vercel landing page, as DNS-only records in Cloudflare, until the new repo serves the landing page. The handbook (on Mintlify) is not part of this decision. The other hosts on Vercel aren't either, but the plan is to move them to Render behind Cloudflare too, which would put every Pollen host behind this shield. See [How traffic flows](/engineering/networking/overview#the-website-and-other-vercel-hosts).
 
 ```mermaid
 flowchart LR
   C["Browser, API client or provider"] --> CF["Cloudflare: floods, managed rules, bots, per-IP ceiling"]
   CF -- "adds the secret header" --> R["Render custom domain"]
   R --> A["API: checks the header, then who is asking"]
-  X["Anyone trying onrender.com"] -. "address turned off" .-> R
+  X["Anyone trying onrender.com"] -. "forbidden, except /health" .-> R
 ```
 
 ## Two locks against going around it
 
 A shield is useless if someone can reach the service behind it directly. ADR 0020 adds two locks:
 
-1. **The `onrender.com` address is turned off** on every Render service, so it answers only at its custom domain.
-2. **A secret header.** Cloudflare adds a secret header to every request it passes on, and the app refuses any request without it. This covers someone who reaches Render's edge directly with the right host name. The secret is a Render secret, rotated like any other.
+1. **The `onrender.com` address is turned off** on every Render service, so it answers only at its custom domain. It stays on for now, because Better Stack's `/health` checks still use it. Until they check the custom domains, it answers `forbidden` to everything but `/health`. It goes off as a planned step once every monitor has moved.
+2. **A secret header.** Cloudflare adds the environment's secret, in the `pollen-origin-secret` header, to every request it passes on, and the app refuses any request without it. This covers someone who reaches Render's edge directly with the right host name. The secret is a Render secret (`POLLEN_ORIGIN_SECRET`), rotated like any other.
+
+The check answers `403` with the body `forbidden` and compares in constant time. It skips only `/health`, which Render's own health check calls and which never passes through Cloudflare. A deployed API refuses to start without the secret, which must be at least 32 characters. The worker takes no requests, so it needs none.
 
 ## The shield handles bulk traffic, the app handles identity
 
@@ -61,21 +65,42 @@ Cloudflare Pro, at about $25 a month per domain.
 | Render's built-in protection only | Free, and enough while only known sponsors use the dashboard, but it has no managed firewall rules and nothing Pollen controls in front of an open API |
 | Fastly, or AWS CloudFront with WAF | Comparable protection, more to set up and run, and no gain at Pollen's size |
 
+## Setting it up and debugging it
+
+Cloudflare's own settings live in its dashboard, not in the repo. [Turning on the shield](/reference/runbooks/turning-on-the-shield) gives the order: copy the zone, move the nameservers, make a secret per environment, add the three hosts as proxied CNAMEs with SSL/TLS on Full (strict), add a transform rule per host that sets the header, then merge the check. The order matters, because the check must deploy only after Cloudflare is in front. The runbook turns on the Cloudflare Managed Ruleset and a per-IP rate limit (more than 600 requests a minute gets a 429 for a minute), and leaves Super Bot Fight Mode off, since it challenges sponsors' servers.
+
+When a request fails, first work out which side of Cloudflare it failed on. [Debugging through Cloudflare](/reference/runbooks/debugging-through-cloudflare) reads each error:
+
+| What the caller sees | Whose problem |
+| --- | --- |
+| A Cloudflare-branded page, or `429` from the rate limit | Cloudflare's rules |
+| `520`, `521`, `522`, `524` | Render isn't answering |
+| `525`, `526` | TLS between Cloudflare and Render |
+| `403` with the body `forbidden` | The app's origin check: the secret doesn't match |
+| A JSON refusal with a `code` | The app itself |
+
+Every response carries a `cf-ray` header you can search in Cloudflare's Security events.
+
 ## What's built today
 
-Nothing. As checked on 2026-12-01: there is no Cloudflare account setup in the sources, DNS has no records for `app.`, `api.` or the staff admin host, and the API still answers at its `onrender.com` address ([the runbook](/reference/runbooks/index) calls staging at `pollen-api-staging.onrender.com`). The code has no secret-header check, no rate limits and no `api.` service.
+<Note>
+  Checked against the code and `render.yaml` on 2026-12-02. Built: the origin check in `src/api/app.ts`, the start-up rule in `src/environment.ts`, and `render.yaml`, which gives each API its custom domain and declares `POLLEN_ORIGIN_SECRET`. Each `onrender.com` address is still on (`renderSubdomainPolicy: enabled`) until Better Stack checks the custom domains. Not built: the `api.` service and the staff admin host. The Cloudflare account, DNS records and transform rules are dashboard settings, so the sources can't confirm they are in place.
+</Note>
 
 <Info>
-  Not written down yet: the staff admin host's name; where DNS for the shielded hosts will be served once Cloudflare is in front; the secret header's name and how it is rotated without downtime; how Better Stack's `/health` checks will reach the API once `onrender.com` is off and the header is required; and which host providers' webhooks will use and how bot filtering lets them through.
+  Not written down yet: the staff admin host's name; which host providers' webhooks will use and how bot filtering lets them through; and when Better Stack's `/health` checks move from `onrender.com` to the custom domains, so the address can go off (`/health` skips the origin check, so it answers without the header).
 </Info>
 
 ## What this means for your work
 
 - Never put a limit that depends on who is calling in Cloudflare. Per-person and per-key limits belong in the app.
 - Never treat a request as trusted because it came through Cloudflare. Identify the caller in the app every time.
-- Don't depend on an `onrender.com` address. It stops answering once the shield is up.
+- Don't depend on an `onrender.com` address. It answers only `/health` for now, and it will be turned off once Better Stack checks the custom domains.
+- When a request fails through a shielded host, you can't take Cloudflare out of the picture from outside. Use Render's events and logs, the request's `cf-ray` in Cloudflare's Security Events, or a `525` or `526` (no valid certificate for the custom domain). The runbook's "Debugging through Cloudflare" has the steps.
+- Every route but `/health` needs the `pollen-origin-secret` header, so a request that skips Cloudflare gets `403 forbidden`.
+- After rotating an origin secret, change Render's `POLLEN_ORIGIN_SECRET` and the Cloudflare transform rule together. Until both match, that environment refuses everything but `/health`.
 - Keep request bodies out of every log, Cloudflare's included. Personal data never appears in a log.
-- When the secret header is built, make every route check it, including `/inbox/<provider>`, and rotate it like any Render secret.
+- A new route is covered by the origin check automatically, including `/inbox/<provider>`, because it runs before every route but `/health`.
 
 ## The full detail
 
@@ -83,5 +108,6 @@ Nothing. As checked on 2026-12-01: there is no Cloudflare account setup in the s
 - [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): two hosts, two services, and rate limits by caller.
 - [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): staff sign-in on a separate host.
 - [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): why SSNs and bank documents never pass through Pollen or Cloudflare.
+- [Turning on the shield](/reference/runbooks/turning-on-the-shield) and [Debugging through Cloudflare](/reference/runbooks/debugging-through-cloudflare): the setup order and how to read an error.
 - [Glossary: Changing anything](/reference/glossary/changing-anything) and [Parties](/reference/glossary/parties): dashboard, public API, API key and operator.
 - [How traffic flows](/engineering/networking/overview), [Sign-in](/engineering/security/auth) and [Render](/engineering/partners/render).

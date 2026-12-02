@@ -5,9 +5,13 @@ description: "A claim's external account as evidence, and the transfer destinati
 
 When a person claims a nonprofit, they usually connect the nonprofit's existing bank account, its **external account**. That account does two separate jobs. On the claim, it is **evidence** that the nonprofit is real and that this person can act for it. After verification, it becomes the nonprofit's first **transfer destination**: a place money may leave the Pollen account to. Pollen keeps these two jobs apart on purpose, and the rules for changing where money goes follow from that.
 
+<Note>
+  In the MVP, the account is evidence only. No money moves, so there are no transfer destinations yet: the claim's account becomes the first one only when Payments ships, as its own recorded step. The sections on transfer destinations and bank changes describe the decided design, which is not built yet ([ADR 0025](/reference/decisions/0025-the-mvp-ships-kyn-and-the-money-model-stays-decided)).
+</Note>
+
 ## The account as evidence
 
-A bank sign-in that shows the nonprofit owns the account is the strongest proof a claimant can act for it. It is the default fast track. A bank-data provider (Plaid or similar) reads the account: who owns it and its history. It never moves money. If the account belongs to someone other than the nonprofit, the claim lands in **Blocked**. A claimant who can't connect a bank can take the slow path, where a code posted to the nonprofit's address on record stands in for it.
+A bank sign-in that shows the nonprofit owns the account is the strongest proof a claimant can act for it. It is the default fast track. A bank-data provider (Plaid or similar) reads the account: who owns it and its history. It never moves money. If the account belongs to someone other than the nonprofit, the claim lands in **Blocked**. In the MVP every claim connects its exact account, and a code is also posted to the nonprofit's address, tied to that account. A mailed code never replaces the connection.
 
 Evidence is never edited. A bank change later on doesn't touch the claim at all.
 
@@ -45,7 +49,7 @@ _Example:_ a food bank switches banks. Its finance lead, an admin, proposes the 
 
 ## What to remember
 
-- The claim's external account is evidence. Transfer destinations are where money may go. They are separate things.
+- The claim's external account is evidence. Transfer destinations are where money may go. They are separate things, and in the MVP only the evidence exists.
 - Money leaves a Pollen account only to one active transfer destination, and only from the available balance.
 - A new destination needs ownership evidence and a second admin. Proposing one places a hold.
 - A bank change never reopens or changes a claim.

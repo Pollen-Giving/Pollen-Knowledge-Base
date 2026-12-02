@@ -5,6 +5,10 @@ description: "Batches, release by two people, the release gate, and how each pay
 
 This page follows the money from a sponsor's upload to the deposit in a nonprofit's Pollen account. Two rules shape everything here. Pollen never holds sponsor money: each payment goes from the sponsor's external account straight into the nonprofit's own account. And no grant goes without passing the release gate, approved by two different people at the sponsor.
 
+<Note>
+  Not in the MVP. No money moves in the MVP; everything on this page is decided and comes with Payments ([ADR 0025](/reference/decisions/0025-the-mvp-ships-kyn-and-the-money-model-stays-decided)).
+</Note>
+
 ## From upload to release
 
 A sponsor uploads a batch: a set of grants it releases together, with one approval. Each accepted line of the upload is one grant. A sponsor's own systems can send grants too, using an API key Pollen issues, but a key can never release a batch on its own: releasing always needs a person. The MVP feature list plans a validation report with errors per line, and a double-pay guard so that uploading the same file twice pays nobody twice.

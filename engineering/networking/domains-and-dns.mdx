@@ -45,10 +45,16 @@ The MX, SPF, DKIM and site verification records for Google are the ones in the E
 
 ## Hosts that don't exist yet
 
-There are no records for `app.`, `api.` or the staff admin host. ADR 0019 puts the dashboard on `app.` and the public API on `api.`, and ADR 0020 puts Cloudflare in front of both and of the staff admin host. None of them is live. Today the API answers only at its Render `onrender.com` address. See [The Cloudflare shield](/engineering/networking/cloudflare).
+The table above was checked on 2026-12-01, before the shield. It has no records for the API hosts. ADR 0020 names them: `app-staging.pollengiving.com`, `app-demo.pollengiving.com` and `app.pollengiving.com`, which `render.yaml` declares as each API's custom domain. [Turning on the shield](/reference/runbooks/turning-on-the-shield) says to add each in Cloudflare as a proxied CNAME to the environment's `pollen-api-<env>.onrender.com`. There are still no records for `api.` or the staff admin host. See [The Cloudflare shield](/engineering/networking/cloudflare).
+
+The runbook also moves the zone's DNS from Squarespace to Cloudflare, so the table above stops being the whole truth once that is done. It does this in a careful order, because the apex and `www` must keep working:
+
+1. List every record from Squarespace's own page. Cloudflare's automatic scan missed `handbook`, `nonprofit`, `sponsor` and Resend's `verify` records.
+2. Add the zone to Cloudflare and check every record answers as it does now. Records that aren't ours (Vercel, Mintlify, Google Workspace, Resend) stay DNS only.
+3. Turn DNSSEC off at the old provider and wait out the DS record's TTL (24 hours) before changing the nameservers. Afterwards turn it on in Cloudflare and add its DS record at the registrar.
 
 <Info>
-  Not written down yet: the staff admin host's name, and where the DNS for the shielded hosts will be served once Cloudflare is in front of them.
+  Not written down yet: the staff admin host's name, and whether the nameservers have moved to Cloudflare. The sources show the procedure, not that it was done, so check the registrar before you rely on Squarespace's records.
 </Info>
 
 ## The handbook's move
@@ -85,11 +91,12 @@ Leave the Entri preset and the `_acme-challenge` and `_cf-custom-hostname` recor
 - Add verification TXT records first, wait for them to pass, then add the CNAME.
 - Never delete a record you can't explain. Ask first, because email and certificates depend on records that look unused.
 - Record every DNS change where the team will see it, and update this table.
-- Don't point anything at `app.` or `api.` until the Cloudflare setup is decided in detail.
+- Never move the nameservers without the runbook's steps. Copy the zone first, keep Vercel's, Mintlify's, Google's and Resend's records DNS only, and turn DNSSEC off and wait before the move.
 
 ## The full detail
 
-- [ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host): the hosts Cloudflare will shield.
+- [ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host): the hosts Cloudflare shields.
+- [Turning on the shield](/reference/runbooks/turning-on-the-shield): the DNS move, step by step.
 - [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): `app.` for the dashboard, `api.` for the public API.
 - [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): staff sign in with Google, limited to Pollen's Workspace domain.
 - [Glossary: Outside providers](/reference/glossary/outside-providers): provider, and the `email` provider interface.
