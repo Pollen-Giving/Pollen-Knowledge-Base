@@ -9,9 +9,15 @@ When a person claims a nonprofit, they connect its existing bank account, the **
 
 Bank access alone does not prove authority. A bank-data provider reads ownership and history for the exact selected account; identity, role and organizational evidence are also required. Warn the claimant before they connect a personal account. If they select a personal or unrelated account, let them choose another and restart the bank checks. Block if they insist on their own account or fraud signals warrant it.
 
-A mailed code can support missing history or a permitted exception. It never replaces evidence that the nonprofit owns the bank account. Routine mail needs one reviewer; defined exceptions need two different operators.
+A mailed code supports the organizational connection or a permitted exception; ownership of the exact bank account must still be established. Every MVP claim takes the mail route until POL-106 confirms bank-data coverage. Ordinary mail needs one operator; any exception needs two different operators.
+
+Pollen posts the mailed code as soon as identity has passed, the exact account is connected and a qualified address is known. A qualified address is the nonprofit's own address, independently found in a record at least 12 months old and still current. For a nonprofit less than 12 months old, an IRS letter sent there, such as CP 575 or a determination letter, counts as the record. Delivery can overlap the remaining checks; it does not waive them.
 
 Evidence is never edited. A bank change later on doesn't touch the claim at all.
+
+<Info>
+  Source clarification needed: the original text of [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations) says a mailed code can replace a connected bank. The newer [canonical KYN flow](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md) requires ownership of the exact account and uses mail for the organizational connection. This page follows the newer flow; ADR 0010 needs clarification in the source repository.
+</Info>
 
 ## Where money can leave to
 
@@ -55,8 +61,8 @@ _Example:_ a food bank switches banks. Its finance lead, an admin, proposes the 
 
 ## The full detail
 
-- [December 1 decisions](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796183748196939): agreed KYN changes and open follow-ups.
-- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): evidence and exception rules.
+- [Canonical KYN flow](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md): current flow and open implementation work. The source repository remains authoritative; see [Keeping in sync](/handbook/keeping-in-sync).
+- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): working explanation of the evidence and exceptions.
 - [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): why the evidence account and transfer destinations are separate, and the destination lifecycle.
 - [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval): how two-person approvals work.
 - [Glossary: Money](/reference/glossary/money): external account, transfer destination, transfer out, hold, available balance.
