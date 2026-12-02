@@ -1,0 +1,491 @@
+---
+title: "KYN from a sponsor's lookup"
+---
+
+<Note>
+  Synced from [`docs/flows/kyn-from-sponsor-lookup.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+The MVP path from a sponsor looking up a nonprofit to that nonprofit's KYN result. No money moves in this flow: it ends at the claim's lane, not at a payment or a Pollen account. Terms are as in [GLOSSARY.md](/reference/glossary/index); the rules are [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code), and what each party may see is [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
+
+Colours mark who acts: **sponsor**, **Pollen**, **provider**, **claimant** (the person acting for the nonprofit), **operator**. Each numbered box is explained, with its source, in the step-by-step table below the chart.
+
+```mermaid
+flowchart TD
+  classDef sponsor fill:#dbeafe,stroke:#1d4ed8,color:#0b1b3a
+  classDef pollen fill:#ede9fe,stroke:#6d28d9,color:#1e1037
+  classDef provider fill:#f1f5f9,stroke:#475569,color:#0f172a
+  classDef claimant fill:#dcfce7,stroke:#15803d,color:#052e16
+  classDef operator fill:#fef3c7,stroke:#b45309,color:#3a2203
+  classDef okResult fill:#15803d,stroke:#15803d,color:#ffffff
+  classDef stopResult fill:#b91c1c,stroke:#b91c1c,color:#ffffff
+  classDef infoResult fill:#ffffff,stroke:#64748b,color:#0f172a,stroke-dasharray:4 3
+  subgraph Setup["Setup"]
+    A0["1 · Pollen adds the sponsor"]:::operator
+    A1["2 · Sponsor's first person joins"]:::sponsor
+  end
+  subgraph Lookup["Lookup"]
+    L1["3 · Looks up a nonprofit by EIN"]:::sponsor
+    L2{"4 · Already verified or in progress, from any sponsor?"}:::pollen
+    LV["5 · Shows Verified"]:::infoResult
+    LP["6 · Shows progress"]:::infoResult
+    L3["7 · IRS record, sanctions, state standing"]:::pollen
+    L4{"8 · Eligible?"}:::pollen
+    LR["9 · Operator reconciles the records"]:::operator
+    LX["10 · Not eligible"]:::stopResult
+  end
+  subgraph Invitation["Invitation"]
+    I2["11 · Sponsor chooses how to reach them"]:::sponsor
+    I3["12 · Invitation letter"]:::provider
+    I4["13 · Invitation emails"]:::provider
+    I5{"14 · Claimed within 14 days?"}:::pollen
+    N1["15 · Sponsor and operator are told"]:::pollen
+    N2{"16 · Sponsor contacts again?"}:::sponsor
+    NX["17 · Invitation stays open"]:::infoResult
+  end
+  subgraph Claim["Claim"]
+    subgraph Person["Claimant and officer role"]
+      C1["18 · Someone at the nonprofit signs in"]:::claimant
+      C2["19 · Claim opens"]:::pollen
+      K2["20 · Proves who they are"]:::claimant
+      K3["21 · Screens the nonprofit and the person"]:::pollen
+      K4{"22 · Listed as an officer (990 or 990-N)?"}:::pollen
+      K4a["23 · Another officer confirms their role"]:::operator
+      K4b["24 · IRS letter: mail + two operators"]:::claimant
+    end
+    subgraph Email["Nonprofit email"]
+      K5{"25 · Domain: email link or DNS record?"}:::claimant
+      K5a["26 · No domain: corroborate their email"]:::operator
+      K5b["27 · Domain mismatch: resolve it"]:::operator
+    end
+    subgraph Bank["Bank account and history"]
+      K6["28 · Warned, then connects the account"]:::claimant
+      K7{"29 · Owned by the charity?"}:::pollen
+      K7a["30 · Bank confirms ownership"]:::operator
+      K8{"31 · Any conflicts or reuse?"}:::pollen
+      K8a["32 · Investigate the flag"]:::operator
+      K9{"33 · Account 12+ months old?"}:::pollen
+      K10{"34 · Is mail required anyway?"}:::pollen
+    end
+    subgraph Mail["Mail and approval"]
+      K11{"35 · Qualified mailing address?"}:::pollen
+      K11a["36 · Corroborate the address"]:::operator
+      K12["37 · Redeems the mailed code"]:::claimant
+      K13{"38 · How many operators must check?"}:::pollen
+      K13a["39 · One operator ticks the evidence"]:::operator
+      K13b["40 · Two operators tick the evidence"]:::operator
+      K14["41 · Final recheck"]:::pollen
+    end
+  end
+  subgraph Result["Result"]
+    VA["42 · Verified"]:::okResult
+    BL["43 · Blocked"]:::stopResult
+  end
+  A0 --> A1
+  A1 --> L1
+  L1 --> L2
+  L2 -- "verified" --> LV
+  L2 -- "in progress" --> LP
+  L2 -- "neither" --> L3
+  L3 --> L4
+  L4 -- "no" --> LX
+  L4 -- "unclear" --> LR
+  LR -- "resolved" --> L4
+  L4 -- "yes" --> I2
+  I2 -- "letter" --> I3
+  I2 -- "email" --> I4
+  I3 --> I5
+  I4 --> I5
+  I5 -- "yes" --> C1
+  I5 -- "no" --> N1
+  N1 --> N2
+  N2 -- "yes" --> I2
+  N2 -- "no" --> NX
+  C1 --> C2
+  C2 --> K2
+  K2 --> K3
+  K3 --> K4
+  K4 -- "yes" --> K5
+  K4a -- "confirmed" --> K5
+  K5 -- "verified" --> K6
+  K5 -- "no domain" --> K5a
+  K5 -- "mismatch" --> K5b
+  K5a --> K6
+  K5b --> K6
+  K6 --> K7
+  K7 -- "yes" --> K8
+  K7 -- "ambiguous" --> K7a
+  K7a -- "confirmed" --> K8
+  K8 -- "clear" --> K9
+  K8 -- "flag" --> K8a
+  K8a -- "resolved" --> K9
+  K9 -- "yes" --> K10
+  K9 -- "no" --> K11
+  K10 -- "yes" --> K11
+  K10 -- "no" --> K13
+  K11 -- "yes" --> K12
+  K11 -- "unclear" --> K11a
+  K11a -- "corroborated" --> K12
+  K12 --> K13
+  K13 -- "none" --> K14
+  K13 -- "one" --> K13a
+  K13 -- "two" --> K13b
+  K13a --> K14
+  K13b --> K14
+  K14 -- "all satisfied" --> VA
+  Claim -- "confirmed fraud or ineligible, at any check" --> BL
+  K4 -- "no match, another officer" --> K4a
+  K4 -- "no usable listing" --> K4b
+  K4a -- "no one reachable" --> K4b
+  K4b --> K5
+  K7 -- "personal or unrelated: pick another" --> K6
+```
+
+## Step by step
+
+### 1 · Pollen adds the sponsor
+
+**Who:** Operator
+
+A Pollen operator creates the sponsor in Pollen and sets how it will send payments later (pulled by Pollen or pushed by the sponsor). Nothing about any nonprofit happens yet.
+
+_Source: Action addSponsor_
+
+### 2 · Sponsor's first person joins
+
+**Who:** Sponsor
+
+Pollen emails a member invitation to the sponsor's first person. They sign in with a second factor and join the sponsor's team as an admin, a grants member or a viewer.
+
+_Source: Actions inviteMember, signIn, recordMemberJoined · ADR 0016_
+
+### 3 · Looks up a nonprofit by EIN
+
+**Who:** Sponsor
+
+The sponsor types the nonprofit's EIN. Pollen already knows every US charity from the IRS files, whether or not anyone there has used Pollen.
+
+### 4 · Already verified or in progress, from any sponsor?
+
+**Who:** Pollen
+
+Pollen checks whether this nonprofit already has a Verified claim, or whether an invitation or claim is already under way, from any sponsor.
+
+### 5 · Shows Verified
+
+**Who:** Shown to sponsor
+
+The nonprofit has already been through KYN. The sponsor sees that it's Verified, and every check. Nothing is sent to the nonprofit.
+
+_Source: [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) (amended)_
+
+### 6 · Shows progress
+
+**Who:** Shown to sponsor
+
+The sponsor sees how far the nonprofit has got: invited, claim opened, or checks running. No second invitation goes out, and the sponsor never learns which other sponsor started it.
+
+_Source: [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) (amended)_
+
+### 7 · IRS record, sanctions, state standing
+
+**Who:** Pollen
+
+Pollen matches the EIN to the legal entity and reads the IRS data: exemption status and classification, Publication 78, revocations and any reinstatement. It screens the organization against sanctions lists, reusing a screening under 30 days old, and checks state standing, such as California's "may not operate" list. The answer waits for the screening, unless the IRS records alone already make it Not eligible. From the latest return it takes the address on record, the website domain, and the officers' names and titles; a 990-N gives one principal officer. The answer has three parts: eligible, not eligible or unclear; the reasons, each with its source and release date; and those details. IRS data has no officer emails or phone numbers.
+
+_Source: Decision tree step 1 · officer contact details: POL-100 · state standing: POL-107_
+
+### 8 · Eligible?
+
+**Who:** Pollen
+
+Eligible: the flow goes on to the invitation. Not eligible: a confirmed revocation, the wrong classification (any exemption but 501(c)(3); a private foundation is 501(c)(3), so it is eligible), or a confirmed sanctions match. Publication 78 is shown but decides nothing, since some charities, such as churches, needn't be on it. Unclear: missing or conflicting records, a name-only sanctions alert, which is not a confirmed match, or a state standing listing, which isn't proof of IRS ineligibility.
+
+_Source: Decision tree step 1_
+
+### 9 · Operator reconciles the records
+
+**Who:** Operator
+
+Missing or conflicting records and state standing listings are never an automatic rejection. An operator works out the entity and its status, and the sponsor sees what they found. Once the nonprofit is confirmed eligible, the flow continues. If it's confirmed ineligible, the result is Not eligible.
+
+_Source: Decision tree step 1a_
+
+### 10 · Not eligible
+
+**Who:** End state
+
+The sponsor sees the reasons, each with its source and date. No invitation is sent, so no one at the nonprofit is contacted.
+
+### 11 · Sponsor chooses how to reach them
+
+**Who:** Sponsor
+
+The sponsor sees the address on record and the officers' names and titles. It chooses a letter to the address, which it may change, an email to its own contact at the nonprofit, or both. Officers' emails can be offered here once there's a source for them (POL-100). One admin or grants member approves. Viewers can't.
+
+_Source: POL-100_
+
+### 12 · Invitation letter
+
+**Who:** Provider
+
+Sent through a print-and-mail service to the address the sponsor chose. It explains Pollen and how to claim the nonprofit. It carries no code and isn't evidence of anything.
+
+_Source: Glossary: Invitation_
+
+### 13 · Invitation emails
+
+**Who:** Provider
+
+Sent to each contact the sponsor chose. They only deliver the invitation: reading an inbox proves nothing about who someone is.
+
+_Source: Glossary: Invitation_
+
+### 14 · Claimed within 14 days?
+
+**Who:** Pollen
+
+Pollen waits 14 days after the invitation goes out, whether it went by letter, by email or both, for someone at the nonprofit to sign in and claim it.
+
+### 15 · Sponsor and operator are told
+
+**Who:** Pollen
+
+If no one has claimed the nonprofit 14 days after the latest send, a daily job marks the invitation stalled. The sponsor sees it on its lookup, and operators see every stalled invitation and follow up. Nothing is emailed or resent automatically.
+
+### 16 · Sponsor contacts again?
+
+**Who:** Sponsor
+
+The sponsor decides whether to try again. It can use the same method or a different one. Trying again takes it back to choosing how to reach them.
+
+### 17 · Invitation stays open
+
+**Who:** Shown to sponsor
+
+The sponsor chose not to contact the nonprofit again. The invitation stays open, so a claim that comes in later still counts.
+
+### 18 · Someone at the nonprofit signs in
+
+**Who:** Claimant
+
+Whoever follows the letter or email signs in to Pollen. They aren't trusted yet. The claim answers four questions about them: is the nonprofit eligible, who is this person, is this the charity's bank account, and why should we trust their authority to act for it?
+
+_Source: Decision tree: four questions_
+
+### 19 · Claim opens
+
+**Who:** Pollen
+
+Pollen opens a claim: this person's request to act for this nonprofit and use one exact bank account. A claim opens only for a nonprofit a sponsor has invited, and it claims every open invitation for it; claims without an invitation wait for POL-110. Someone else may claim the same nonprofit too: that is a competing claim, a signal at step 31, never a refusal. The lookup's eligibility result comes with the claim and is checked again at the end.
+
+_Source: Action openClaim · decision tree step 1_
+
+### 20 · Proves who they are
+
+**Who:** Claimant
+
+An ID document, a selfie and a liveness check through the identity provider. A started session or a success redirect isn't enough: the provider's finished result is. A failure isn't final, and the person can retry.
+
+_Source: Decision tree step 2 · Action recordPersonCheck_
+
+### 21 · Screens the nonprofit and the person
+
+**Who:** Pollen
+
+Sanctions screening of the organization and the claimant. A name-only alert is not a confirmed match: an operator adjudicates it, and the claim waits. A confirmed prohibited match ends the claim.
+
+_Source: Decision tree step 3_
+
+### 22 · Listed as an officer (990 or 990-N)?
+
+**Who:** Pollen
+
+The claimant's verified name is matched against the officers on the latest return: 990 Part VII (excluding Former officers), 990-EZ Part IV, or the principal officer named on a 990-N. A return filed more than a year after its tax period ended can't establish a current role by itself. Initials, nicknames and name changes need an operator. If the name doesn't match and another current officer is listed, an operator reaches them. If there's no usable listing (a new organization, a sole officer, or a stale return), the claimant gives an IRS letter instead.
+
+_Source: Decision tree step 4_
+
+### 23 · Another officer confirms their role
+
+**Who:** Operator
+
+An operator independently reaches a different current officer. That officer is verified (identity, role, screening) and confirms the claimant's role and the exact bank account in their own session. Two operators must approve. If no other officer can be reached, the claimant can take the IRS letter path instead.
+
+_Source: Decision tree step 4a_
+
+### 24 · IRS letter: mail + two operators
+
+**Who:** Claimant
+
+For a new organization, a sole officer or a 990-N whose principal officer doesn't match, the claimant uploads an IRS letter that names the organization: a 147C (issued only to someone authorized for it), a CP 575 (mailed to the organization when its EIN was assigned), or a 4168C or determination letter. A letter is a copy, so it's never enough on its own: it makes the mailed code required, and it's an exception, so two operators check it against the IRS's own records.
+
+_Source: Paul's review · Glossary: Evidence_
+
+### 25 · Domain: email link or DNS record?
+
+**Who:** Claimant
+
+The claimant proves control of the website domain listed on the nonprofit's latest return in one of two ways: clicking a link sent to a mailbox on that domain, or adding a DNS record Pollen gives them. A DNS record is the stronger proof, since it shows control of the domain itself. A mailbox shows access to an inbox on that domain, not employment.
+
+_Source: Decision tree step 5_
+
+### 26 · No domain: corroborate their email
+
+**Who:** Operator
+
+Review confirms the nonprofit has no domain of its own (a blank website field isn't enough). Operators independently corroborate that the nonprofit uses the claimant's other email, and the claimant verifies access to it. From here on, mail and two operators are required.
+
+_Source: Decision tree step 5a_
+
+### 27 · Domain mismatch: resolve it
+
+**Who:** Operator
+
+The return lists a domain but the claimant can verify neither a matching mailbox nor a DNS record. Operators get an explanation, corroborate the claimant's current role independently, and corroborate any claimed domain change. Mail alone can't clear this. From here on, mail and two operators are required.
+
+_Source: Decision tree step 5b_
+
+### 28 · Warned, then connects the account
+
+**Who:** Claimant
+
+Before connecting, the claimant is warned that it must be the nonprofit's own account, in its legal name, not a personal one. They connect the exact account grants will go to, through the bank-data provider. That exact account is then held fixed through every later check. Changing it restarts the checks that depend on it.
+
+_Source: Decision tree step 6_
+
+### 29 · Owned by the charity?
+
+**Who:** Pollen
+
+The bank's account-owner names are compared with the charity's legal name or a verified alias. A personal or unrelated account isn't a block: the claimant is told why and picks another account, and the bank checks start again. It ends the claim only if the claimant insists on an account that is plainly their own, or there are fraud signals. Individual-only owners, missing owner data, or the same names on every account under one login are ambiguous.
+
+_Source: Decision tree step 7_
+
+### 30 · Bank confirms ownership
+
+**Who:** Operator
+
+With the claimant's permission, operators confirm ownership of the exact account through an independently found bank channel, using an account statement or bank letter. Microdeposits, nicknames, uploads or the last four digits alone don't count. Two operators must approve.
+
+_Source: Decision tree step 7a_
+
+### 31 · Any conflicts or reuse?
+
+**Who:** Pollen
+
+Pollen looks for competing claims on the nonprofit, one person claiming many unrelated nonprofits, the same account used across EINs, a filing gap of 2+ years, suspect amended returns, and several recent changes of address, domain, account, filer or preparer. A competing claim never overwrites an existing verified one.
+
+_Source: Decision tree step 8_
+
+### 32 · Investigate the flag
+
+**Who:** Operator
+
+Operators investigate the specific flag. A shared parent or chapter account needs evidence of the legal-payee relationship. Confirmed misuse or fraud ends the claim. If the flag is resolved, two operators must approve.
+
+_Source: Decision tree step 8a_
+
+### 33 · Account 12+ months old?
+
+**Who:** Pollen
+
+In the MVP, this answers no for every claim, so every claim takes the mail route, until POL-106 confirms what the bank-data provider returns. After that: the account has existed for at least 12 months, by its oldest posted transaction or its open date, or a sponsor settled a grant to this exact account 12+ months ago, independently confirmed. A CSV, a test payment or a claimant's receipt doesn't count. A younger account isn't a rejection: it means the mail route.
+
+_Source: Decision tree step 9 (simplified) · POL-106 · sponsor grants: POL-101_
+
+### 34 · Is mail required anyway?
+
+**Who:** Pollen
+
+Mail is required even though the history passed if the email check went through an exception (no domain, or a mismatch) or the claimant's role rests on an IRS letter.
+
+_Source: Decision tree step 10_
+
+### 35 · Qualified mailing address?
+
+**Who:** Pollen
+
+A qualified address is the organization's own address, independently found in a record at least 12 months old, with evidence it's still current: a street address or an exact PO box. For an organization less than 12 months old, an IRS letter sent to that address (a CP 575 or determination letter) counts as the record. A recent or unclear address, a virtual mailbox, a registered agent, or an officer's personal address doesn't qualify on its own.
+
+_Source: Decision tree step 11_
+
+### 36 · Corroborate the address
+
+**Who:** Operator
+
+Operators independently corroborate that the nonprofit uses the address and who receives or forwards its mail. Two operators must approve. An obsolete address has to be replaced with a qualified current one.
+
+_Source: Decision tree step 11a_
+
+### 37 · Redeems the mailed code
+
+**Who:** Claimant
+
+The code is tied to the verified claimant, the EIN and the exact account, and the letter names the claimant and the account's last digits. So Pollen posts it as soon as identity has passed, the account is connected and a qualified address is known. The 5–10 days in the mail then overlap the remaining checks. A sealed letter names the nonprofit, the claimant, the authority requested and the account's last digits, and says how to report a claim the nonprofit doesn't recognize. The code is tied to this EIN, claimant and account. It can only be redeemed in the claimant's own session, and it expires after 30 days. Five wrong tries void it, and a reissue revokes the old one. The claimant may ask for two new letters; after that only an operator reissues. Changing to a different account voids the code and posts a new one. The letter also carries a separate objection code: anyone holding it can enter it without signing in, and that stops the claim until an operator has looked into it.
+
+_Source: Decision tree step 12_
+
+### 38 · How many operators must check?
+
+**Who:** Pollen
+
+Standard route (an account 12+ months old and a verified domain, no flags): none; not available in the MVP until POL-106. Mail route with no exception: one. Any exception, including a role shown by an IRS letter: two. Operators check that the evidence meets the policy. They can't waive missing identity, role, ownership, eligibility, screening or a contradiction.
+
+_Source: Decision tree step 13_
+
+### 39 · One operator ticks the evidence
+
+**Who:** Operator
+
+One operator ticks each piece of evidence they checked, then approves. Their name, the time and the ticked evidence are recorded. If they don't approve, the claim stays in Review.
+
+_Source: Decision tree step 13a_
+
+### 40 · Two operators tick the evidence
+
+**Who:** Operator
+
+Two different operators each tick the evidence they checked and approve. Each approval is recorded with the operator's name, the time and the ticked evidence. If they disagree, the claim stays in Review.
+
+_Source: Decision tree step 13b · ADR 0009_
+
+### 41 · Final recheck
+
+**Who:** Pollen
+
+Pollen rechecks the latest eligibility and screening results, any open flags and every approval, and confirms that all of it still applies to the same claimant, EIN and exact account. Anything that changed reruns the checks it affects.
+
+_Source: Decision tree step 14_
+
+### 42 · Verified
+
+**Who:** End state
+
+The one successful end: the nonprofit is verified for this claimant and this exact bank account, and that is all the sponsor sees. Internally, the decision records its route (standard, mail or exception) and how many operators approved.
+
+_Source: Glossary: Verified, Route_
+
+### 43 · Blocked
+
+**Who:** End state
+
+A check found confirmed fraud or ineligibility: impersonation, a prohibited screening result, insisting on an account that isn't the charity's, no officer authority, or fabricated evidence. Blocked is final for that claim, which stays as it is until a new claim for the same nonprofit supersedes it. The only way back is that new claim, with new evidence, which two operators review. The nonprofit sees a plain-language message, never a rejection. The sponsor sees Blocked, with the reasons. Missing or unclear evidence never blocks: it keeps the claim in Review at that check, and technical failures are retried.
+
+_Source: Glossary: Blocked, Review_
+
+## What the sponsor sees
+
+Any sponsor that has looked a nonprofit up sees its stage while the invitation and claim run, then whether it's Verified, in Review or Blocked, with its reasons and every check broken out with its plain-English sentence ([ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties), as amended). It never sees protected data (the claimant's name or date of birth, account numbers), and never which sponsor's evidence a check used: account history shows only that it passed.
+
+## Decisions behind this flow
+
+- The lookup creates an **Invitation**, not a claim. A claim opens only when a person at the nonprofit signs in, so two sponsors looking up the same nonprofit never trip the claim registry's two-claims hold.
+- The lookup returns eligible, not eligible or unclear, with the reasons and the nonprofit's address and officers. Unclear records go to an operator, never to an automatic rejection. The sponsor chooses how to invite the nonprofit: a letter, an email to its own contact, or both. Officer emails need a source (POL-100).
+- The invitation is never evidence. The claim follows the KYN decision tree: identity, officer role, an email on the nonprofit's own domain, ownership of the exact bank account, and a connection to the real organization, through the account's history or a mailed code.
+- There is one standard and no tiers. A claim whose account is at least 12 months old needs no mail and no operator. Otherwise it takes the mail route, with one operator's check. Until POL-106 confirms what the bank-data provider returns, every MVP claim takes the mail route. Any exception needs two operators. Every check either passes, holds the claim in Review at that check, or ends it as Blocked. The full rules: [Pollen KYN — Complete Decision Tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o/edit).
+- The lookup also checks state standing. A state listing goes to an operator, not to Not eligible.
+- A small, new or sole-officer nonprofit isn't stuck: a 990-N's principal officer counts as a listed officer, and with no usable listing an IRS letter plus the mailed code and two operators shows the claimant's role.
+- A DNS record on the nonprofit's domain is accepted alongside the email link. The mailed code is posted as soon as identity has passed, the account is connected and a qualified address is known, so the mail overlaps the remaining checks: ownership, conflicts, history and the operator check.
+- A personal or unrelated bank account isn't a block: the claimant is warned before connecting, and can pick another account. Blocked is final for that claim; a new claim with new evidence, reviewed by two operators, is the way back. Each operator approval records the evidence they ticked.
+- There's no monitoring in the MVP: a Verified claim changes only under a new rules version. The release gate still checks sanctions and standing fresh before every payment ([ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment)). Monitoring comes after the MVP ([ADR 0022](/reference/decisions/0022-verification-stays-current-new-facts-re-sort-a-claim), POL-108).
+- Open: a source for officers' contact details (POL-100); sponsors' past grants as history evidence (POL-101); how much account history the bank-data provider returns (POL-106); a source for state standing (POL-107). After the MVP: monitoring after Verified (POL-108), fiscally sponsored projects and chapters under a group exemption (POL-109), churches with no IRS record (POL-116) and claims without an invitation (POL-110).
