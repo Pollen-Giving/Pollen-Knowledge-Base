@@ -1,6 +1,59 @@
 ---
 title: "Policies"
-description: "Company policies every teammate should know."
+description: "Pollen's signed security policies: what each one asks of you, and where the signed copy lives."
 ---
 
-{/* TODO: write this page in full, in plain language. The reference pages linked above hold the exact rules. */}
+Pollen keeps its security policies as signed documents in the shared drive, under **Compliance > 01 Policies**. The signed documents are the source of record. This page tells you what each one asks of you, in plain language, and links to it. If this page and a signed policy ever disagree, the policy wins, and this page needs fixing.
+
+Partners such as Plaid and our bank ask us to confirm that these policies exist, are signed and are followed. So they're not paperwork: when a policy says "the same working day" or "every quarter", someone outside Pollen may ask us to show that we did it.
+
+## The signed policies
+
+| Policy | What it covers | Approved |
+| --- | --- | --- |
+| [Information Security Policy](https://docs.google.com/document/d/1FtoHdXuKQh_uvkh8-ySyWKWNQK6WjMOC1k0qW5rr3yw/edit) | The umbrella policy: which data we hold and how each class is protected, the controls in force, incident response, vendors, and the annual review | 2 Dec 2026 |
+| [Access Control Policy](https://docs.google.com/document/d/1P_sF-3kom39eEztJoxj8Vrqq6cCpskRI8HyXCio6swQ/edit) | Who gets access to which system and at what level, how staff and customers sign in, joining and leaving, and the quarterly access review | 13 Nov 2026, re-approved 2 Dec 2026 |
+| [Vulnerability Management and End-of-Life Software Policy](https://docs.google.com/document/d/1rWoy-kjRNFpXNZUH2tVgehdrLoun73Pn9tmillHMGtg/edit) | How vulnerabilities are found, how fast each severity must be fixed, exceptions, and keeping runtimes and dependencies on supported versions | 13 Nov 2026, re-approved Dec 2026 |
+
+Arjuna Iyer (CTO) owns these policies and signs each review. Each one is reviewed at least once a year, and whenever a system it describes changes.
+
+## What they ask of you
+
+**Signing in and access** ([Access Control](https://docs.google.com/document/d/1P_sF-3kom39eEztJoxj8Vrqq6cCpskRI8HyXCio6swQ/edit))
+
+- Sign in to every work tool as yourself, with your Pollen account and two-step sign-in. No shared logins. See [Tools](/company/tools).
+- Ask for the lowest level of access that does the job, and say when you no longer need it.
+- Nobody connects to the production database from a laptop. Changes to production data go through the application or a reviewed migration.
+- When someone leaves or changes role, their access is removed the same working day, following the Staff Offboarding Procedure.
+
+**Handling data** ([Information Security §3](https://docs.google.com/document/d/1FtoHdXuKQh_uvkh8-ySyWKWNQK6WjMOC1k0qW5rr3yw/edit))
+
+- Restricted data (bank details, identity checks, donor details a sponsor hasn't released, tokens and keys) stays in production. Never copy it into a log, a test fixture, a commit, a message or a chat with an AI tool.
+- Staging and demo hold made-up data only.
+- Customer data is used only to deliver the service: never sold, rented or reused for anything else.
+
+**Security problems** ([Information Security §5](https://docs.google.com/document/d/1FtoHdXuKQh_uvkh8-ySyWKWNQK6WjMOC1k0qW5rr3yw/edit), [Vulnerability Management](https://docs.google.com/document/d/1rWoy-kjRNFpXNZUH2tVgehdrLoun73Pn9tmillHMGtg/edit))
+
+- If you suspect an incident (a leaked secret, access that shouldn't have happened, data in the wrong place), say so at once and start a dated note of what you saw. Containing it comes first.
+- A leaked secret is always critical: replace it and revoke the old one the same day.
+- Fix deadlines run from when the issue is known: critical in 7 days (48 hours if it can be exploited in production), high in 30, moderate in 90. CI blocks a deploy on any high or critical finding.
+
+## Policies still in draft
+
+These exist in the same folder but aren't signed yet, so treat them as the direction we're heading rather than rules:
+
+- **Privacy and Consent Policy**: what our public privacy policy must say, including consent before a nonprofit connects a bank account. Counsel drafts the public version.
+- **Data Retention and Deletion Policy**: how long each kind of record is kept and how it's deleted. Waiting on counsel to confirm the periods.
+- **Staff Offboarding Procedure** and **Quarterly Access Review**: the checklists behind the Access Control Policy, being updated for the current tools.
+
+## What to remember
+
+- The signed policies in the shared drive are the rules; this page is the summary.
+- Sign in as yourself everywhere, with two-step sign-in, and keep restricted data in production.
+- Report a suspected incident straight away, and replace a leaked secret the same day.
+
+## The full detail
+
+- [How auth works](/engineering/security/auth): sign-in for members, operators and API clients.
+- [Tools](/company/tools): signing in with your Pollen account, and keeping secrets in 1Password.
+- [Incidents](/engineering/practices/incidents): what to do when something breaks or is being paged.
