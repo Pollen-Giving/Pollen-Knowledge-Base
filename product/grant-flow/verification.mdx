@@ -44,6 +44,10 @@ The rules live in a rules version: a named, frozen set of checks, thresholds and
 
 ## Fast track and slow path
 
+<Note>
+  In the MVP every claim connects its exact bank account, and a mailed code is posted as well. The slow path below, where a mailed code replaces the connection, is not how the MVP works ([ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations)).
+</Note>
+
 <Steps>
   <Step title="Fast track: connect the bank">
     The claimant signs in to the nonprofit's bank through a bank-data provider, which must show the nonprofit as the account holder. For the pilot, an account the sponsor already pays, in the nonprofit's name, gets the fast track. It is planned to take about five minutes.
