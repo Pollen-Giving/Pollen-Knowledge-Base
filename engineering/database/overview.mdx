@@ -3,9 +3,9 @@ title: "The database"
 description: "Where Pollen's Postgres lives, how the app reaches it, and how you work with it."
 ---
 
-Everything Pollen knows lives in Postgres, one database per environment, hosted by PlanetScale in AWS `us-east-1`. Nothing on the internet can connect to it: the API and the worker reach it from Render through a Render Private Link, as a role that can't get round row-level security. This page is the map. What each table holds is on [Tables](/engineering/database/tables); how the schema is written is on [Data model](/engineering/database/data-model).
+Everything Pollen knows lives in Postgres, one database branch per environment, hosted by PlanetScale in AWS `us-east-1`. Nothing on the internet can connect to it: the API and the worker reach it from Render through a Render Private Link, as a role that can't get round row-level security. This page is the map. What each table holds is on [Tables](/engineering/database/tables); how the schema is written is on [Data model](/engineering/database/data-model).
 
-## One database per environment
+## One branch per environment
 
 Render runs three environments from one Docker image (`render.yaml`): **staging**, **demo** and **prod**. Each has an API service and a worker, in Render's Virginia region next to PlanetScale, and each has its own database branch, its own Private Link and its own connection settings. Prod's branch, `main`, is the only branch of a PlanetScale database called `prod`. Staging and demo are branches of a second database, `pollen-nonprod` ([ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database)). PlanetScale scopes people's access, the IP rule and deletion to a whole database, so this keeps non-prod access and break-glass windows away from prod. Staging deploys each green commit on `main`; demo and prod deploy together through the manual **deploy-production** workflow (see [Deploys](/engineering/practices/deploys)). A fourth environment, **local**, is Postgres in Docker on your laptop.
 
