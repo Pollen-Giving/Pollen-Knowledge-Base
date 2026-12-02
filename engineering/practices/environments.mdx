@@ -11,8 +11,8 @@ Pollen's code runs in five places. Two are for checking it: your machine and CI,
 | ----------- | ----------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
 | Local       | Writing code and running `npm run check`        | Your working copy                                                   | `postgres:17` from `compose.yaml`, a fresh database per test file | Fake by default, sandbox allowed | You                                                                      |
 | CI          | The `ci` workflow on every pull request and push to `main` | The commit under test                                               | `postgres:17` service container, fresh databases per test file | None used: tests set their own   | GitHub Actions                                                           |
-| Staging     | Seeing a change running after it lands on `main` | Automatically, once the commit is green on `ci` and `gitleaks`      | Its own `DATABASE_URL`: the `staging` branch of the PlanetScale database `pollen-nonprod`, through its own Private Link | Fake by default, sandbox allowed | Anyone holding the stubbed operator's secret, for actions and reads      |
-| Demo        | Demos, safe because every provider is fake       | By hand with prod, through **deploy-production**                     | Its own `DATABASE_URL`: the `demo` branch of the PlanetScale database `pollen-nonprod`, through its own Private Link | Fake only                        | No one, for actions or reads: every one answers 401                      |
+| Staging     | Seeing a change running after it lands on `main` | Automatically, once the commit is green on `ci` and `gitleaks`      | Its own `DATABASE_URL`: the `staging` branch of the PlanetScale database `pollen-staging`, through its own Private Link | Fake by default, sandbox allowed | Anyone holding the stubbed operator's secret, for actions and reads      |
+| Demo        | Demos, safe because every provider is fake       | By hand with prod, through **deploy-production**                     | Its own `DATABASE_URL`: the `demo` branch of the PlanetScale database `prod`, through its own Private Link | Fake only                        | No one, for actions or reads: every one answers 401                      |
 | Prod        | The real service                                 | By hand, through **deploy-production**, then demo                    | The `main` branch of the PlanetScale database `prod`, through a link that allows only prod | Live only                        | No one, for actions or reads, until people sign in                       |
 
 Every deployed environment serves `/health` to anyone. Better Stack checks it every minute (see [Incidents](/engineering/practices/incidents)).
@@ -85,7 +85,7 @@ Do it the way the existing settings are done:
 ## The full detail
 
 - [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the Private Link and why nothing outside Render reaches the database.
-- [ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database): prod has its own PlanetScale database; staging and demo share another.
+- [ADR 0026](/reference/decisions/0026-staging-has-its-own-planetscale-database): staging has its own PlanetScale database; prod and demo share the other.
 - [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox): fakes, sandboxes and live keys per environment.
 - [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): why actions never call providers.
 - [Engineering rules](/reference/engineering/agents): the hosting and deploy rows of the stack table.

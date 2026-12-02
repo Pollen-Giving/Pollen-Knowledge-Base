@@ -44,12 +44,12 @@ A point-in-time restore in PlanetScale lands on a **new host**. The Render Priva
   </Step>
 </Steps>
 
-Staging and demo work the same way, with their own links, in the `pollen-nonprod` database.
+Demo, in the `prod` database, and staging, in `pollen-staging`, work the same way, each with its own link.
 
 ## Other levers
 
 - **Roll back** by deploying an earlier green commit through **deploy-production**. A migration that already ran stays in place. See [Deploys](/engineering/practices/deploys).
-- **Querying prod by hand** goes through the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass), until a recorded way in is built (POL-83, `requestProductionAccess`). Each PlanetScale database has its own IP rule, which normally allows only private ranges ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)): `prod` for prod, `pollen-nonprod` for staging and demo ([ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database)). You add your own IP to that database's rule with `pscale database ip-restriction update`, saying who, why and when in its description. Then you query with `pscale sql` or `pscale shell`, whose ephemeral credentials are read-only unless you ask for more. Then you put the rule back to private ranges only, check that `pscale sql` is refused again, and note what you ran and why where the team will see it. The rule covers every role in that database, though never the other database, so it is open to your IP for as long as it stays there.
+- **Querying prod by hand** goes through the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass), until a recorded way in is built (POL-83, `requestProductionAccess`). Each PlanetScale database has its own IP rule, which normally allows only private ranges ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)): `prod` for prod and demo, `pollen-staging` for staging ([ADR 0026](/reference/decisions/0026-staging-has-its-own-planetscale-database)). You add your own IP to that database's rule with `pscale database ip-restriction update`, saying who, why and when in its description. Then you query with `pscale sql` or `pscale shell`, whose ephemeral credentials are read-only unless you ask for more. Then you put the rule back to private ranges only, check that `pscale sql` is refused again, and note what you ran and why where the team will see it. The rule covers every role in that database, though never the other database, so on `prod` it reaches demo's branch too, and it is open to your IP for as long as it stays there.
 
 ## Who's in charge
 
