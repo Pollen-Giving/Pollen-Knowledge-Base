@@ -33,7 +33,7 @@ PlanetScale already encrypts disks and backups. That does nothing against a leak
 
 The key is a Render secret, and the database never sees it. Every ciphertext starts with its key's version, so rotating adds a new key and a job re-encrypts.
 
-Some rules need to match encrypted values. For those Pollen keeps a **blind index**, an HMAC-SHA-256 under its own key. There are two: one over the verified name and date of birth, to spot one person behind several nonprofits, and one over routing plus account number, to match a claim's external account to a sponsor's prior payments. Nothing else is indexed.
+Some rules need to match encrypted values. For those Pollen keeps a **blind index**, an HMAC-SHA-256 under its own key. There are two: one over the verified name and date of birth, to spot one person behind several nonprofits, and one over routing plus account number, to match a claim's external account to a sponsor's prior payments. Nothing else is indexed. A claim's bank account is kept as its last four and the routing-and-account index; that index's key is derived with HKDF from `POLLEN_BLIND_INDEX_KEY` under its own label, so it needs no secret of its own. The token that reads a bank connection is protected too: ciphertext the app role can't select, returned only by `read_bank_connection`, to Pollen alone. An uploaded IRS letter is sealed under the data key in a private documents bucket; its object key is the protected column, and only `read_document` returns it, to Pollen alone, logging each read as granted or denied.
 
 ## What this means for your work
 

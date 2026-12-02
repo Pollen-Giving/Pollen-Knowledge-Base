@@ -131,7 +131,7 @@ An action needs an `Idempotency-Key` header, and its body is the params. The ans
 
 A read takes its params from the query string and runs in a read-only transaction as whoever is asking. Finding nothing is 404 with its "no such …" reason, whether the row doesn't exist or is another party's.
 
-Actions and reads marked public will also be served under `/v1/` by stable public names, with a generated OpenAPI document. Each already declares internal (the default) or public, but nothing is public yet and `/v1/` isn't served.
+Actions and reads marked public will also be served under `/v1/` by stable public names, with a generated OpenAPI document. Each already declares internal (the default) or public, but nothing is public yet and `/v1/` isn't served. When it is, the version is in the path ([ADR 0021](/reference/decisions/0021-the-public-api-is-versioned-by-path-and-breaks-only-in-a-new-version)): `/v1/` stays compatible for its whole life, and a change that would break a caller ships as `/v2/` beside it. Removing or renaming something, adding a required param, narrowing what is accepted, or changing what an action writes or when it refuses is breaking. A new action, read, optional param, answer field or refusal code is not. An old version lives at least 12 months after its replacement ships, with `Deprecation` and `Sunset` headers, then answers `410 Gone`. CI compares a committed OpenAPI snapshot (`docs/api/v1.json`) against the generated one.
 
 Reads are not actions. Making a page view an action would push every read through the serializable engine and stretch "action" to cover things that change nothing. Reads of protected data are logged separately, in the access log. See [Audit log](/engineering/security/audit-log).
 
