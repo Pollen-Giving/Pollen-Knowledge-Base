@@ -12,6 +12,7 @@
     "reference/runbooks/irs-records",
     "reference/runbooks/uploaded-irs-letters",
     "reference/runbooks/bank-accounts-and-mailed-codes",
+    "reference/runbooks/lookups-and-invitations",
     "reference/runbooks/paging"
   ]
 }

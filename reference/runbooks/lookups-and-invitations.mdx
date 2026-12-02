@@ -1,0 +1,13 @@
+---
+title: "Lookups and invitations"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#lookups-and-invitations) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+A sponsor admin or grants member looks a nonprofit up by EIN (POL-102). The answer comes from the IRS records at once. The organization's sanctions screening is reused if it is under 30 days old, and otherwise started. Eligible means a current exemption under 501(c)(3), private foundations included, with no revocation still standing and a clear screening.
+
+- **Unclear lookups** are listed by the `lookupsToReconcile` read. Work out the entity and its status, then record `reconcileOrganization` with "eligible" or "not eligible" and a sentence. The sponsor sees the sentence. Unclear never becomes Not eligible on its own.
+- **Stalled invitations:** the worker's `invitations` job marks an invitation stalled 14 days after its latest send with no claim. The `stalledInvitations` read lists them. Nothing is resent; the sponsor can remind (`remindInvitation`), which starts the 14 days again.
+- **Claims need an invitation:** `openClaim` refuses a nonprofit no sponsor has invited (`not_invited`). Claims without an invitation wait for POL-110.
