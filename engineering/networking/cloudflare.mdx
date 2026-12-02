@@ -18,10 +18,11 @@ Render already runs on Cloudflare, and it supports a Cloudflare-proxied custom d
 | `app-staging.pollengiving.com` | The staging API | Declared in `render.yaml` |
 | `app-demo.pollengiving.com` | The demo API | Declared in `render.yaml` |
 | `app.pollengiving.com` | The prod API, and the dashboard | Declared in `render.yaml` |
+| `www.pollengiving.com` | The landing page, from the same prod service | Declared in `render.yaml` |
 | The staff admin host | Operators' sign-in and screens | From its first deploy |
 | `api.` | The public API, as a second Render service | When the public API exists |
 
-The apex `pollengiving.com` and `www` stay on the Vercel landing page, as DNS-only records in Cloudflare, until the new repo serves the landing page. The handbook (on Mintlify) is not part of this decision. The other hosts on Vercel aren't either, but the plan is to move them to Render behind Cloudflare too, which would put every Pollen host behind this shield. See [How traffic flows](/engineering/networking/overview#the-website-and-other-vercel-hosts).
+The prod API also answers `www.pollengiving.com` with the landing page, and the apex redirects there (ADR 0027). Prod's transform rule matches `www.` as well as `app.`, with the same secret, so `www.` gets the same shield. Until that move is made in Cloudflare, the apex and `www` stay on Vercel as DNS-only records. The handbook (on Mintlify) is not part of this decision. The other hosts on Vercel aren't either, but the plan is to move them to Render behind Cloudflare too, which would put every Pollen host behind this shield. See [How traffic flows](/engineering/networking/overview#the-website-and-other-vercel-hosts).
 
 ```mermaid
 flowchart LR
