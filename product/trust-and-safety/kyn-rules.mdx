@@ -36,7 +36,7 @@ Each check in a rules version returns pass, unclear or fail, with reasons. Every
 There are no tiers. A Verified decision records its route: standard, mail or exception, and how many operators checked the evidence. Only Pollen sees the route; each route must meet the same standard.
 
 <Info>
-  Every MVP claim takes the mail route until POL-106 confirms bank-data coverage. The planned standard route uses an account at least 12 months old, shown by its oldest posted transaction or open date, or an independently confirmed sponsor grant to that exact account at least 12 months ago (POL-101). The sanctions match threshold remains open. Ordinary mail needs one operator; any exception, including an IRS-letter or email exception, needs two different operators.
+  The intended standard route needs no mail or operator when identity, listed-officer role, domain control and nonprofit bank ownership are established, with no unresolved flags. Bank-history criteria, the 12-month threshold and provider coverage remain open (POL-106). The repository currently requires mail until coverage is confirmed; that implementation constraint needs reconciliation with the intended flow. The sanctions match threshold awaits vendor selection. Ordinary mail needs one operator; defined exceptions need two different operators.
 </Info>
 
 Every decision records its rules version, lane, route, reasons, evidence and the number of operators who checked it. Each operator records their name, time and the evidence checked. A claim is in the lane of its latest decision, and the recorded evidence lets that decision be explained and reproduced.
@@ -78,9 +78,10 @@ A **scenario table** lists example claims, each with the lane, route and reasons
 
 ## The full detail
 
-- [Canonical KYN flow](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md): current flow and open implementation work. The source repository remains authoritative; see [Keeping in sync](/handbook/keeping-in-sync).
+- [December 1 KYN discussion](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796170199091689): source of truth for the current intended flow, including the final decisions and open questions.
+- [Repository KYN flow](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md): engineering specification and implementation constraints. Differences from the discussion need reconciliation in the source repository; handbook edits do not change synced reference pages. See [Keeping in sync](/handbook/keeping-in-sync).
 - [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): working explanation of the evidence and exceptions.
-- [Glossary: Verifying](/reference/glossary/verifying): claim, evidence, decision, lane, tier, rules version and scenario table.
+- [Glossary: Verifying](/reference/glossary/verifying): claim, evidence, decision, lane, route, rules version and scenario table.
 - [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code): why rules are frozen code and how a new version takes over.
 - [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment): the release gate, which has no versions.
 - [Verification](/product/grant-flow/verification): the claim flow the rules sit inside.
