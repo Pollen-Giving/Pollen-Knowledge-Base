@@ -3,9 +3,13 @@ title: "Overview"
 description: "The life of a grant, end to end: invitation, claim, verification, the money, after payment."
 ---
 
-A grant starts when a sponsor (a donor-advised fund or a foundation) decides to give a nonprofit a sum, usually because a donor asked. It ends when that money sits in the nonprofit's own Pollen account, matched to the payment that carried it and checked against the bank. Everything in between exists to answer one question before any money moves: are this nonprofit, the person acting for it, and its bank account real? This page walks the whole path once. Each step links to a page with more detail. None of this is built yet: it is how Pollen is designed to work.
+The first MVP is KYN as a standalone product: a sponsor signs in, looks up a nonprofit by EIN, invites it if needed, and follows the claim to a verification result. Batches, bank-account opening and payments come later. The longer-term grant flow below is retained as the product direction, not the MVP delivery scope.
 
 ## The path, step by step
+
+For the KYN MVP, the sponsor joins through a member invitation and looks up an EIN. If an invitation or claim is already underway, or the nonprofit is Verified, show its shared progress or result and send no second invitation. Do not reveal which sponsor started it. A claim opens when someone at the nonprofit signs in. The dashboard and public API expose the same flow; looking up a nonprofit and sending an invitation are separate actions.
+
+The diagram and payment steps below describe the later, full grant flow. The MVP stops at the KYN result.
 
 ```mermaid
 flowchart TD
@@ -32,7 +36,7 @@ flowchart TD
     The sponsor uploads a file of grants. Each accepted line is one grant, and the grants uploaded together form a batch. The sponsor sees, for each grant, whether its nonprofit is ready to be paid. See [The money](/product/grant-flow/the-money).
   </Step>
   <Step title="Unverified nonprofits get an invitation">
-    For any nonprofit not yet Verified, the sponsor can send an invitation: an email asking it to claim itself in Pollen so its grants can be paid. See [Invitations](/product/grant-flow/invitations).
+    For a nonprofit with no invitation or claim underway, the sponsor chooses an invitation by letter, email or both. An existing invitation, claim or Verified result is shared across sponsors; another lookup sends nothing. See [Invitations](/product/grant-flow/invitations).
   </Step>
   <Step title="A person claims the nonprofit">
     Someone at the nonprofit makes a claim: a request to act for it in Pollen and to receive its grants into a Pollen account. See [Claims](/product/grant-flow/claims).
@@ -76,6 +80,7 @@ Grants, batches, payments and deposits are four views of the same money. Only a 
 
 ## What to remember
 
+- The KYN MVP ends at verification. The payment requirements below belong to the later grant flow.
 - No money moves until the nonprofit is Verified, its Pollen account is open, and the grant passes the release gate.
 - People add evidence; the rules decide the lane. Nobody, including an operator, sets a lane by hand.
 - A batch is released by two different people at the sponsor, never one.
@@ -84,6 +89,9 @@ Grants, batches, payments and deposits are four views of the same money. Only a 
 
 ## The full detail
 
+- [December 1 KYN discussion](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796170199091689): source of truth for the current intended flow, including the final decisions and open questions.
+- [Repository KYN flow](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md): engineering specification and implementation constraints. Differences from the discussion need reconciliation in the source repository; handbook edits do not change synced reference pages. See [Keeping in sync](/handbook/keeping-in-sync).
+- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): working explanation of the evidence and exceptions.
 - [Glossary: Parties](/reference/glossary/parties): sponsor, nonprofit, person, member, operator.
 - [Glossary: Verifying](/reference/glossary/verifying): claim, evidence, decision, lane, tier.
 - [Glossary: Money](/reference/glossary/money): grant, batch, payment, deposit, release gate, rail.

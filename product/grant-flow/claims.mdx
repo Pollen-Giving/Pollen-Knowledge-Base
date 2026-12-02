@@ -3,15 +3,15 @@ title: "Claims"
 description: "How a person claims a nonprofit, the evidence behind a claim, and the life of a claim."
 ---
 
-A claim is a person's request to act for a nonprofit in Pollen and to receive its grants into a Pollen account. It is backed by evidence about three things: the person, the nonprofit, and the nonprofit's external account (a bank account outside Pollen). The claim is where Pollen settles who speaks for a nonprofit, so every grant to that nonprofit depends on it.
+A claim is a person's request to act for a nonprofit in Pollen. It is backed by evidence about the person, the nonprofit and its external bank account. The KYN MVP ends at the verification result. Opening a Pollen account and receiving grants are part of the later payment product.
 
 ## Who makes a claim, and what backs it
 
-Any person can make a claim for a nonprofit, usually after the nonprofit receives a sponsor's [invitation](/product/grant-flow/invitations). The person who makes it is the claimant. Pollen records evidence on the claim, such as a check of the person's identity and a match showing the bank account is the nonprofit's. [Verification](/product/grant-flow/verification) lists every kind.
+For the MVP, a nonprofit starts its claim from a sponsor's [invitation](/product/grant-flow/invitations). The person who makes it is the claimant. Pollen records evidence on the claim, including identity, authority and bank ownership. Self-serve claims without an invitation are a future path, not a defined MVP flow.
 
 Evidence is never edited. The KYN rules read it and put the claim in a lane: Verified, Review or Blocked. New facts become new evidence, and the rules decide again.
 
-A claim's external account is evidence that the nonprofit is real and the claimant can act for it. Where money may leave the Pollen account to is a separate thing, a transfer destination. The claim's verified external account becomes the first one automatically; a later bank change adds another under a change hold and doesn't touch the claim.
+A claim's external account is evidence that the nonprofit is real and the claimant can act for it. In the later payment product, transfer destinations separately control where money may leave the Pollen account. Changing the account during an unfinished claim reruns the affected bank checks.
 
 ## Claim states
 
@@ -31,19 +31,21 @@ A claim is superseded only when a new person must vouch for the nonprofit again,
 
 ## One nonprofit, one account, one claimant
 
-The MVP feature list plans a claim registry that looks across every claim:
+The claim registry checks across all sponsors:
 
-- **One bank account per nonprofit.** A second nonprofit claiming an account already registered to another is Blocked, unless operations has set up a parent-account or fiscal-sponsor arrangement.
-- **Two claims on one EIN stop both.** If two people claim the same nonprofit at once, neither claim goes ahead until it is settled who really acts for the nonprofit.
+- **Shared accounts need review.** Reuse across nonprofits needs evidence of the legal relationship; a fiscal-sponsor or group-exemption route is still being defined. Confirmed unrelated misuse cannot pass.
+- **Shared progress across sponsors.** Another sponsor sees an existing invitation, claim or Verified result and sends no duplicate invitation. It never learns which sponsor started it. A competing claimant cannot overwrite an existing Verified claim; operators investigate who is authorized.
 - **One person behind several unrelated nonprofits is flagged.**
 
-Each Verified nonprofit gets one Pollen account, which the nonprofit owns, if the bank agrees to open it.
+Opening a nonprofit-owned Pollen bank account comes after the KYN MVP and remains subject to the bank's approval.
 
 <Info>
-  Not written down yet: which lane two competing claims on one EIN go to, and how the race is settled.
+  Blocked is final for that claim. Reconsideration starts a new claim with new evidence and review by two different operators; it does not reopen the blocked claim.
 </Info>
 
 ## The claimant becomes the control person
+
+This section describes the later bank-account product, outside the KYN-only MVP.
 
 The bank holds one person responsible for each Pollen account: the control person. That is always the claimant on the nonprofit's Verified claim. When a later claim supersedes it, the bank is told the new claimant.
 
@@ -59,6 +61,9 @@ The control person's verified identity (name, date of birth and home address) is
 
 ## The full detail
 
+- [December 1 KYN discussion](https://pollengiving.slack.com/archives/C0CGD3WB3FH/p1796170199091689): source of truth for the current intended flow, including the final decisions and open questions.
+- [Repository KYN flow](https://github.com/Pollen-Giving/pollen/blob/main/docs/flows/kyn-from-sponsor-lookup.md): engineering specification and implementation constraints. Differences from the discussion need reconciliation in the source repository; handbook edits do not change synced reference pages. See [Keeping in sync](/handbook/keeping-in-sync).
+- [KYN decision tree](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o): working explanation of the evidence and exceptions.
 - [Glossary: Verifying](/reference/glossary/verifying): claim, evidence, claim state, decision, lane.
 - [Glossary: Money](/reference/glossary/money): control person, external account, transfer destination, Pollen account.
 - [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): a claim's external account is evidence; money leaves only to a transfer destination.
