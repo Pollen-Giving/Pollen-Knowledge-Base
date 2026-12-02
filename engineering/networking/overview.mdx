@@ -51,7 +51,7 @@ ADR 0020 puts Cloudflare in front of every public host that reaches Render, from
 
 ## The front door: a Render custom domain
 
-Behind Cloudflare, each host will be a custom domain on a Render service. Two locks stop anyone going around the shield: the service's `onrender.com` address is turned off, and the app refuses any request without a secret header that Cloudflare adds. Neither lock exists yet, so today the API answers at its `onrender.com` address.
+Behind Cloudflare, each host will be a custom domain on a Render service. Two locks stop anyone going around the shield: the service's `onrender.com` address is turned off, and the app refuses any request without a secret header that Cloudflare adds. The `onrender.com` address is still on, because Better Stack's `/health` checks use it. Without the secret it answers `forbidden` to everything but `/health`, and it goes off once every monitor checks the custom domain. Render's own edge runs on Cloudflare too, so a request for one of Pollen's hosts passes Pollen's Cloudflare rules wherever it enters.
 
 ## The API service
 
@@ -93,7 +93,7 @@ Pollen plans to move off Vercel entirely: every host it serves today, the websit
 
 ## What this means for your work
 
-- Treat the `onrender.com` address as temporary. Once the shield is up it stops answering, so don't build anything that depends on it.
+- Treat the `onrender.com` address as temporary. It answers only `/health` for now and will be turned off once Better Stack checks the custom domains, so don't build anything that depends on it.
 - Never call a provider from a request handler or an action. Write an outbox effect and let the worker make the call.
 - Expect every request to the API to pass through Cloudflare. Never trust the shield for who is calling: identify the caller in the app.
 - Don't expect to reach the database from anywhere but Render. Use the break-glass steps in an emergency.

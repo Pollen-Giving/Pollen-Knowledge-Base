@@ -26,15 +26,15 @@ flowchart LR
   C["Browser, API client or provider"] --> CF["Cloudflare: floods, managed rules, bots, per-IP ceiling"]
   CF -- "adds the secret header" --> R["Render custom domain"]
   R --> A["API: checks the header, then who is asking"]
-  X["Anyone trying onrender.com"] -. "address turned off" .-> R
+  X["Anyone trying onrender.com"] -. "forbidden, except /health" .-> R
 ```
 
 ## Two locks against going around it
 
 A shield is useless if someone can reach the service behind it directly. ADR 0020 adds two locks:
 
-1. **The `onrender.com` address is turned off** on every Render service, so it answers only at its custom domain.
-2. **A secret header.** Cloudflare adds a secret header to every request it passes on, and the app refuses any request without it. This covers someone who reaches Render's edge directly with the right host name. The secret is a Render secret, rotated like any other.
+1. **The `onrender.com` address is turned off** on every Render service, so it answers only at its custom domain. It stays on for now, because Better Stack's `/health` checks still use it. Until they check the custom domains, it answers `forbidden` to everything but `/health`. It goes off as a planned step once every monitor has moved.
+2. **A secret header.** Cloudflare adds a secret header to every request it passes on, and the app refuses any request without it. The secret is a Render secret, rotated like any other. Render's own edge runs on Cloudflare too, so a request for one of Pollen's hosts runs Pollen's Cloudflare rules wherever it enters. The header is defence in depth: it holds if Render's routing ever changes, or if a host's record is switched to DNS only.
 
 ## The shield handles bulk traffic, the app handles identity
 
@@ -73,7 +73,8 @@ Nothing. As checked on 2026-12-01: there is no Cloudflare account setup in the s
 
 - Never put a limit that depends on who is calling in Cloudflare. Per-person and per-key limits belong in the app.
 - Never treat a request as trusted because it came through Cloudflare. Identify the caller in the app every time.
-- Don't depend on an `onrender.com` address. It stops answering once the shield is up.
+- Don't depend on an `onrender.com` address. It answers only `/health` for now, and it will be turned off once Better Stack checks the custom domains.
+- When a request fails through a shielded host, you can't take Cloudflare out of the picture from outside. Use Render's events and logs, the request's `cf-ray` in Cloudflare's Security Events, or a `525` or `526` (no valid certificate for the custom domain). The runbook's "Debugging through Cloudflare" has the steps.
 - Keep request bodies out of every log, Cloudflare's included. Personal data never appears in a log.
 - When the secret header is built, make every route check it, including `/inbox/<provider>`, and rotate it like any Render secret.
 
