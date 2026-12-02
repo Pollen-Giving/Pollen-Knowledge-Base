@@ -8,6 +8,8 @@ title: "0012: Protected columns are read only through functions that log the rea
 
 _Extended by [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): protected columns hold ciphertext, so read functions return ciphertext and the app decrypts it. [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault) sends the SSN and bank documents through a vault, so they never reach Pollen._
 
+_Extended by POL-75: an uploaded IRS letter does reach Pollen, sealed under the data key in a private documents bucket. Its object key is the protected column: the app role can't select it, and only `read_document` returns it, to Pollen alone, writing an access entry granted or denied.
+
 [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs) says every read of protected data writes an access entry in the same transaction and fails closed, but leaves open who enforces it. A read seam in code, checked by a test over every read, would still let a query written outside the seam through, and no tributary or sheet precedent covers it. We make the database enforce it, as [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties) does for separating parties: the app role has no column-level SELECT on protected columns, and they can be read only through read functions that return the rows and insert the access entry in the same statement. A query that skips the seam fails with "permission denied" instead of leaking quietly.
 
 ## Considered options

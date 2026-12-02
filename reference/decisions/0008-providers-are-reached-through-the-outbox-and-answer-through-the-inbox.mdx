@@ -8,6 +8,8 @@ title: "0008: Providers are reached only through the outbox and answer only thro
 
 _Amended by POL-69: one exception. `POST /sign-in` exchanges the code from WorkOS's sign-in synchronously, because the person is waiting for their session ([ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)); the `signIn` action it then runs stays pure. A guard test keeps every other route and every action from calling a provider._
 
+_Amended by POL-75: a second request waits on something outside Pollen. `POST /uploads/irsLetter` stores the claimant's sealed IRS letter in the documents bucket before it runs `uploadIrsLetter`, because the bytes can't ride in an action's params. It is Pollen's own storage, not a provider interface. The DNS check and the officer and address checks are effects the worker answers itself (`dns` and `internal`), not vendors.
+
 [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers) says an action never calls a provider: it writes effects to the outbox, and the outbox worker calls providers after commit. We extend that to every exchange with a provider, reads included. Each call on a provider interface is a typed outbox effect that names the one action recording its answer, and the worker turns the provider's direct answer into that action. Webhooks are verified, saved raw to an append-only **inbox**, and acknowledged; a worker then translates each one into an action keyed by the provider's event id. So nothing a provider says changes Pollen except through an action, and nothing in a request handler or an action waits on a provider.
 
 ## Considered options

@@ -1,0 +1,19 @@
+---
+title: "Uploaded IRS letters"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#uploaded-irs-letters) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+A claimant with no usable officer listing uploads an IRS letter (POL-75): a 147C, CP 575, 4168C or determination letter, as a PDF, PNG or JPEG of up to 10 MB, through `POST /uploads/irsLetter`. The API seals it under the data key and stores it in the environment's own documents bucket, never the IRS archive's. It needs four Render secrets, on the API and on the worker:
+
+- `POLLEN_DOCUMENTS_ENDPOINT`: `https://<account id>.r2.cloudflarestorage.com`
+- `POLLEN_DOCUMENTS_BUCKET`: `pollen-documents-<environment>`
+- `POLLEN_DOCUMENTS_ACCESS_KEY_ID` and `POLLEN_DOCUMENTS_SECRET_ACCESS_KEY`: an R2 token with Object Read & Write on that bucket only
+
+Without them, uploads answer 503 `documents_unavailable`.
+
+- **Who reads a letter:** only Pollen, through the `irsLetter` read, and every read is in the access log. Nothing in the bucket is readable without the data key.
+- **Key rotation:** `node src/protected/reencrypt.ts` stores every document again under the newest key, as it does verified identities.
+- **Retention:** not set yet; nothing deletes a letter.
