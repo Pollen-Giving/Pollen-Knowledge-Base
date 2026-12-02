@@ -17,7 +17,7 @@ Two things follow:
 The link costs about 0.7 ms per query. In a test a query took about 2.6 ms over the link, against about 1.9 ms over the public route.
 
 <Info>
-  Not built yet: a recorded way for a person to query production (POL-83, `requestProductionAccess`). Until then, [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) has the break-glass steps: add your IP to that database's IP rule with `pscale database ip-restriction update`, query with `pscale sql` (read-only by default), then put the rule back to private ranges only. Prod is the `prod` database, which holds only `main`. Staging and demo are branches of `pollen-nonprod` ([ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database)). Each database has its own rule, so a window opens one database, never the other. While your IP is in a rule, that database is open to it for every role. See [Incidents](/engineering/practices/incidents).
+  Not built yet: a recorded way for a person to query production (POL-83, `requestProductionAccess`). Until then, [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) has the break-glass steps: add your IP to that database's IP rule with `pscale database ip-restriction update`, query with `pscale sql` (read-only by default), then put the rule back to private ranges only. Prod and demo are the `main` and `demo` branches of the `prod` database. Staging is the `staging` branch of `pollen-staging` ([ADR 0026](/reference/decisions/0026-staging-has-its-own-planetscale-database)). Each database has its own rule, so a window opens one database, never the other, and a window on `prod` opens demo's branch as well as prod's. While your IP is in a rule, that database is open to it for every role. See [Incidents](/engineering/practices/incidents).
 </Info>
 
 ## Roles
@@ -52,7 +52,7 @@ A point-in-time restore lands on a **new PlanetScale host**. The Private Link be
   </Step>
 </Steps>
 
-Staging and demo work the same way, with their own links, in the `pollen-nonprod` database.
+Demo, in the `prod` database, and staging, in `pollen-staging`, work the same way, each with its own link.
 
 ## What this means for your work
 
@@ -65,7 +65,7 @@ Staging and demo work the same way, with their own links, in the `pollen-nonprod
 ## The full detail
 
 - [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the private link, the options rejected, restores, TLS and cost.
-- [ADR 0026](/reference/decisions/0026-prod-has-its-own-planetscale-database): why prod has its own database and staging and demo share another.
+- [ADR 0026](/reference/decisions/0026-staging-has-its-own-planetscale-database): why staging has its own database and prod and demo share one.
 - [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): row-level security, the app role, and the pooler finding.
 - [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): serializable actions and why every predicate needs an index.
 - [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): why disk encryption at PlanetScale isn't enough for protected data.
