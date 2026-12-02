@@ -1,0 +1,22 @@
+---
+title: "IRS records"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#irs-records) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+The worker loads the IRS files once a day (POL-70, [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)): the Exempt Organizations Business Master File (six regional CSVs), Publication 78, the automatic revocation list, and every e-file 990 XML zip linked from the IRS's Form 990 series downloads page, from 2019 on. Anything new is downloaded, archived byte for byte in the environment's R2 bucket under its SHA-256, recorded through `recordIrsRelease`, and loaded through `loadOrganizationRecords` in batches of 500, as `job:irs`. The action log keeps each batch's hash and count; the archive and the release's parser version reproduce its rows.
+
+The job runs only where the worker has all four archive settings, set as Render secrets on the worker:
+
+- `POLLEN_ARCHIVE_ENDPOINT`: `https://<account id>.r2.cloudflarestorage.com`
+- `POLLEN_ARCHIVE_BUCKET`: `pollen-irs-<environment>`
+- `POLLEN_ARCHIVE_ACCESS_KEY_ID` and `POLLEN_ARCHIVE_SECRET_ACCESS_KEY`: an R2 API token with Object Read & Write on that bucket only
+
+Without them the worker logs `jobs.irs_unconfigured` and loads nothing. Nothing in Pollen deletes from the bucket; leave its lifecycle rules off.
+
+- **The first run** archives about 80 files (several GB) and loads every return since 2019, so it takes hours. A deploy stops it between batches; the next worker resumes at the next batch.
+- **Progress:** `select source, state, batches_loaded, records_added, released_at from irs_releases order by archived_at` (break-glass, read-only), or the worker's `irs.archived` and `irs.loaded` lines.
+- **A failed run** is retried an hour later. `jobs.last_outcome` and `last_reason` say why.
+- **A parser change** (a new `parserVersion` in `src/irs/parse.ts`) applies to releases archived after it. A release part-loaded under an older parser is skipped with `irs.parser_changed` and needs a person.
