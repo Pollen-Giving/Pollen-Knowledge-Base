@@ -8,6 +8,8 @@ title: "0017: What only the bank needs reaches it through a vault, and Pollen ne
 
 _Scope: after the MVP (Payments)._
 
+_Amended by POL-159 ([ADR 0029](/reference/decisions/0029-plaid-checks-the-claimant-the-account-and-sanctions)): the person check is Plaid Identity Verification, not Persona, so the last open question below is answered. Plaid doesn't verify the address on an ID, so the control person's home address is the one they type, as [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key) allows. A bank document can't fall back to Persona's document capture._
+
 Under Managed compliance (POL-22) the bank verifies the control person, and Increase's Entity API asks for their full Social Security number. [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key) says Pollen never stores an SSN. We go further: Pollen's code never receives one, not even in memory. The control person types the SSN into a field from a **vault** (Basis Theory), embedded in Pollen's page. Pollen gets back a token, and the vault's proxy swaps the token for the number on the call to Increase. The same path carries any document the bank asks for. The line is: if Pollen reads it for a rule, it's ours, encrypted under [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key). If only the bank needs it, it goes through the vault.
 
 ## Considered options

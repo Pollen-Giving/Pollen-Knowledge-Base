@@ -1,0 +1,41 @@
+---
+title: "0029: Plaid checks the claimant, the account and sanctions; Resend and Lob deliver"
+---
+
+<Note>
+  Synced from [`docs/adr/0029-plaid-checks-the-claimant-the-account-and-sanctions.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0029-plaid-checks-the-claimant-the-account-and-sanctions.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Scope: the MVP, with a later part. Monitor's re-screening waits for monitoring after Verified (POL-108), and an address for account opening comes with Payments._
+
+Pollen buys identity checks, bank data, sanctions screening, email and print-and-mail, and keeps the job of deciding what their answers mean. The KYN flow (`docs/flows/kyn-from-sponsor-lookup.md`) defines the checks; this ADR picks the provider behind each one. A provider's answer becomes evidence for the versioned rules ([ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code)), and only Pollen decides a lane. Choosing a provider is separate from having its product enabled and from deploying it: those are tracked in POL-105 and POL-111. The choices were made in the KYN decision tree's [Providers tab](https://docs.google.com/document/d/1AJkuDzINJOdwuT0Qdy4NdktQdxypnlJhcKY2z8HcW0o/edit?tab=t.nif2cyv934mt).
+
+## Decisions
+
+- **Sign-in: unchanged.** WorkOS signs customers in, with their second factor, and staff use Google and a passkey ([ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)).
+- **Person check: Plaid Identity Verification.** An ID document, a selfie and a liveness check (flow step 20), through a template that requires all three. Pollen checks the template id and version Plaid returns, then fetches Plaid's finished result and binds it to the person and the attempt. A completed hosted flow, a redirect, a callback or a manual override is not a pass. The evidence is the outcome and Plaid's reference; the verified identity it yields is the name and date of birth read from the ID document. Plaid doesn't verify the document's address, so the person check yields no address: the Plaid adapter leaves `VerifiedIdentity.homeAddress` empty.
+- **Bank account: Plaid, in a separate Link session.** Auth identifies the exact account the claimant picks (step 28). Plaid's Identity product supplies the account's owner names, compared with the nonprofit's legal name or a verified alias (step 29). Transactions supplies the history the bank returns (step 33). The standard route stays off until POL-106 shows what history comes back; asking for 730 days doesn't establish 12 months. So the MVP takes the mail route.
+- **Sanctions screening: Plaid Monitor.** It screens the nonprofit at lookup, and the nonprofit and the claimant on a claim (steps 7 and 21). Its alerts are sorted as step 21 says: a name-only alert goes to an operator, and a confirmed prohibited match ends the claim. Monitor can also re-screen over time; the MVP doesn't use that.
+- **Email: Resend.** Sign-in codes, invitations, domain-verification links (step 25) and updates. A delivered email is never evidence.
+- **Mail: Lob.** It checks the postal address and sends invitation letters and mailed-code letters. Lob's deliverability and tracking, and an address a sponsor typed, don't make an address qualified.
+- **Public records.** The IRS's own releases are the source of federal status and filings, kept as organization records with their retrieval date too. ProPublica can help find a nonprofit but decides nothing. The California Attorney General's "may not operate" list surfaces state listings for an operator (steps 7–9); its silence proves nothing about good standing, or about other states (POL-107). Candid is not used in the MVP.
+
+## Plaid's webhooks are a third exception to [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)
+
+Plaid signs its webhooks with a JWT whose key rotates, and the key comes from an authenticated Plaid API call. Unlike Google's published keys ([ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)), that is a call to a provider. So the inbox's HTTP boundary may make it before accepting an event. The call is read-only and does no business: it doesn't apply the event. Keys are cached for at most 60 seconds in a bounded cache; signature, body hash and time are checked on every request, and an expired key is refused. If the key can't be fetched, the inbox answers 503 so Plaid retries; it never treats that as a bad signature, and never acknowledges the event. Every effect still goes through the worker.
+
+## Consequences
+
+- **The inbox still holds no personal data.** Resend's delivery and bounce events carry the recipient's address, and Plaid's events can carry personal fields. As [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey) does for WorkOS, each adapter checks the signature on the raw body and saves only the event id, type, Pollen's reference, outcome and time.
+- **Resend sends are retried only within its idempotency window.** Resend keeps an idempotency key for 24 hours. The adapter uses the effect's queue time and stops retrying before the window ends; a send left in doubt after that is reconciled, never resent under a fresh key.
+- **The hosted Plaid link is a bearer credential with no expiry.** It is protected data: ciphertext under [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key), readable only by the claimant, each read logged ([ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read)). The re-encryption job must cover it before any old key is retired.
+- **Plaid replaces Persona.** [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault)'s open questions assumed Persona's document capture and an address read from the ID (see its amendment). The Identity provider interface and its contract suite still describe Persona; they change with the Plaid adapter (POL-105). When account opening needs the control person's home address, the person types it, as [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key) already allows.
+- **Plaid's sandbox doesn't run the selfie check.** A sandbox run proves the integration and the pending path, not a full pass ([Plaid's testing guide](https://plaid.com/docs/identity-verification/testing/)). A real pass needs production access and a consenting person.
+- **A missing product never relaxes a check.** Plaid's Identity product is being enabled. If an account's owner names don't come back, step 29 treats that as ambiguous and the operators' bank confirmation (step 30) applies. Templates, sender domains, credentials and webhook delivery are set up per environment under POL-105 and POL-111.
+
+## Considered options
+
+- **Persona for the person check.** It was the assumed provider ([ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault)). Plaid was chosen so one provider covers the person check and bank data, in separate sessions so neither is evidence about the other.
+- **An OpenSanctions hosted-matching trial, OFAC only** (as this ADR was first drafted). Plaid Monitor keeps screening with the provider that already verifies the claimant, and isn't limited to a trial.
+- **Building sanctions list ingestion and matching ourselves.** More work than the MVP needs.
+- **One ADR per provider** (as #16 and #17 drafted Plaid and Resend). Every choice here fills a step in one flow, so they are recorded together and amended together.
