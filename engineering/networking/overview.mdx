@@ -84,7 +84,7 @@ A provider's webhook arrives at `POST /inbox/<provider>` on the API. The route c
 
 The landing page is part of the Dashboard: it is what a signed-out visitor sees at `/`. It is plain files in `site/`, served as they are by the customer door (`src/api/landing.ts`), with no build step. Prod's `render.yaml` lists `www.pollengiving.com` beside `app.`, and staging and demo show the page at `app-staging.` and `app-demo.` first. The apex redirects to `www.` with a 308 at Cloudflare. The sign-up form opens an email to Paul, Cyprien and Arjun, because nothing stores sign-ups yet (ADR 0027).
 
-The runbook's "Moving `www` and the apex" has the DNS steps and the rollback: put the two Vercel records back, DNS only. The sources can't show whether that move has been made, so check Cloudflare before you rely on either host.
+The runbook's "Moving `www` and the apex" has the DNS steps and the rollback: put the two Vercel records back, DNS only. The move was made on 2026-12-02.
 
 `demo.`, `nonprofit.` and `sponsor.` stay on Vercel for now (POL-148). What each serves isn't written down.
 
