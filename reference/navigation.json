@@ -27,7 +27,8 @@
       "reference/decisions/0022-verification-stays-current-new-facts-re-sort-a-claim",
       "reference/decisions/0025-the-mvp-ships-kyn-and-the-money-model-stays-decided",
       "reference/decisions/0026-staging-has-its-own-planetscale-database",
-      "reference/decisions/0027-the-dashboard-serves-the-landing-page-at-www"
+      "reference/decisions/0027-the-dashboard-serves-the-landing-page-at-www",
+      "reference/decisions/0028-one-active-kyn-claim-per-nonprofit-across-sponsors"
     ]
   }
 ]

@@ -7,7 +7,7 @@ title: "Verifying"
 </Note>
 
 **Claim**:
-A person's request to act for a nonprofit in Pollen and to receive its grants into a Pollen account, backed by evidence about the person, the nonprofit and its external account.
+A person's request to act for a nonprofit in Pollen and to receive its grants into a Pollen account, backed by evidence about the person, the nonprofit and its external account. A nonprofit can have at most one active claim across all sponsors. Only its claimant can resume it. Other colleagues coordinate internally and can alert an operator if they do not recognise the claim.
 _Avoid_: Application, enrollment, signup
 
 **Evidence**:
@@ -31,7 +31,7 @@ A sponsor looking a nonprofit up by EIN. It answers eligible, not eligible or un
 _Avoid_: Search, check, KYN
 
 **Invitation**:
-A sponsor's request that a nonprofit claim itself in Pollen, started by looking the nonprofit up. It reaches the nonprofit by letter, by email to the sponsor's own contact there, or both, as the sponsor chooses. Officers' emails wait for a source (POL-100). An invitation is never evidence, and its letter is not a mailed code.
+A sponsor's request that a nonprofit claim itself in Pollen, started by looking the nonprofit up. The sponsor chooses one contact and sends either one email to one address or one letter to one postal destination. Officers' emails wait for a source (POL-100). An invitation is never evidence, and its letter is not a mailed code.
 _Avoid_: Invite, outreach, member invitation (for this meaning)
 
 **Member invitation**:
@@ -39,7 +39,7 @@ An email asking a person to join a sponsor's or nonprofit's team with a role. Th
 _Avoid_: Invitation (on its own, for this meaning)
 
 **Claim state**:
-Where a claim is in its life: open, withdrawn, or superseded by a later claim for the same nonprofit. A Verified claim stays open for as long as its external account is in use. A Blocked claim stays as it is until a new claim supersedes it, and never stops that new claim from opening.
+Where a claim is in its life: open, withdrawn, or superseded by a later claim for the same nonprofit. An open claim is active unless its latest decision is Blocked. A Verified claim stays active through a handoff. See [ADR 0028](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0028-one-active-kyn-claim-per-nonprofit-across-sponsors.md#expiry-and-succession) for expiry and succession.
 _Avoid_: Status, claim status
 
 **Decision**:

@@ -1,0 +1,37 @@
+---
+title: "0028: One active KYN claim per nonprofit across sponsors"
+---
+
+<Note>
+  Synced from [`docs/adr/0028-one-active-kyn-claim-per-nonprofit-across-sponsors.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0028-one-active-kyn-claim-per-nonprofit-across-sponsors.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Scope: the MVP._
+
+## Decision
+
+Each nonprofit EIN can have at most one active claim across all sponsors. A claim is active while its state is open and its latest decision, if any, is not Blocked. That includes Verified claims. Withdrawal and supersession end the active claim. A Blocked decision is final for that claim even when its state is still open.
+
+The sponsor chooses one contact and one delivery channel per invitation. It sends one email to one address or one letter to one postal destination. Receiving or forwarding the invitation gives someone directions for starting KYN. It grants no access to an existing claim and supplies no evidence of officer authority. The later mailed-code letter goes to an independently qualified nonprofit address.
+
+The first signed-in claimant at an invited nonprofit opens the claim and consumes its outstanding invitations. Concurrent opens commit one claim and one set of opening effects. Only the same authenticated claimant can resume, including after a lost response or after the invitations have been consumed.
+
+A colleague who tries to start gets a neutral instruction to coordinate within the nonprofit. The response discloses no claimant, claim ID, sponsor, account or evidence. The attempt starts no checks, mail or operator work. The colleague can explicitly select “I don’t recognise this claim” to alert an operator. Pollen acknowledges receipt without disclosing any claim details. The alert alone leaves the claim, its lane and access unchanged.
+
+Anyone holding the later mailed-code letter can enter its objection code. This holds the claim for operator review. Neither the alert nor the objection authorizes a replacement claimant. If the letter was misdirected, Pollen invalidates both codes and independently qualifies the current address before reissuing to the same claimant. Only that claimant can redeem the mailed code in their own session for the bound EIN and exact account.
+
+## Expiry and succession
+
+- **Unfinished person check.** At 14 days from claim opening, withdraw an active claim whose person check has no finished result. Reopen the invitations it consumed. Tell the claimant that the claim expired and show each inviting sponsor that its own invitation is available again. Reach the nonprofit again only if the sponsor chooses to. This clock is separate from the 14-day reminder for an unclaimed invitation. A finished person check, a Blocked finding or an outstanding objection prevents this expiry. Waiting for bank evidence, mail or operator approval after the person check does not start another clock.
+- **Blocked claim.** A person acting for the nonprofit, including a different officer such as its treasurer, may request a successor using the original invitation. Pollen accepts the request even though that invitation was consumed. Opening another invitation cannot bypass the Blocked finding. The applicant provides fresh evidence of their own authority and evidence that resolves the reason for the block. Two distinct Pollen operators must approve before Pollen supersedes the Blocked claim and opens its successor. The successor completes KYN on its own evidence.
+- **Verified claimant handoff.** Arrange the handoff while another current officer can confirm the incoming claimant’s authority. An operator independently reaches that officer and verifies their identity, current role and screening as in flow step 23. In their own session the officer confirms the incoming claimant’s role and exact external account. A departing officer can attest while still in office. The incoming claimant satisfies KYN on their own evidence, and two distinct Pollen operators approve the handoff. The existing claim remains active until Pollen supersedes it and activates the successor in one transaction. A sole officer arranges the overlap before leaving. An IRS letter alone cannot replace this officer confirmation. An invitation, an objection or a former officer’s departure cannot transfer access.
+
+Supersession preserves the predecessor’s evidence, decisions and action log. The incoming claimant uses their own session throughout and receives no access to the predecessor’s private claim. A successor request never creates a second active claim.
+
+## Considered options
+
+Separate claims for colleagues would repeat person checks, bank connections and letters and send ordinary coordination to an operator. A single active claim avoids those costs. Relying only on the mailed objection code would leave a nonprofit unable to raise a concern before Pollen mails the letter.
+
+## Consequences
+
+Sponsors see progress within the boundaries of [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties). The nonprofit can flag a concern before a letter exists, recover after a confirmed block and plan for an officer’s departure. POL-167 tracks the behavior change. At this decision’s baseline, `src/actions/signals.ts` still flags competing claims and the invitation action still accepts multiple destinations.
