@@ -23,25 +23,44 @@ A claim state says where a claim is in its life. It is separate from the lane, w
 | Withdrawn | The claim is no longer pursued. |
 | Superseded | A later claim for the same nonprofit has replaced it. |
 
-A claim is superseded only when a new person must vouch for the nonprofit again, for example in account recovery, when no admin at the nonprofit can sign in. A bank change alone never supersedes a claim.
+A claim is superseded only when a new person must vouch for the nonprofit again, for example in account recovery, when no admin at the nonprofit can sign in. A bank change alone never supersedes a claim. Supersession keeps the old claim's evidence, decisions and action log, and the new claimant never gets access to the old claim's private details.
 
 <Info>
-  Not written down yet: who can withdraw a claim, and exactly when a claim becomes withdrawn.
+  Not written down yet: who can withdraw a claim by choice. [ADR 0028](/reference/decisions/0028-one-active-kyn-claim-per-nonprofit-across-sponsors) ends a claim by withdrawal in one case, an unfinished person check (below).
 </Info>
 
-## One nonprofit, one account, one claimant
+## One nonprofit, one active claim
+
+Each nonprofit EIN can have at most one active claim across all sponsors. A claim is active while its state is open and its latest decision, if any, is not Blocked, so a Verified claim counts. Withdrawal and supersession end an active claim. A Blocked decision is final for that claim even while its state is still open.
+
+The first signed-in claimant at an invited nonprofit opens the claim, and that uses up the invitations outstanding for it. If two people open at once, one claim is created. Only the same signed-in claimant can resume it.
+
+A colleague who tries to start a second claim gets a neutral message to coordinate inside the nonprofit. It names no claimant, claim, sponsor, account or evidence, and it starts no checks, mail or operator work. The colleague can choose "I don't recognise this claim" to alert an operator. Pollen acknowledges the alert and says nothing about the claim, and the alert alone changes nothing about the claim or its access. Anyone holding the mailed-code letter can enter its objection code, which holds the claim for operator review. Neither the alert nor the objection lets a replacement claimant in.
+
+If the mailed-code letter went to the wrong place, Pollen cancels both codes, independently checks the nonprofit's current address, and sends a new letter to the same claimant.
+
+### When a claim ends or changes hands
+
+| Situation | What happens |
+| --- | --- |
+| The person check isn't finished 14 days after the claim opens | The claim is withdrawn and its invitations open again. The claimant is told it expired, and each inviting sponsor sees its own invitation is available again. Pollen contacts the nonprofit again only if the sponsor chooses to. A finished person check, a Blocked finding or an outstanding objection stops this expiry. Waiting on bank evidence, mail or an operator after the person check starts no new clock. |
+| The claim is Blocked | A person acting for the nonprofit, such as a different officer, can ask for a successor using the original invitation. The applicant gives fresh evidence of their own authority and evidence that resolves the reason for the block. Two distinct Pollen operators must approve before the Blocked claim is superseded and the successor opens. The successor completes KYN on its own evidence. |
+| The claimant on a Verified claim has to be replaced | The handoff needs another current officer to confirm the incoming claimant. An operator reaches that officer independently and checks their identity, role and screening. The officer confirms, in their own session, the incoming claimant's role and exact external account. A departing officer can do this while still in office. The incoming claimant meets KYN on their own evidence, and two distinct operators approve. The existing claim stays active until Pollen supersedes it and activates the successor in one transaction. |
+
+An IRS letter alone can't replace the officer's confirmation. An invitation, an objection or a former officer's departure never transfers access. A sole officer has to arrange the overlap before leaving. A request for a successor never creates a second active claim.
+
+<Info>
+  Not built yet (POL-167): the code still behaves as before ADR 0028. It flags competing claims, and the invitation action accepts several destinations.
+</Info>
+
+## Other checks across claims
 
 The MVP feature list plans a claim registry that looks across every claim:
 
 - **One bank account per nonprofit.** A second nonprofit claiming an account already registered to another is Blocked, unless operations has set up a parent-account or fiscal-sponsor arrangement.
-- **Two claims on one EIN stop both.** If two people claim the same nonprofit at once, neither claim goes ahead until it is settled who really acts for the nonprofit.
 - **One person behind several unrelated nonprofits is flagged.**
 
 Each Verified nonprofit gets one Pollen account, which the nonprofit owns, if the bank agrees to open it.
-
-<Info>
-  Not written down yet: which lane two competing claims on one EIN go to, and how the race is settled.
-</Info>
 
 ## The claimant becomes the control person
 
@@ -54,13 +73,15 @@ The control person's verified identity (name, date of birth and home address) is
 - A claim is a person's request to act for a nonprofit. The claimant is not the nonprofit; the nonprofit owns its Pollen account.
 - Evidence on a claim is never edited. New facts are new evidence, and the rules decide again.
 - Claim state (open, withdrawn, superseded) is not the lane (Verified, Review, Blocked).
-- A bank change never supersedes a claim; only a new person vouching for the nonprofit does.
+- A bank change never supersedes a claim; only a new person vouching for the nonprofit does, through a confirmed handoff or a successor after a block.
+- A nonprofit has one active claim at a time across all sponsors. A colleague coordinates inside the nonprofit or alerts an operator; they don't open a second claim.
 - The claimant on the Verified claim is always the control person the bank holds responsible.
 
 ## The full detail
 
 - [Glossary: Verifying](/reference/glossary/verifying): claim, evidence, claim state, decision, lane.
 - [Glossary: Money](/reference/glossary/money): control person, external account, transfer destination, Pollen account.
+- [ADR 0028](/reference/decisions/0028-one-active-kyn-claim-per-nonprofit-across-sponsors): one active claim per nonprofit, expiry and succession.
 - [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations): a claim's external account is evidence; money leaves only to a transfer destination.
 - [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): how the control person's Social Security number reaches the bank.
 - [Verification](/product/grant-flow/verification): the evidence and how the rules decide.

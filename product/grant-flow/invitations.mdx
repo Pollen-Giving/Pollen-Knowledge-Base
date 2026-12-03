@@ -18,7 +18,7 @@ The MVP feature list plans for invitations and reminders by email, tracked per n
 What a sponsor can see stops at its own grants. Once a sponsor has looked a nonprofit up, it sees that nonprofit's lane, reasons and each check's result, but not its route. It never sees the nonprofit's bank account or ledger, protected data, or which sponsor's evidence a check used.
 
 <Info>
-  Not written down yet: how often reminders go out, whether an invitation expires, what the email says, and which progress steps the sponsor sees.
+  Not written down yet: how often reminders go out (ADR 0028 names a 14-day reminder for an unclaimed invitation, separate from the claim's own 14-day clock), whether an invitation expires, what the email says, and which progress steps the sponsor sees.
 </Info>
 
 ## What happens if the nonprofit doesn't respond
@@ -30,12 +30,17 @@ An invitation doesn't hold up anyone else's grants. The grants to Verified nonpr
 
 ## What the nonprofit experiences
 
-The invitation reaches the nonprofit by letter, by email to the sponsor's own contact there, or both, as the sponsor chooses. Officers' emails wait for a source (POL-100). A person at the nonprofit follows it into Pollen and makes a claim. The MVP feature list plans an onboarding flow that saves progress as they go. Connecting the nonprofit's bank is the fast track, planned to take about five minutes. If that isn't possible, the slow path uses a mailed code, and the flow says up front how long the code takes to arrive. Whatever the result, it is explained in plain language, and no result is ever shown as a rejection. See [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification).
+Under [ADR 0028](/reference/decisions/0028-one-active-kyn-claim-per-nonprofit-across-sponsors), the sponsor chooses one contact and one channel per invitation: one email to one address, or one letter to one postal destination. Officers' emails wait for a source (POL-100). Receiving or forwarding the invitation only tells someone how to start. It gives no access to an existing claim and is no evidence that the person is an officer. A person at the nonprofit follows it into Pollen and makes a claim. The first signed-in claimant opens the claim and uses up the nonprofit's outstanding invitations, whichever sponsor sent them. If the person check stays unfinished for 14 days, the claim is withdrawn and the invitations open again (see [Claims](/product/grant-flow/claims)). The MVP feature list plans an onboarding flow that saves progress as they go. Connecting the nonprofit's bank is the fast track, planned to take about five minutes. If that isn't possible, the slow path uses a mailed code, and the flow says up front how long the code takes to arrive. Whatever the result, it is explained in plain language, and no result is ever shown as a rejection. See [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification).
 
 An invitation to claim a nonprofit is not the same as a team sign-in invitation, which adds a person as a member of a team that already exists. Both are emails Pollen sends, but only the first is an invitation in Pollen's glossary sense.
 
+<Info>
+  Not built yet (POL-167): the invitation action still accepts a letter and up to five emails in one invitation.
+</Info>
+
 ## What to remember
 
+- An invitation goes to one contact by one channel, and gives no access to a claim.
 - An invitation comes from a sponsor and goes to a nonprofit that isn't Verified yet. Its job is to start a claim.
 - An invitation proves nothing. Verification still runs in full on the claim that follows.
 - Every invitation and reminder is logged, and the sponsor can follow each nonprofit's progress.
