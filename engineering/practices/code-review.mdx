@@ -1,60 +1,172 @@
 ---
 title: "Code review"
-description: "What review is for and how we do it."
+description: "How every change gets a second pair of eyes: what the author does, what the reviewer does, and how fast."
 ---
 
-Every change to Pollen's code reaches `main` through a pull request that another engineer approves. Review is the second pair of eyes before a change can deploy, and at Pollen it sits on top of automated checks that catch the mechanical problems first. This page says what is enforced today and what is still left to judgement.
+Every change to Pollen's code reaches `main` through a pull request that another engineer approves. We are a small team that moves money for nonprofits, so review has two jobs: **catch the mistakes we can't afford**, and **spread knowledge** so nobody is the only person who understands a part of the system. It is not where we argue about style. Machines check the mechanical things first, so people can spend their attention on judgement.
+
+The rule of thumb: **review depth follows risk, not size.** A two-line change to how money is released deserves more care than a 300-line new page.
 
 ## What is enforced
 
-A GitHub ruleset, `main: pull requests only`, requires a pull request with one approval for every change to `main`. Pushing a new commit dismisses an earlier approval, and the last push must be approved by someone other than whoever pushed it. Only Arjun may push to `main` directly: the ruleset lets the `main-direct-push` team, which holds only him, bypass it.
+A GitHub ruleset, `main: pull requests only`, requires a pull request with one approval for every change to `main`. Pushing a new commit dismisses an earlier approval, and the last push must be approved by someone other than whoever pushed it. Only Arjun may push to `main` directly: the ruleset lets the `main-direct-push` team, which holds only him, bypass it. Paths listed in `.github/CODEOWNERS` (such as `render.yaml`, `migrations/`, `src/engine/`, `src/protected/`, `src/database/` and `docs/adr/`) need their code owner's approval.
 
-Before a person looks at your pull request, two workflows run on it:
+Before a person looks at your pull request, these run on it:
 
-| Check      | What it catches                                                                                       |
-| ---------- | ----------------------------------------------------------------------------------------------------- |
-| `ci`       | Formatting (Prettier), strict `tsc`, the no-JavaScript guard and the tests, against real Postgres     |
-| `gitleaks` | Secrets committed anywhere in the repo's full history. It also runs on every push to `main` and weekly |
+| Check             | What it catches                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `ci`              | Formatting (Prettier), strict `tsc`, the guard tests and the tests, against real Postgres; dependency, code and image scans |
+| `gitleaks`        | Secrets committed anywhere in the repo's full history. It also runs on every push to `main` and weekly |
+| `Greptile Review` | An AI reviewer's comments on the diff. Advice, not a required check                                    |
 
-A commit must be green on both before it can deploy anywhere. See [Testing](/engineering/practices/testing) and [Deploys](/engineering/practices/deploys).
+A commit must be green on `ci` and `gitleaks` before it can deploy anywhere. See [Testing](/engineering/practices/testing) and [Deploys](/engineering/practices/deploys).
 
-While a pull request waits for its approval, its Linear issue sits in **In Review**.
+## Two kinds of change
 
-## How we use Greptile
+Decide which kind your change is when you open the pull request, and say so in its **Merge danger** section. The reviewer can disagree.
 
-Greptile, an AI code reviewer installed on the pollen repo as a GitHub app, reviews every pull request within a few minutes of it opening. It shows up in two places:
+| | **Routine** (two-way door) | **Sensitive** (one-way door) |
+| --- | --- | --- |
+| What | Easy to undo with another pull request: new pages, reads, refactors, docs, tests, copy | Hard or impossible to undo, or touches trust: migrations and deletions; money, releases and approvals; one party seeing another's data (row-level security, scopes); sign-in, sessions and keys; protected data; `render.yaml`, deploy scripts and Cloudflare; public API contracts |
+| Who approves | Any engineer who didn't write it | The code owner if the path has one, otherwise the most experienced engineer in that area |
+| Review | Read the pull request body and the diff; check the evidence | Read every line; run it, or check it on staging; walk through what happens if it goes wrong |
+| Target turnaround | Same working day | Within one working day; book a 15-minute call if it is large |
 
-- **A check named `Greptile Review`** in the pull request's checks.
-- **A summary comment**: what the change does, a confidence score out of 5, a diagram of the flow it touches, and any issues it found. Issues tied to a line also appear as inline comments there.
+When in doubt, treat it as sensitive. Over-reviewing a safe change costs minutes; under-reviewing an unsafe one can cost a sponsor's money or trust.
 
-This is how Pollen uses it:
+## The author
+
+You own the change, including every line an agent wrote. "The agent did it" is never an answer in review.
 
 <Steps>
-  <Step title="Read it before you ask for a review">
-    Treat Greptile as the first reviewer. It is cheap to fix what it catches before a person spends time on your pull request.
+  <Step title="Keep it small and about one thing">
+    One Linear issue per pull request, ideally under about 400 changed lines, not counting generated files such as migrations' snapshots. If it is bigger, split it into slices that each work end to end. A large pull request gets a shallow review.
   </Step>
-  <Step title="Answer every issue it raises">
-    Fix it, or reply saying why it doesn't apply. A person reviewing then sees each one settled.
+  <Step title="Review it yourself first">
+    Read your own diff top to bottom, as the reviewer will. Run an agent review against `main` (`/pocock-code-review` checks it against the written rules and against the issue it closes) and fix what is real. Remove debugging leftovers and unrelated changes.
   </Step>
-  <Step title="Still review the code yourself">
-    Greptile's review is advice. It is not the required approval, its check is not required to merge, and a high score doesn't replace reading the change. It knows the code, not Pollen's decisions: checking a change against the ADRs and the glossary stays a person's job.
+  <Step title="Get the machines green">
+    `npm run check` locally (the pre-push hook runs it), then `ci` and `gitleaks` on the pull request. Answer every Greptile comment: fix it, or reply saying why it doesn't apply.
+  </Step>
+  <Step title="Write a body the reviewer can start from">
+    Use the template below. The reviewer should understand what changed and why without opening a single file.
+  </Step>
+  <Step title="Ask a specific person">
+    Request review from one named engineer, not "anyone". Use the code owner for owned paths. Otherwise rotate, so knowledge spreads. Move the issue to **In Review**.
+  </Step>
+  <Step title="Respond, then merge">
+    Answer every comment: fix it, or reply. Once it is approved and green, merge it yourself with `Fixes POL-n` in the final commit. Then check it on staging.
   </Step>
 </Steps>
 
-Greptile reviews only the pollen repo, not this handbook.
+### The pull request body
 
-## What the written rules ask a change to respect
+```markdown
+## Summary
+<the smallest picture of the change: a diff of the call tree, file tree or flow, or a short list>
 
-No review checklist is written down, but the engineering rules and the decisions give the person reviewing firm things to look for:
+## Evidence
+- **Before:** <screenshot, output, or the test that failed>
+  **After:** <the same, now working>
 
-- **A reason for every new dependency or vendor**, in one line in its commit.
-- **The glossary's words.** Code that names a domain concept uses the glossary's term, not one it lists under _Avoid_. [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer) plans a test that fails on avoided words in table, column, state and action names.
-- **No silent ADR conflicts.** A change that contradicts an ADR says so explicitly, and says why the decision is worth reopening.
-- **Committed migrations stay untouched.** A schema change comes with a new generated migration, never an edit to an old one.
+## Merge danger
+**Door:** <one-way or two-way>
+**Blast radius:** <one or two words: who or what could break>
+
+Fixes POL-n
+```
+
+A screenshot is the best evidence for anything visible; test output is next best. "Tests pass" on its own is not evidence.
+
+If you want early feedback on an approach, open a **draft** pull request and ask a specific question. Don't wait until the work is done to find out the approach was wrong.
+
+## The reviewer
+
+Review in this order. Most reviews should stop after the first four.
+
+<Steps>
+  <Step title="Read the body first">
+    Is the door call right? It decides how deep you go (see Two kinds of change). If the body doesn't explain the change, ask for that before reading code.
+  </Step>
+  <Step title="Is it the right change?">
+    Does it do what the Linear issue asked, no more and no less? Does it respect the decisions in the [ADRs](/reference/decisions/0001-rewrite-the-action-pattern-not-port-tributary) and use the [glossary](/reference/glossary)'s words? Does it make a lasting decision that deserves its own ADR? Agents are weakest here, because intent lives in people's heads.
+  </Step>
+  <Step title="Is the evidence real?">
+    Would the test fail without the change? Does the screenshot show the behaviour that changed? For a sensitive change, run it yourself or check it on staging.
+  </Step>
+  <Step title="What could go wrong?">
+    The questions no tool answers for us:
+    - Can one party see or change another party's data?
+    - Can an action that needs a person be run by a job, a provider or an API key?
+    - Can money move twice, or the wrong amount, or to the wrong place?
+    - Is anything irreversible, and is there a way back if it is wrong?
+    - Can personal data reach a log, an error message or a URL?
+    - What happens on retry, on timeout, or if it runs twice at once?
+  </Step>
+  <Step title="Is it clear?">
+    Could someone new understand this code in six months? Names, structure, and comments that say why rather than what. Formatting is Prettier's job, not yours.
+  </Step>
+</Steps>
+
+### How to comment
+
+Start each comment with what it is, so the author knows what has to change:
+
+| Prefix | Means | Blocks approval? |
+| --- | --- | --- |
+| **blocking:** | Must change before merge: a bug, a risk, a rule broken | Yes |
+| **question:** | You don't understand something. The answer may become a code comment | Until answered |
+| **suggestion:** | A better way, in your view. The author decides | No |
+| **nit:** | Tiny and optional | No |
+
+Be specific and kind. Comment on the code, not the person. Say why, and propose a fix where you can. If you leave only suggestions and nits, approve in the same review: **approve with comments** is normal, and it saves a round trip.
+
+Don't block on preference. If something matters enough to block every time, it belongs in a written standard or a check (see Learning from review), not in one reviewer's head.
+
+## Speed
+
+A pull request waiting for review is work nobody can use. Reviews come before starting new work.
+
+- **First response within 4 working hours** of being asked, even if it is "I'll get to this after lunch" or "I'm not the right person, try X".
+- **Routine changes done the same working day; sensitive ones within one.**
+- If you can't review in time, say so and hand it on. Silence is the worst answer.
+- If a review goes back and forth more than twice, stop typing and talk for ten minutes.
+
+## Disagreements
+
+The author and reviewer settle it between them first. If they can't, the code owner for that path decides, or Arjun if there is none. If the disagreement is about a lasting decision, the outcome becomes an ADR so the argument happens once. A change that contradicts an existing ADR says so explicitly in its body, and why the decision is worth reopening.
+
+## Urgent fixes
+
+When prod is broken, fix it first and keep the review. Arjun can merge straight to `main`. Anyone else still opens a pull request, asks for a fast review in Slack, and the reviewer drops what they are doing. Either way, the change gets a normal review within one working day after it lands, and an incident note says what happened ([Incidents](/engineering/practices/incidents)).
+
+## Code written with agents
+
+Most of our code is written with coding agents, and review doesn't change for it. Two habits matter more because of it:
+
+- **Read it all.** Agents produce plausible code quickly, including plausible mistakes. The author is accountable for every line.
+- **Watch for drift from intent.** An agent does what the issue says, not what you meant. Check the change against the decisions, not only against the issue text.
+
+## Learning from review
+
+Every problem a person catches is a chance to stop catching it by hand. When you find one, ask: *what would have caught this automatically?*
+
+- **A mechanical mistake** (a banned pattern, a missing file, a wrong import, a file in the wrong place) gets a deterministic check: a guard test, a lint rule or a CI job. The no-JavaScript and no-console guard tests started this way.
+- **A judgement call** (a naming rule, how errors are handled, when to add an index) gets one line in the coding standards, which agent reviews read.
+
+Once a week, the team spends 15 minutes on what review caught and turns the repeat offenders into checks or standards.
 
 <Info>
-  Not written down yet: what the person reviewing should look for beyond the rules above, how fast a review is expected, and who should be asked.
+  Not written down yet: the coding standards file for judgement calls (`CODING_STANDARDS.md` in pollen). Until it exists, the written rules are the engineering rules, the ADRs and the glossary.
 </Info>
+
+## What the written rules already ask a change to respect
+
+- **A reason for every new dependency or vendor**, in one line in its commit.
+- **The glossary's words.** Code that names a domain concept uses the glossary's term, not one it lists under _Avoid_.
+- **No silent ADR conflicts.** See Disagreements.
+- **Committed migrations stay untouched.** A schema change comes with a new generated migration, never an edit to an old one.
+- **No secrets in the repo, ever.** `gitleaks` scans the full history, so a secret removed in a later commit still fails it.
 
 ## Approvals in the product are different
 
@@ -64,11 +176,9 @@ Deploying to prod has its own approval too. Starting the `deploy-production` run
 
 ## What this means for your work
 
-- Open a pull request for every change. Wait for one approval before it merges.
-- Make sure `ci` and `gitleaks` are green, and Greptile's issues are answered, before you ask for a review.
-- Never commit a secret. `gitleaks` scans the full history, so a secret removed in a later commit still fails it.
-- When you review, check the commit messages for dependency reasons and `Fixes POL-n`, and the code for glossary words.
-- Raise any conflict with an ADR in the pull request, rather than approving around it.
+- **As an author:** one issue per pull request, self-reviewed, green, with a body that shows evidence and calls the door. Ask one named person.
+- **As a reviewer:** answer within 4 working hours; go deep on sensitive changes and quick on routine ones; label every comment; approve with comments when nothing blocks.
+- **As a team:** turn every repeated review comment into a check or a written standard.
 
 ## The full detail
 
@@ -76,4 +186,5 @@ Deploying to prod has its own approval too. Starting the `deploy-production` run
 - [Issue tracker](/reference/engineering/issue-tracker): the In Review status and how commits close issues.
 - [Domain docs](/reference/engineering/domain): using the glossary's words and flagging ADR conflicts.
 - [Glossary](/reference/glossary): the words to use and to avoid.
-- `.github/workflows/ci.yml` and `.github/workflows/gitleaks.yml` in the pollen repo: exactly what each check runs.
+- [Workflow](/engineering/practices/workflow): from a Linear issue to a commit on `main`.
+- `.github/CODEOWNERS`, `.github/workflows/ci.yml` and `.github/workflows/gitleaks.yml` in the pollen repo: who owns which paths, and exactly what each check runs.
