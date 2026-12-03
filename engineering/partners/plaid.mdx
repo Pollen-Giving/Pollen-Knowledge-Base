@@ -1,0 +1,67 @@
+---
+title: "Plaid"
+description: "Person checks, bank data and sanctions screening: what Plaid does for Pollen."
+---
+
+Before Pollen pays a nonprofit, it must know that the person claiming it is real, that the bank account is the nonprofit's, and that neither is sanctioned. ADR 0029 picks Plaid for all three, each in its own product: Identity Verification for the person check, Auth, Identity and Transactions for the bank account, and Monitor for sanctions. Pollen buys the answers and keeps the job of deciding what they mean. This page explains what Pollen keeps from each check, what it never keeps, and where else a check turns up.
+
+<Note>
+  **What exists today.** Nothing talks to Plaid yet. The `identity`, `bankData` and `sanctions` provider interfaces are named in `src/environment.ts` and have only fakes. Choosing Plaid is separate from having its products enabled and from deploying them (POL-105 and POL-111). Demo will use only fakes.
+</Note>
+
+## Three checks, three sessions
+
+| Check | Plaid product | What it gives Pollen |
+| --- | --- | --- |
+| Person check | Identity Verification | An ID document, a selfie and a liveness check, through a template that requires all three |
+| Bank account | Auth, Identity, Transactions | The exact account the claimant picks, its owner names (compared with the nonprofit's legal name or a verified alias) and the history the bank returns |
+| Sanctions | Monitor | Screening of the nonprofit at lookup, and of the nonprofit and the claimant on a claim |
+
+The person check and the bank connection run in separate Plaid sessions, so neither is evidence about the other. A **claim** is backed by **evidence**; the KYN rules read it and put the claim in a lane: Verified, Review or Blocked. Plaid never decides a lane.
+
+If a check hasn't finished, or Plaid returns an error, the claim is in no lane. It is retried, not decided. A completed hosted flow, a redirect, a callback or a manual override is not a pass: Pollen checks the template id and version Plaid returns, fetches Plaid's finished result and binds it to the person and the attempt.
+
+## What Pollen keeps, and what it doesn't
+
+**Evidence.** A person check's evidence is its outcome and Plaid's reference for it. It is never the ID images. Plaid keeps its own images, and Pollen keeps none.
+
+**The verified identity.** This is the name and date of birth read from the ID document. It is **protected data**. Pollen stores it only as ciphertext under a key only the app holds, and every read of it is recorded in the access log. Plaid doesn't verify the address on an ID, so a person check yields no address. When account opening needs the control person's home address, they type it in (ADR 0014 allows this).
+
+**The hosted link.** The link to Plaid's hosted flow is a bearer credential with no expiry, so it is protected data too. Only the claimant can read it, each read is logged, and the re-encryption job must cover it before any old key is retired.
+
+A person check collects no Social Security number. When the bank needs one, it travels through the vault, never through Plaid or Pollen.
+
+**Example.** Two people claim two different nonprofits. Their verified names and dates of birth are the same. Pollen never compares the plaintext. Instead it keeps a **blind index**: a keyed hash of the normalized name and date of birth. Matching hashes let a rule spot one person behind several nonprofits without decrypting anything.
+
+## How Plaid's events reach Pollen
+
+Plaid's webhooks land in the inbox like any provider's. They are signed with a key that rotates, and Pollen fetches it from an authenticated Plaid call. That makes this the third exception to the rule that nothing in a request handler calls a provider (ADR 0008, amended by ADR 0029). The call is read-only, the key is cached for at most 60 seconds, and if it can't be fetched the inbox answers 503 so Plaid retries. Every effect still goes through the worker. The inbox saves only the event id, type, Pollen's reference, outcome and time, never personal fields.
+
+## Other places a person check is used
+
+- **Factor resets.** A nonprofit member with no other admin can ask Pollen support to reset their sign-in factors. They prove themselves with a fresh person check, whose verified name and date of birth must match their stored blind index (ADR 0016).
+- **Bank documents.** Persona's document capture is no longer a fallback for a bank document the vault can't forward (ADR 0017, amended by ADR 0029).
+
+The bank runs its own identity checks too. Under Managed compliance, the bank checks the control person and decides whether each Pollen account opens. That is separate from Pollen's person check.
+
+<Info>
+  Not written down yet: Plaid's contract and price, and how its sanctions alerts re-screen over time. Monitor's re-screening waits for monitoring after Verified (POL-108). The standard bank-history route stays off until POL-106 shows what history comes back, so the MVP takes the mail route. Plaid's sandbox doesn't run the selfie check, so a full pass needs production access and a consenting person.
+</Info>
+
+## What this means for your work
+
+- Store a person check's outcome and Plaid's reference as evidence. Never store ID images, and never edit evidence once recorded.
+- Treat the verified identity and the hosted link as protected data: ciphertext in a `bytea` column, read only through the functions that log the read.
+- Never add a blind index unless a rule reads it.
+- Keep personal data out of the outbox, the inbox and every log. An effect carries ids and provider tokens only.
+- Treat an unfinished check, a provider error or missing owner names as "not decided", never as a pass. Missing owner names are ambiguous, and an operator's bank confirmation applies.
+
+## The full detail
+
+- [ADR 0029](/reference/decisions/0029-plaid-checks-the-claimant-the-account-and-sanctions): every KYN provider choice, and what was considered.
+- [Glossary: Verifying](/reference/glossary/verifying): claim, evidence, lane and the rest of the verification words.
+- [Glossary: Seeing anything](/reference/glossary/seeing-anything): protected data, personal data and the access log.
+- [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): how the verified identity is encrypted, and the blind indexes.
+- [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault): why the SSN never goes through a person check.
+- [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): the factor-reset path that uses a fresh person check.
+- [Protected data](/engineering/security/protected-data): the handbook page on protected data.
