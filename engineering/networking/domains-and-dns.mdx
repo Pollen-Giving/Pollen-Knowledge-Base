@@ -21,8 +21,8 @@ No CAA record is set, so any certificate authority may issue certificates for th
 
 | Host | Type | Points to | What it's for |
 | --- | --- | --- | --- |
-| `pollengiving.com` (`@`) | A | `216.150.1.1` | Vercel when checked: it answered with `server: Vercel`. ADR 0027 moves it to a proxied record with a 308 redirect to `www`. |
-| `www` | CNAME | `73c6936003b284d2.vercel-dns-016.com` | Vercel when checked. ADR 0027 moves it to a proxied CNAME to `pollen-api-prod.onrender.com`, serving the landing page. |
+| `pollengiving.com` (`@`) | A | `216.150.1.1` | **Proxied** since 2026-12-02: a Cloudflare redirect rule answers 308 to the same path on `www`, so the target (Vercel's old address) is never reached (ADR 0027). |
+| `www` | CNAME | `pollen-api-prod.onrender.com` | **Proxied** since 2026-12-02: the landing page, from the prod service (ADR 0027). Before, `73c6936003b284d2.vercel-dns-016.com` (Vercel), DNS only: that is the rollback. |
 | `demo` | CNAME | `8df2cb23c78ac7f1.vercel-dns-016.com` | Vercel, on a different target from `www` |
 | `nonprofit` | CNAME | `73c6936003b284d2.vercel-dns-016.com` | Vercel, the same target as `www` |
 | `sponsor` | CNAME | `73c6936003b284d2.vercel-dns-016.com` | Vercel, the same target as `www` |
@@ -40,7 +40,7 @@ No CAA record is set, so any certificate authority may issue certificates for th
 The MX, SPF, DKIM and site verification records for Google are the ones in the Entri preset.
 
 <Info>
-  Not written down yet: what `demo.`, `nonprofit.` and `sponsor.` serve. Each points to Vercel, and that is all the sources say. They stay on Vercel for now (POL-148), and the plan is to move them to Render behind Cloudflare. Also not written down: whether the `www` and apex records have been moved yet. Also not written down: what `rsend.verify` and `send.verify` do. They point to the same mail service as Resend's records, so they likely belong to Resend's setup for `verify.pollengiving.com`, but nobody has confirmed it.
+  Not written down yet: what `demo.`, `nonprofit.` and `sponsor.` serve. Each points to Vercel, and that is all the sources say. They stay on Vercel for now (POL-148), and the plan is to move them to Render behind Cloudflare. Also not written down: what `rsend.verify` and `send.verify` do. They point to the same mail service as Resend's records, so they likely belong to Resend's setup for `verify.pollengiving.com`, but nobody has confirmed it.
 </Info>
 
 ## Hosts that don't exist yet
@@ -59,7 +59,7 @@ The runbook also moves the zone's DNS from Squarespace to Cloudflare, so the tab
 
 ## Moving `www` and the apex
 
-The landing page now comes from the prod API (ADR 0027), so `www` and the apex leave Vercel. The runbook's "Moving `www` and the apex" has the order: check the page at `app.pollengiving.com/`, confirm Render has added `www.pollengiving.com`, extend prod's Cloudflare transform rule to match `www`, make `www` a proxied CNAME to `pollen-api-prod.onrender.com` and verify it in Render, make the apex record proxied and add a 308 redirect rule to `www`, then check from outside. Leave the MX, SPF, DKIM and verification records alone. The rollback is putting the two Vercel records back, DNS only. The table above shows the records as last checked, before this move.
+The landing page now comes from the prod API (ADR 0027), so `www` and the apex left Vercel on 2026-12-02. The runbook's "Moving `www` and the apex" has the order: check the page at `app.pollengiving.com/`, confirm Render has added `www.pollengiving.com`, extend prod's Cloudflare transform rule to match `www`, make `www` a proxied CNAME to `pollen-api-prod.onrender.com` and verify it in Render, make the apex record proxied and add a 308 redirect rule to `www`, then check from outside. Leave the MX, SPF, DKIM and verification records alone. The rollback is putting the two Vercel records back, DNS only. The table above shows the records as last checked, before this move.
 
 ## The handbook's move
 
