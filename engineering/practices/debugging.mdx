@@ -94,7 +94,7 @@ To reproduce, use `membersSetup()` in `test/support/members.ts`: the app with th
 
 ## Reaching the database by hand
 
-Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)), and there is no recorded way in until POL-83 builds `requestProductionAccess`. The break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) (summarised in [Incidents](/engineering/practices/incidents)) open the database to your IP, for every role, until you close the rule again. A test that reproduces the bug tells you more, and opens nothing.
+Don't, unless it's an emergency. Nothing outside Render reaches PlanetScale ([ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link)), and there is no recorded way in until POL-83 builds `requestProductionAccess`. The break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) (summarised in [Incidents](/engineering/practices/incidents)) open the database to your IP, for every role, until you close the rule again, and for `prod` they start with a Linear `prod-access` issue that another member of staff approves. A test that reproduces the bug tells you more, and opens nothing.
 
 ## Failures the code makes common
 

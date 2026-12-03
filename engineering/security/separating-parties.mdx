@@ -81,7 +81,7 @@ If a person asks for another party's row, they get "no such …", which doesn't 
 - Don't expect to query production from your laptop.
 
 <Info>
-  Not built yet: a recorded way for a person to query production (POL-83, `requestProductionAccess`). Until then, the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) add your IP to the IP rule of the PlanetScale database you need (`prod` for prod and demo, `pollen-staging` for staging, [ADR 0026](/reference/decisions/0026-staging-has-its-own-planetscale-database)), query with read-only `pscale` credentials, and put the rule back. That rule covers every role in its database, so keep the window short. See [Incidents](/engineering/practices/incidents).
+  Not built yet: a recorded way for a person to query production (POL-83, `requestProductionAccess`). Until then, the break-glass steps in [the runbook](/reference/runbooks/reaching-the-database-by-hand-break-glass) start from an approved `prod-access` issue in Linear (staging needs none), then add your IP to the IP rule of the PlanetScale database you need (`prod` for prod and demo, `pollen-staging` for staging, [ADR 0026](/reference/decisions/0026-staging-has-its-own-planetscale-database)), query with read-only `pscale` credentials, and put the rule back. That rule covers every role in its database, so keep the window short. See [Incidents](/engineering/practices/incidents).
 </Info>
 
 ## The full detail

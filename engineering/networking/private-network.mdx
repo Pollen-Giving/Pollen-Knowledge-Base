@@ -38,7 +38,7 @@ So `src/database/connection.ts` sets TLS's `servername` to `DATABASE_TLS_SERVERN
 
 ## The IP rule, and break-glass
 
-There is no public IP rule. The one exception is [the runbook's](/reference/runbooks/reaching-the-database-by-hand-break-glass) **break-glass** procedure for an emergency query, until a recorded way in is built (POL-83, `requestProductionAccess`). In short: you add your own IP to the rule with who, why and when in its description, query with read-only ephemeral credentials, then put the rule back to private ranges only and check that `pscale sql` is refused again.
+There is no public IP rule. The one exception is [the runbook's](/reference/runbooks/reaching-the-database-by-hand-break-glass) **break-glass** procedure for an emergency query, until a recorded way in is built (POL-83, `requestProductionAccess`). In short: for `prod` you first open a Linear issue labelled `prod-access` that another member of staff approves (staging needs none), then add your own IP to the rule with the issue, who and when in its description, query with read-only ephemeral credentials, then put the rule back to private ranges only and check that `pscale sql` is refused again, and close the issue with what you ran.
 
 Pollen has two PlanetScale databases, each with its own IP rule: `prod` (`main` and `demo`) and `pollen-staging` (`staging`; [ADR 0026](/reference/decisions/0026-staging-has-its-own-planetscale-database)). A window opens one database, never both, so a window on `prod` opens demo's branch as well as prod's. While your IP is in a rule, that database is open to it for every role. Keep the window short. The exact commands are on [Incidents](/engineering/practices/incidents#other-levers).
 
