@@ -11,7 +11,7 @@ When a person claims a nonprofit, they usually connect the nonprofit's existing 
 
 ## The account as evidence
 
-A bank sign-in that shows the nonprofit owns the account is the strongest proof a claimant can act for it. It is the default fast track. A bank-data provider (Plaid or similar) reads the account: who owns it and its history. It never moves money. If the account belongs to someone other than the nonprofit, the claim lands in **Blocked**. In the MVP every claim connects its exact account, and a code is also posted to the nonprofit's address, tied to that account. A mailed code never replaces the connection.
+A bank sign-in that shows the nonprofit owns the account is the strongest proof a claimant can act for it. It is the default fast track. Plaid reads the account in its own session, separate from the person check: it identifies the exact account the claimant picks and supplies its owner names and the history the bank returns (ADR 0029). It never moves money. If the owner names don't come back, an operator's bank confirmation applies. If the account belongs to someone other than the nonprofit, the claim lands in **Blocked**. In the MVP every claim connects its exact account, and a code is also posted to the nonprofit's address, tied to that account. A mailed code never replaces the connection.
 
 Evidence is never edited. A bank change later on doesn't touch the claim at all.
 

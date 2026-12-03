@@ -14,22 +14,20 @@ Pollen relies on outside companies to do what it can't do itself: hold bank acco
 | Provider | What it does for Pollen | Status | Page |
 | --- | --- | --- | --- |
 | Increase | The bank that holds each nonprofit's Pollen account and moves payments | Named in the ADRs; other banks under research | [Banking partner](/engineering/partners/banking) |
-| Persona | Person checks on whoever claims a nonprofit | Named in ADR 0017 | [Persona](/engineering/partners/persona) |
+| Plaid | Person checks on whoever claims a nonprofit (Identity Verification), the exact bank account with its owner names and history, and sanctions screening (Monitor) | Decided (ADR 0029); not built yet | [Plaid](/engineering/partners/plaid) |
 | Basis Theory | The vault: carries the control person's SSN and bank documents to the bank | Decided (ADR 0017) | [Vault](/engineering/security/vault) |
 | WorkOS | Sign-in for sponsor and nonprofit members | Decided (ADR 0016) | [WorkOS](/engineering/partners/workos) |
 | Google Workspace | First step of staff sign-in, limited to Pollen's domain | Decided (ADR 0016) | [Sign-in](/engineering/security/auth) |
-| Bank data | Reads account ownership, history and a sponsor's balance | Not chosen ("Plaid or similar", ADR 0010) | None yet |
 | Render | Runs the API and the worker | Decided (ADR 0015) | [Render](/engineering/partners/render) |
 | Cloudflare | Shields every public host: flood protection, managed firewall rules, bot filtering | Decided (ADR 0020); the API's side is built, the dashboard setup follows [the runbook](/reference/runbooks/turning-on-the-shield) | [The Cloudflare shield](/engineering/networking/cloudflare) |
 | PlanetScale | Postgres in AWS `us-east-1` | Decided (ADR 0015) | [PlanetScale](/engineering/partners/planetscale) |
 | Better Stack | Checks `/health` every minute and pages people | In use ([the runbook](/reference/runbooks/paging)) | [Incidents](/engineering/practices/incidents) |
-| Resend | Sends Pollen's email: the `email` provider interface, including sign-in codes and invitations from WorkOS | Chosen; not wired up yet | None yet |
-| Lob | Prints and posts mailed codes to a nonprofit's address on record: the `mail` provider interface | Under evaluation | None yet |
-| Plaid Monitor | Screens nonprofits and the people acting for them against sanctions lists: the `sanctions` provider interface | Planned; no ADR yet | None yet |
+| Resend | Sends Pollen's email: the `email` provider interface, including sign-in codes and invitations from WorkOS | Decided (ADR 0029); not wired up yet | None yet |
+| Lob | Checks postal addresses and sends invitation and mailed-code letters: the `mail` provider interface | Decided (ADR 0029); not built yet | None yet |
 | Greptile | Reviews every pull request on the pollen repo and posts its findings | In use | [Code review](/engineering/practices/code-review#how-we-use-greptile) |
 
 <Info>
-  Not written down yet: an ADR recording Resend, Lob and Plaid Monitor, and which bank-data provider reads account ownership and history. Their interfaces exist in `src/environment.ts`. The only adapter so far is Pollen's fake Email provider.
+  Not written down yet: which provider reads a sponsor's balance. ADR 0029 covers Plaid for the claimant's account only. The interfaces exist in `src/environment.ts`. The only adapter so far is Pollen's fake Email provider.
 </Info>
 
 ## How Pollen talks to a provider
@@ -74,6 +72,7 @@ The API and the worker refuse to start on a setting that breaks these rules.
 
 - [Glossary: Outside providers](/reference/glossary/outside-providers): exact meanings of provider, provider interface, vault, outbox and inbox.
 - [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): why actions never call providers.
+- [ADR 0029](/reference/decisions/0029-plaid-checks-the-claimant-the-account-and-sanctions): which provider does each check, and why.
 - [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox): the outbox and inbox rules, fakes and contract suites.
 - [Engineering rules](/reference/engineering/agents): the stack table, including hosting.
 - [Outbox and inbox](/engineering/architecture/outbox-and-inbox): the handbook's walkthrough of the pattern.
