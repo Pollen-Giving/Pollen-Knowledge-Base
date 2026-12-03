@@ -29,14 +29,14 @@ flowchart LR
   C["Browser, API client or provider"] --> CF["Cloudflare: floods, managed rules, bots, per-IP ceiling"]
   CF -- "adds the secret header" --> R["Render custom domain"]
   R --> A["API: checks the header, then who is asking"]
-  X["Anyone trying onrender.com"] -. "forbidden, except /health" .-> R
+  X["Anyone trying onrender.com"] -. "no answer: address is off" .-> R
 ```
 
 ## Two locks against going around it
 
 A shield is useless if someone can reach the service behind it directly. ADR 0020 adds two locks:
 
-1. **The `onrender.com` address is turned off** on every Render service, so it answers only at its custom domain. It stays on for now, because Better Stack's `/health` checks still use it. Until they check the custom domains, it answers `forbidden` to everything but `/health`. It goes off as a planned step once every monitor has moved.
+1. **The `onrender.com` address is turned off** on every Render service, so it answers only at its custom domain. It went off on 2026-12-03, once Better Stack checked `/health` on the custom domains. (Turning it off before then took the monitors down on 2026-12-02.)
 2. **A secret header.** Cloudflare adds the environment's secret, in the `pollen-origin-secret` header, to every request it passes on, and the app refuses any request without it. This covers someone who reaches Render's edge directly with the right host name. The secret is a Render secret (`POLLEN_ORIGIN_SECRET`), rotated like any other.
 
 The check answers `403` with the body `forbidden` and compares in constant time. It skips only `/health`, which Render's own health check calls and which never passes through Cloudflare. A deployed API refuses to start without the secret, which must be at least 32 characters. The worker takes no requests, so it needs none.
@@ -85,18 +85,18 @@ Every response carries a `cf-ray` header you can search in Cloudflare's Security
 ## What's built today
 
 <Note>
-  Checked against the code and `render.yaml` on 2026-12-02. Built: the origin check in `src/api/app.ts`, the start-up rule in `src/environment.ts`, and `render.yaml`, which gives each API its custom domain and declares `POLLEN_ORIGIN_SECRET`. Each `onrender.com` address is still on (`renderSubdomainPolicy: enabled`) until Better Stack checks the custom domains. Not built: the `api.` service and the staff admin host. The Cloudflare account, DNS records and transform rules are dashboard settings, so the sources can't confirm they are in place.
+  Checked against the code, `render.yaml` and the runbook on 2026-12-03. Built: the origin check in `src/api/app.ts`, the start-up rule in `src/environment.ts`, and `render.yaml`, which gives each API its custom domain and declares `POLLEN_ORIGIN_SECRET`. Each `onrender.com` address is off (`renderSubdomainPolicy: disabled`), and Better Stack checks `/health` on the custom domains. Not built: the `api.` service and the staff admin host. The Cloudflare account, DNS records and transform rules are dashboard settings, so the sources can't confirm they are in place.
 </Note>
 
 <Info>
-  Not written down yet: the staff admin host's name; which host providers' webhooks will use and how bot filtering lets them through; and when Better Stack's `/health` checks move from `onrender.com` to the custom domains, so the address can go off (`/health` skips the origin check, so it answers without the header).
+  Not written down yet: the staff admin host's name; which host providers' webhooks will use and how bot filtering lets them through.
 </Info>
 
 ## What this means for your work
 
 - Never put a limit that depends on who is calling in Cloudflare. Per-person and per-key limits belong in the app.
 - Never treat a request as trusted because it came through Cloudflare. Identify the caller in the app every time.
-- Don't depend on an `onrender.com` address. It answers only `/health` for now, and it will be turned off once Better Stack checks the custom domains.
+- Don't depend on an `onrender.com` address. It is turned off, so nothing answers there.
 - When a request fails through a shielded host, you can't take Cloudflare out of the picture from outside. Use Render's events and logs, the request's `cf-ray` in Cloudflare's Security Events, or a `525` or `526` (no valid certificate for the custom domain). The runbook's "Debugging through Cloudflare" has the steps.
 - Every route but `/health` needs the `pollen-origin-secret` header, so a request that skips Cloudflare gets `403 forbidden`.
 - After rotating an origin secret, change Render's `POLLEN_ORIGIN_SECRET` and the Cloudflare transform rule together. Until both match, that environment refuses everything but `/health`.

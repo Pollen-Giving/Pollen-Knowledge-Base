@@ -12,7 +12,7 @@ flowchart TB
   Prov["Providers"]
   CF["Cloudflare shield (ADR 0020)"]
   RD["Render custom domain: app-staging., app-demo., app., www.; staff admin host and api. planned"]
-  ORD["onrender.com address (on until monitors move; /health only)"]
+  ORD["onrender.com address (turned off)"]
   API["API service"]
   W["Worker"]
   PL["Render Private Link, one per environment"]
@@ -37,7 +37,7 @@ flowchart TB
 Solid lines are declared in the repo. Dashed lines are decided, partly built, or refused.
 
 <Note>
-  **What the repo says today vs decided** (checked 2026-12-02). In the repo: the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link; each API's custom domain (`app-staging.`, `app-demo.` and `app.pollengiving.com`, plus `www.` on prod for the landing page), its `onrender.com` address, still on for Better Stack's `/health` checks, and the origin-secret check that refuses any request not passed on by Cloudflare. Dashboard settings the repo can't show: Squarespace DNS, the Cloudflare zone and its rules, `demo.`, `nonprofit.` and `sponsor.` on Vercel (planned to move to Render behind Cloudflare), and, until the DNS move is made, the apex and `www.`, and the handbook on Mintlify. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: `api.` and the staff admin host (ADRs 0019 and 0020). Whether the Squarespace DNS has been moved to Cloudflare, and which hosts are proxied, is not confirmed by the sources.
+  **What the repo says today vs decided** (checked 2026-12-02). In the repo: the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link; each API's custom domain (`app-staging.`, `app-demo.` and `app.pollengiving.com`, plus `www.` on prod for the landing page), its `onrender.com` address turned off, and the origin-secret check that refuses any request not passed on by Cloudflare. Dashboard settings the repo can't show: Squarespace DNS, the Cloudflare zone and its rules, `demo.`, `nonprofit.` and `sponsor.` on Vercel (planned to move to Render behind Cloudflare), and, until the DNS move is made, the apex and `www.`, and the handbook on Mintlify. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: `api.` and the staff admin host (ADRs 0019 and 0020). Whether the Squarespace DNS has been moved to Cloudflare, and which hosts are proxied, is not confirmed by the sources.
 </Note>
 
 ## DNS: Squarespace
@@ -50,7 +50,7 @@ ADR 0020 puts Cloudflare in front of every public host that reaches Render, from
 
 ## The front door: a Render custom domain
 
-Behind Cloudflare, each host is a custom domain on a Render service. Two locks stop anyone going around the shield: the service's `onrender.com` address is turned off, and the app refuses, with `403 forbidden`, any request but `/health` that lacks the `pollen-origin-secret` header Cloudflare adds. The app's check is built. It stays on for now, because Better Stack's `/health` checks still use it: without the secret it answers `forbidden` to everything but `/health`, and it goes off once every monitor checks the custom domain. Render's own edge runs on Cloudflare too, so a request for one of Pollen's hosts passes Pollen's Cloudflare rules wherever it enters.
+Behind Cloudflare, each host is a custom domain on a Render service. Two locks stop anyone going around the shield: the service's `onrender.com` address is turned off, and the app refuses, with `403 forbidden`, any request but `/health` that lacks the `pollen-origin-secret` header Cloudflare adds. The app's check is built. Better Stack checks `/health` on the custom domains, so the address went off on 2026-12-03. Render's own edge runs on Cloudflare too, so a request for one of Pollen's hosts passes Pollen's Cloudflare rules wherever it enters.
 
 ## The API service
 
@@ -97,7 +97,7 @@ Pollen plans to move off Vercel entirely: the hosts still there move to Render b
 ## What this means for your work
 
 - The landing page is `site/`, plain files with no build step. Expect to see a change to it at `app-staging.` and `app-demo.` before prod.
-- Treat the `onrender.com` address as temporary. It answers only `/health` for now and will be turned off once Better Stack checks the custom domains, so don't build anything that depends on it.
+- Don't use an `onrender.com` address. It is turned off, so every request reaches the APIs through Cloudflare.
 - When a request fails through the shield, start with [Debugging through Cloudflare](/reference/runbooks/debugging-through-cloudflare) to tell Cloudflare's errors from ours.
 - Never call a provider from a request handler or an action. Write an outbox effect and let the worker make the call.
 - Expect every request to the API to pass through Cloudflare. Never trust the shield for who is calling: identify the caller in the app.
