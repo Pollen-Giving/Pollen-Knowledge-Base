@@ -91,7 +91,7 @@ A Pollen session ([ADR 0016](/reference/decisions/0016-customers-sign-in-through
 
 ## `sponsor_members`
 
-A person's place on a sponsor's team, with a role ([Glossary: Parties](/reference/glossary/parties)). It starts as an invited address and becomes a person when they join. Nonprofit members arrive with nonprofits (POL-75).
+A person's place on a sponsor's team, with a role ([Glossary: Parties](/reference/glossary/index#parties)). It starts as an invited address and becomes a person when they join. Nonprofit members arrive with nonprofits (POL-75).
 
 | Column | Type | Meaning |
 | --- | --- | --- |
@@ -113,7 +113,7 @@ A person's place on a sponsor's team, with a role ([Glossary: Parties](/referenc
 
 ## `action_log`
 
-The [action log](/reference/glossary/changing-anything): every action asked for, done or refused, with who asked, what changed or why it was refused, and when. It is half of the audit log; the access log is the other half and isn't built yet. See [Audit log](/engineering/security/audit-log).
+The [action log](/reference/glossary/index#changing-anything): every action asked for, done or refused, with who asked, what changed or why it was refused, and when. It is half of the audit log; the access log is the other half and isn't built yet. See [Audit log](/engineering/security/audit-log).
 
 | Column | Type | Meaning |
 | --- | --- | --- |
@@ -223,43 +223,43 @@ These are the tables the decisions and the glossary imply. None exists yet, and 
 
 **Parties and sign-in**
 
-- **Nonprofits**: each US charity, known by its EIN. [Glossary: Parties](/reference/glossary/parties); owner kind `nonprofit` in [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
-- **Nonprofit members**: a person's place on a nonprofit's team, shared by the nonprofit and the person, like `sponsor_members` (POL-75). [Glossary: Parties](/reference/glossary/parties).
+- **Nonprofits**: each US charity, known by its EIN. [Glossary: Parties](/reference/glossary/index#parties); owner kind `nonprofit` in [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
+- **Nonprofit members**: a person's place on a nonprofit's team, shared by the nonprofit and the person, like `sponsor_members` (POL-75). [Glossary: Parties](/reference/glossary/index#parties).
 - **Staff sessions**: on a separate admin host (POL-72). [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey).
 - **Step-ups**: each fresh second factor is recorded against the session (POL-79); whether that is a table of its own isn't decided. [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey).
 - **Factors**: owned by a person, per [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties); staff passkeys are registered with Pollen, per [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey).
-- **API keys**: a sponsor's keys, stored as a hash and last four characters. [ADR 0018](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys); [Glossary: Changing anything](/reference/glossary/changing-anything).
+- **API keys**: a sponsor's keys, stored as a hash and last four characters. [ADR 0018](/reference/decisions/0018-sponsors-systems-use-pollen-issued-api-keys); [Glossary: Changing anything](/reference/glossary/index#changing-anything).
 
 **Verifying**
 
-- **Claims**: a person's request to act for a nonprofit and receive its grants. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations).
-- **Evidence**: facts recorded on a claim, never edited. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code).
-- **Decisions**: the rules' answer on a claim, with its rules version and the evidence it read. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code).
-- **Mailed codes**: stored only as a hash. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read).
-- **Invitations**: a sponsor's email asking a nonprofit to claim itself. [Glossary: Verifying](/reference/glossary/verifying).
-- **Organization records**: dated facts from sources of record, Pollen-wide. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties); [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox) (IRS data loaded through an action).
+- **Claims**: a person's request to act for a nonprofit and receive its grants. [Glossary: Verifying](/reference/glossary/index#verifying); [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations).
+- **Evidence**: facts recorded on a claim, never edited. [Glossary: Verifying](/reference/glossary/index#verifying); [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code).
+- **Decisions**: the rules' answer on a claim, with its rules version and the evidence it read. [Glossary: Verifying](/reference/glossary/index#verifying); [ADR 0006](/reference/decisions/0006-kyn-rules-are-frozen-versions-of-code).
+- **Mailed codes**: stored only as a hash. [Glossary: Verifying](/reference/glossary/index#verifying); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read).
+- **Invitations**: a sponsor's email asking a nonprofit to claim itself. [Glossary: Verifying](/reference/glossary/index#verifying).
+- **Organization records**: dated facts from sources of record, Pollen-wide. [Glossary: Verifying](/reference/glossary/index#verifying); [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties); [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox) (IRS data loaded through an action).
 
 **Money**
 
-- **Grants**: shared by a grant's sponsor and its nonprofit. [Glossary: Money](/reference/glossary/money); [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
-- **Batches**: a set of grants a sponsor uploads and releases together. [Glossary: Money](/reference/glossary/money); [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval).
-- **Payments**: shared, and created only by `releaseBatch`. [Glossary: Money](/reference/glossary/money); [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment).
-- **Gate results**: each with references to every fact it read. [Glossary: Money](/reference/glossary/money); [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment).
-- **Evidence snapshots**: frozen at release, one per grant, owned by the sponsor. [Glossary: Verifying](/reference/glossary/verifying); [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment).
-- **Holds**. [Glossary: Money](/reference/glossary/money).
-- **Prior payments**: kept as a blind index and last four. [Glossary: Money](/reference/glossary/money); [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key).
-- **Debit authorizations**: a sponsor's standing authorization for pull debits. [Glossary: Money](/reference/glossary/money); [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account).
-- **External accounts**: kept as provider tokens and last four, never full numbers. [Glossary: Money](/reference/glossary/money); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read).
-- **Transfer destinations**: with their own lifecycle. [Glossary: Money](/reference/glossary/money); [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations).
-- **Pollen accounts**, and the account-opening record that holds a vault token until it's deleted. [Glossary: Money](/reference/glossary/money); [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault).
-- **Ledger entries** and **deposits**. A sponsor never sees a nonprofit's ledger ([ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties)). [Glossary: Money](/reference/glossary/money); [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account).
-- **Transfers out**. [Glossary: Money](/reference/glossary/money); [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations).
+- **Grants**: shared by a grant's sponsor and its nonprofit. [Glossary: Money](/reference/glossary/index#money); [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties).
+- **Batches**: a set of grants a sponsor uploads and releases together. [Glossary: Money](/reference/glossary/index#money); [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval).
+- **Payments**: shared, and created only by `releaseBatch`. [Glossary: Money](/reference/glossary/index#money); [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment).
+- **Gate results**: each with references to every fact it read. [Glossary: Money](/reference/glossary/index#money); [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment).
+- **Evidence snapshots**: frozen at release, one per grant, owned by the sponsor. [Glossary: Verifying](/reference/glossary/index#verifying); [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment).
+- **Holds**. [Glossary: Money](/reference/glossary/index#money).
+- **Prior payments**: kept as a blind index and last four. [Glossary: Money](/reference/glossary/index#money); [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key).
+- **Debit authorizations**: a sponsor's standing authorization for pull debits. [Glossary: Money](/reference/glossary/index#money); [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account).
+- **External accounts**: kept as provider tokens and last four, never full numbers. [Glossary: Money](/reference/glossary/index#money); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read).
+- **Transfer destinations**: with their own lifecycle. [Glossary: Money](/reference/glossary/index#money); [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations).
+- **Pollen accounts**, and the account-opening record that holds a vault token until it's deleted. [Glossary: Money](/reference/glossary/index#money); [ADR 0017](/reference/decisions/0017-what-only-the-bank-needs-goes-through-a-vault).
+- **Ledger entries** and **deposits**. A sponsor never sees a nonprofit's ledger ([ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties)). [Glossary: Money](/reference/glossary/index#money); [ADR 0013](/reference/decisions/0013-pollen-pulls-each-payment-into-the-nonprofits-account).
+- **Transfers out**. [Glossary: Money](/reference/glossary/index#money); [ADR 0010](/reference/decisions/0010-the-claim-account-is-evidence-money-leaves-only-to-transfer-destinations).
 
 **Changing anything, and seeing anything**
 
-- **Approvals**: one object for every two-person action. [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval); [Glossary: Changing anything](/reference/glossary/changing-anything).
-- **Cases**. [Glossary: Changing anything](/reference/glossary/changing-anything).
-- **Access log**: append-only, every read of protected data. [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read); [Glossary: Seeing anything](/reference/glossary/seeing-anything).
+- **Approvals**: one object for every two-person action. [ADR 0009](/reference/decisions/0009-two-person-actions-go-through-one-approval); [Glossary: Changing anything](/reference/glossary/index#changing-anything).
+- **Cases**. [Glossary: Changing anything](/reference/glossary/index#changing-anything).
+- **Access log**: append-only, every read of protected data. [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs); [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read); [Glossary: Seeing anything](/reference/glossary/index#seeing-anything).
 - **Audit log**: a view joining the action log and access log, not a table. [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs).
 
 <Info>
@@ -283,4 +283,4 @@ These are the tables the decisions and the glossary imply. None exists yet, and 
 - [ADR 0005](/reference/decisions/0005-the-audit-log-is-two-append-only-logs): the audit log is two append-only logs.
 - [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): the database alone separates parties, and the five owners.
 - [ADR 0012](/reference/decisions/0012-protected-columns-are-read-only-through-functions-that-log-the-read) and [ADR 0014](/reference/decisions/0014-protected-data-is-ciphertext-under-an-app-held-key): how protected columns are read and stored.
-- [Glossary](/reference/glossary): [Parties](/reference/glossary/parties), [Verifying](/reference/glossary/verifying), [Money](/reference/glossary/money), [Changing anything](/reference/glossary/changing-anything), [Seeing anything](/reference/glossary/seeing-anything), [Outside providers](/reference/glossary/outside-providers).
+- [Glossary](/reference/glossary): [Parties](/reference/glossary/index#parties), [Verifying](/reference/glossary/index#verifying), [Money](/reference/glossary/index#money), [Changing anything](/reference/glossary/index#changing-anything), [Seeing anything](/reference/glossary/index#seeing-anything), [Outside providers](/reference/glossary/index#outside-providers).
