@@ -6,7 +6,7 @@ title: "Debugging through Cloudflare"
   Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#debugging-through-cloudflare) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
-Every request to an `app-*` host passes Cloudflare first, then reaches Render with the origin secret added. When something is wrong, first work out which side of that line it's on.
+Every request to an API host (the table above) passes Cloudflare first, then reaches Render with the origin secret added. When something is wrong, first work out which side of that line it's on.
 
 **Read the error.**
 
@@ -19,9 +19,9 @@ Every request to an `app-*` host passes Cloudflare first, then reaches Render wi
 | `403` with the body `forbidden`                                   | Our app's origin check: the request reached Render without the right `pollen-origin-secret`. The transform rule and Render's `POLLEN_ORIGIN_SECRET` differ.       |
 | A JSON refusal with a `code` (`not_allowed`, `invalid_params`, …) | Our app ran and refused. Cloudflare isn't involved; read the code and Render's logs.                                                                              |
 
-**Follow one request.** Every response carries a `cf-ray` header (`curl -sI https://app-staging.pollengiving.com/health | grep -i cf-ray`). Search that ID in Security ▸ Analytics ▸ Events to see whether a rule touched it.
+**Follow one request.** Every response carries a `cf-ray` header (`curl -sI https://staging.pollengiving.com/health | grep -i cf-ray`). Search that ID in Security ▸ Analytics ▸ Events to see whether a rule touched it.
 
-**Cloudflare or Render?** There is no path around our zone from outside: Render's own edge is on Cloudflare, so any request for an `app-*` host, at any Cloudflare address, runs our zone's rules first (a `--connect-to` aimed at the `onrender.com` address still does). Instead:
+**Cloudflare or Render?** There is no path around our zone from outside: Render's own edge is on Cloudflare, so any request for one of our hosts, at any Cloudflare address, runs our zone's rules first (a `--connect-to` aimed at the `onrender.com` address still does). Instead:
 
 - **Is the service up?** Look at the service in Render: its events, logs and health checks run inside Render, not through Cloudflare.
 - **Is a rule in the way?** Find the request's `cf-ray` in Security ▸ Analytics ▸ Events. No event and a Render log line for it means the request reached our app.

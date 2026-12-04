@@ -8,6 +8,8 @@ title: "0020: Cloudflare shields every public host"
 
 _Scope: the MVP._
 
+_Amended by POL-208: on 2026-12-04 staging moved from `app-staging.pollengiving.com` to `staging.pollengiving.com`, and demo from `app-demo.pollengiving.com` to `demo.pollengiving.com`, replacing the old Vercel demo there (POL-148). The new names say which environment each is; the `app-` prefix added nothing once `www.` served the landing page._
+
 A public API host is a bigger target than a dashboard used by a few known sponsors ([ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine)). Rather than add a shield at API launch, with a DNS cutover under live traffic, we put Cloudflare in front of every public host from the first deploy: the dashboard (`app.`), the staff admin host, and `api.` when it exists. Render already runs on Cloudflare and supports a Cloudflare-proxied custom domain in front of a service, so this adds a vendor but not a new network path.
 
 ## Considered options
