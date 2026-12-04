@@ -15,8 +15,8 @@ Render already runs on Cloudflare, and it supports a Cloudflare-proxied custom d
 
 | Host | Serves | When |
 | --- | --- | --- |
-| `app-staging.pollengiving.com` | The staging API | Declared in `render.yaml` |
-| `app-demo.pollengiving.com` | The demo API | Declared in `render.yaml` |
+| `staging.pollengiving.com` | The staging API | Declared in `render.yaml` |
+| `demo.pollengiving.com` | The demo API | Declared in `render.yaml` |
 | `app.pollengiving.com` | The prod API, and the dashboard | Declared in `render.yaml` |
 | `www.pollengiving.com` | The landing page, from the same prod service | Declared in `render.yaml` |
 | The staff admin host | Operators' sign-in and screens | From its first deploy |
@@ -68,7 +68,7 @@ Cloudflare Pro, at about $25 a month per domain.
 
 ## Setting it up and debugging it
 
-Cloudflare's own settings live in its dashboard, not in the repo. [Turning on the shield](/reference/runbooks/turning-on-the-shield) gives the order: copy the zone, move the nameservers, make a secret per environment, add the three hosts as proxied CNAMEs with SSL/TLS on Full (strict), add a transform rule per host that sets the header, then merge the check. The order matters, because the check must deploy only after Cloudflare is in front. The runbook turns on the Cloudflare Managed Ruleset and a per-IP rate limit (more than 600 requests a minute gets a 429 for a minute), and leaves Super Bot Fight Mode off, since it challenges sponsors' servers.
+Cloudflare's own settings live in its dashboard, not in the repo. [Turning on the shield](/reference/runbooks/turning-on-the-shield) gives the order: copy the zone, move the nameservers, make a secret per environment, add the three hosts as proxied CNAMEs with SSL/TLS on Full (strict), add a transform rule per host that sets the header, then merge the check. The order matters, because the check must deploy only after Cloudflare is in front. The runbook turns on the Cloudflare Managed Ruleset and a per-IP rate limit on every API host, `www.` included (more than 600 requests a minute gets a 429 for a minute), and leaves Super Bot Fight Mode off, since it challenges sponsors' servers.
 
 When a request fails, first work out which side of Cloudflare it failed on. [Debugging through Cloudflare](/reference/runbooks/debugging-through-cloudflare) reads each error:
 

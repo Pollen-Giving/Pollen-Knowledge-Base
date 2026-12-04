@@ -40,12 +40,12 @@ No CAA record is set, so any certificate authority may issue certificates for th
 The MX, SPF, DKIM and site verification records for Google are the ones in the Entri preset.
 
 <Info>
-  Not written down yet: what `demo.`, `nonprofit.` and `sponsor.` serve. Each points to Vercel, and that is all the sources say. They stay on Vercel for now (POL-148), and the plan is to move them to Render behind Cloudflare. Also not written down: what `rsend.verify` and `send.verify` do. They point to the same mail service as Resend's records, so they likely belong to Resend's setup for `verify.pollengiving.com`, but nobody has confirmed it.
+  Not written down yet: what `nonprofit.` and `sponsor.` serve. Each points to Vercel, and that is all the sources say. They stay on Vercel for now (POL-148), and the plan is to move them to Render behind Cloudflare. The `demo` row above is out of date: ADR 0020 says `demo.pollengiving.com` now belongs to the demo API and replaces the old Vercel demo, but the sources don't show the record Squarespace or Cloudflare holds for it today, so the table keeps the last checked value. Also not written down: what `rsend.verify` and `send.verify` do. They point to the same mail service as Resend's records, so they likely belong to Resend's setup for `verify.pollengiving.com`, but nobody has confirmed it.
 </Info>
 
 ## Hosts that don't exist yet
 
-The table above was checked on 2026-12-01, before the shield. It has no records for the API hosts. ADR 0020 names them: `app-staging.pollengiving.com`, `app-demo.pollengiving.com` and `app.pollengiving.com`, which `render.yaml` declares as each API's custom domain. [Turning on the shield](/reference/runbooks/turning-on-the-shield) says to add each in Cloudflare as a proxied CNAME to the environment's `pollen-api-<env>.onrender.com`. There are still no records for `api.` or the staff admin host. See [The Cloudflare shield](/engineering/networking/cloudflare).
+The table above was checked on 2026-12-01, before the shield. It has no records for the API hosts. ADR 0020 names them: `staging.pollengiving.com`, `demo.pollengiving.com` and `app.pollengiving.com` (the first two were `app-staging.` and `app-demo.` until 2026-12-04), which `render.yaml` declares as each API's custom domain. [Turning on the shield](/reference/runbooks/turning-on-the-shield) says to add each in Cloudflare as a proxied CNAME to the environment's `pollen-api-<env>.onrender.com`. There are still no records for `api.` or the staff admin host. See [The Cloudflare shield](/engineering/networking/cloudflare).
 
 The runbook also moves the zone's DNS from Squarespace to Cloudflare, so the table above stops being the whole truth once that is done. It does this in a careful order, because the apex and `www` must keep working:
 
