@@ -8,6 +8,8 @@ title: "0019: The dashboard and the public API are two front doors on one engine
 
 _Scope: the MVP for the dashboard; the public API comes after the MVP._
 
+_Amended by [ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party): the Dashboard has no `app.` host. Customers use `sponsor.` and `nonprofit.`, and the service is `pollen-web-*`; the public API's service will be `pollen-public-api-*`._
+
 Large sponsors want to send grants from their own systems (Customer API map, POL-84), but we don't yet know enough to design that product, so its questions are paused. What we settle now is how a public API fits the foundation, so it can grow as features ship. The dashboard and the public API both call the same actions and reads, with the same rules, permissions and audit log. Each has its own routes, host, credential and rate limits. An action can be public with no screen, so the API can lead the dashboard. A read built for one page stays internal, so the dashboard can change freely.
 
 ## Considered options

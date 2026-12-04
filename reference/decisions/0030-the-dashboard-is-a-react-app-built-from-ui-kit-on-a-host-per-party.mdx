@@ -1,0 +1,37 @@
+---
+title: "0030: The Dashboard is a React app built from ui-kit, on a host per party"
+---
+
+<Note>
+  Synced from [`docs/adr/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party.md) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+_Scope: the MVP. Amends [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine) (no `app.`), [ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host) (the hosts) and [ADR 0027](/reference/decisions/0027-the-dashboard-serves-the-landing-page-at-www) (`www.` serves only the landing page)._
+
+The Dashboard's signed-in screens had no stack (POL-155). Pollen's components already exist as `@pollen/react-ui`, a React library in `Pollen-Giving/ui-kit` (owned by Cyprien), built from the Sponsor and nonprofit mock-ups. Its components are controlled and interactive (date picker, drawer, data table, command palette), so they need React in the browser. We use it as it is. The signed-in screens are a React single-page app, written in `.tsx` and built by Vite, served as static files by the same service that serves the actions they call. Each party gets its own host: sponsors at `sponsor.`, nonprofits at `nonprofit.`, staff at `admin.`. The landing page stays plain files at `www.`. The server stays TypeScript that Node runs as it is; only the browser code has a build step.
+
+## Considered options
+
+- **Server-rendered HTML from Hono, with a few small browser scripts.** No build step and no client state, but it can't use ui-kit's React components, so every component would be drawn twice.
+- **React rendered on the server and hydrated in the browser.** Renders everything twice and adds a server React runtime, for little gain on signed-in screens that need no search ranking.
+- **A framework (Next.js, React Router's framework mode).** A second server runtime beside Hono, against [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine)'s one engine with two front doors.
+- **`htm` tagged templates instead of JSX, to avoid a build.** React 19 ships no browser modules, so a bundler is still needed.
+- **Tailwind.** ui-kit ships its own CSS and tokens; Tailwind would be a second styling system.
+- **One host for everything (`www.` or `app.`).** A person on two teams would have one session, but the hosts couldn't be told apart in Cloudflare or tied to a party, and `sponsor.` and `nonprofit.` are the names people already know.
+- **A cookie for the whole domain**, so one sign-in covers both party hosts. Browsers would send it to every subdomain, including ones served by other vendors (`handbook.` on Mintlify).
+- **A React SPA on a host per party (chosen).** The cost: a moment of blank shell on first load, routing and cached data in the browser, focus handling on route changes, and a second kind of test.
+
+## Consequences
+
+- **Hosts.** Prod: `www.` (landing page), `sponsor.`, `nonprofit.`, `admin.`, and later `api.` ([ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine)). Staging: `staging.`, `sponsor-staging.`, `nonprofit-staging.`, `admin-staging.`. Demo: `demo.`, `sponsor-demo.`, `nonprofit-demo.`, `admin-demo.`. There is no `app.`. One-level names keep every host under Cloudflare's universal certificate.
+- **Services.** `pollen-api-*` is renamed `pollen-web-*` (in Render first, then `render.yaml`, so the auto-syncing Blueprint doesn't create a second service). It serves the landing page and the customer app. `pollen-staff-*` serves `admin.` ([ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey)). The public API, when it comes, is `pollen-public-api-*` on `api.`.
+- **Each host has its own session cookie**, host-only, so a person on a sponsor team and a nonprofit team signs in on each. The server ties each host to a party: on `sponsor.` a `Pollen-Member` header naming a nonprofit team is refused, and sign-in lists only that party's teams. The browser deciding which screens to show is presentation, never the check.
+- **Code layout.** The browser code lives in `web/` as `.tsx`, with its own tsconfig (`jsx: react-jsx`, DOM types). `src/` stays `.ts` with no build. Screens import the actions' and reads' types with `import type`, so `tsc` checks the contract and no server code reaches the bundle. In development Vite's server forwards `/actions` and `/reads` to Hono.
+- **The build** (`vite build`) runs in the Dockerfile and in CI. Its output isn't committed.
+- **ui-kit is vendored.** `vendor/pollen-react-ui-<version>.tgz` is committed and installed with `file:`, so no registry or token is needed. An upgrade is a new `.tgz` and lockfile in one PR. Screens compose its public exports and use its CSS and tokens; a component that needs changing is changed in ui-kit, never restyled or forked here.
+- **Client libraries:** React Router in library mode, and TanStack Query for reads.
+- **One customer build, split by host and route**, so a sponsor's browser doesn't load nonprofit screens. A third-party script loads only on the routes that use it. Every bundle is public, so none holds data or secrets.
+- **The staff screens are a separate entry.** The staff host serves a signed-out visitor only the sign-in bundle (Google, then a passkey); the screens' bundle needs a live staff session.
+- **Tests.** Playwright runs a few end-to-end paths per host in CI; component logic is tested with `jsdom` under `node --test`.
+- **`sponsor.` and `nonprofit.` stay on Vercel** until their first screen works in staging, then each moves in its own change, with the Vercel record as the rollback (POL-148).
+- **Customer passkeys can't come from WorkOS** on our own screens: WorkOS offers passkey sign-in only on its hosted page, and chooses the domain they're bound to. Pollen runs customers' passkeys itself, bound to `pollengiving.com` so one works on both party hosts. This amends [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey) under its own ticket.

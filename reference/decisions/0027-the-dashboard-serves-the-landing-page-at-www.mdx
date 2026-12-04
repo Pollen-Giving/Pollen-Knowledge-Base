@@ -10,6 +10,8 @@ _Scope: the MVP._
 
 _Amended by POL-208: on 2026-12-04 staging moved from `app-staging.pollengiving.com` to `staging.pollengiving.com`, and demo from `app-demo.pollengiving.com` to `demo.pollengiving.com`, replacing the old Vercel demo there (POL-148). The new names say which environment each is; the `app-` prefix added nothing once `www.` served the landing page._
 
+_Amended by [ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party): `www.` serves only the landing page; the signed-in screens are at `sponsor.` and `nonprofit.`, and there is no `app.`._
+
 `pollengiving.com` was served by tributary on Vercel. To retire it, the new codebase has to serve at least the landing page (POL-155). The landing page is part of the Dashboard, not a separate site: it's what the Dashboard shows a visitor who isn't signed in, as it was in tributary. So the prod service, which already serves the Dashboard's API at `app.`, also answers `www.pollengiving.com`, and the apex redirects there.
 
 ## Considered options
