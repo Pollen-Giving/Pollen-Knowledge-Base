@@ -9,10 +9,11 @@ Pollen is built from a short list of tools, and each concern has exactly one of 
 
 | Concern | Choice |
 | --- | --- |
-| Language | TypeScript, run directly by Node 24 |
+| Language | TypeScript, run directly by Node 24 on the server; only browser code is built |
 | Data | Postgres, through Drizzle on postgres.js |
 | Validation | Zod, with schemas built from Drizzle columns by drizzle-zod |
 | HTTP | Hono on `@hono/node-server` |
+| Frontend | Landing page: plain files in `site/`. Signed-in screens: a React app in `web/`, built by Vite, from `@pollen/react-ui` (ui-kit) |
 | Money | Integer cents in `bigint` columns, USD only |
 | Tests | `node --test`, against real Postgres |
 | Formatting and types | Prettier and strict `tsc` |
@@ -20,9 +21,15 @@ Pollen is built from a short list of tools, and each concern has exactly one of 
 
 The rule has a cost attached on purpose: adding a dependency or an outside service needs a one-line reason in the commit that adds it.
 
-## TypeScript with no build step
+## TypeScript, with no build step on the server
 
 Everything is TypeScript, and Node 24 runs it as is by stripping the types. There is no compile step and no build output. The `Dockerfile` copies `src` into the image and runs `node src/api/main.ts` directly.
+
+The server stays that way. Only the browser code has a build step: ADR 0030 makes the signed-in screens a React app in `web/`, written in `.tsx` and built by Vite in the Docker image and in CI. Its output isn't committed, and `src/` stays `.ts`. The landing page stays plain files in `site/`. The app uses `@pollen/react-ui` (ui-kit) as it is, vendored as a `.tgz` in `vendor/`, with React Router and TanStack Query.
+
+<Info>
+  Not written down yet: when `web/` lands. This checkout has no `web/` and no `vendor/`, and the `Dockerfile` has no build, so ADR 0030 is decided but not built.
+</Info>
 
 There are no `.js`, `.mjs`, `.cjs` or `.jsx` files. A guard test (`test/guards/no-javascript.test.ts`) fails the build on any JavaScript file unless it is listed with a reason. Today that list is empty.
 
@@ -50,7 +57,7 @@ The API and the worker run on Render from one Docker image. The database is Plan
 
 ## What this means for your work
 
-- Write TypeScript only. If a tool truly needs a JavaScript file, list it in the guard test with a reason.
+- Write TypeScript only. Server code is `.ts` under `src/`; browser code is `.tsx` under `web/`. If a tool truly needs a JavaScript file, list it in the guard test with a reason.
 - Don't add a library for a concern that already has one. If you add any dependency, give a one-line reason in the commit.
 - Store and pass money as integer cents. Never use a float for money.
 - Run `npm run check` before you push. It needs Docker, because tests run against real Postgres.
@@ -60,6 +67,7 @@ The API and the worker run on Render from one Docker image. The database is Plan
 
 - [Engineering rules](/reference/engineering/agents): the exact stack table, plus how issues and commits work.
 - [ADR 0004](/reference/decisions/0004-drizzle-is-the-model-no-ontology-layer): why Drizzle is the model and how migrations are made.
+- [ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party): the React app, ui-kit and a host per party.
 - [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): why the database is reached only through a private link, and what that costs.
 - [Glossary: Money](/reference/glossary/index#money): the words for money that the code uses.
 - [Render](/engineering/partners/render) and [PlanetScale](/engineering/partners/planetscale): the two hosting providers.

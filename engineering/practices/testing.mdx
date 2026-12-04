@@ -49,7 +49,7 @@ CI runs the same steps in the `ci` workflow on every pull request and every push
 
 **The pre-push hook.** `.githooks/pre-push` runs `npm run check` before anything leaves your machine. `npm install` installs it, by pointing git's `core.hooksPath` at `.githooks`.
 
-**The no-JavaScript guard.** Pollen is TypeScript everywhere, run by Node 24's type stripping with no build step. `test/guards/no-javascript.test.ts` fails the build on any `.js`, `.mjs`, `.cjs` or `.jsx` file in the repo, tracked or not yet added. A file can be allowed only by listing it in that test with a reason. Today the list is empty.
+**The no-JavaScript guard.** Pollen is TypeScript everywhere, run on the server by Node 24's type stripping with no build step; only the browser code in `web/` is built (ADR 0030). `test/guards/no-javascript.test.ts` fails the build on any `.js`, `.mjs`, `.cjs` or `.jsx` file in the repo, tracked or not yet added. A file can be allowed only by listing it in that test with a reason. Today the list is empty.
 
 ## What this means for your work
 

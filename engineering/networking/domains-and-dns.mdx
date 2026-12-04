@@ -45,6 +45,12 @@ The MX, SPF, DKIM and site verification records for Google are the ones in the E
 
 ## Hosts that don't exist yet
 
+ADR 0030 settles the Dashboard's hosts: `www.`, `sponsor.`, `nonprofit.` and `admin.` in prod; `staging.`, `sponsor-staging.`, `nonprofit-staging.` and `admin-staging.` for staging; `demo.`, `sponsor-demo.`, `nonprofit-demo.` and `admin-demo.` for demo. There is no `app.`. The table above doesn't change until each moves: `sponsor.` and `nonprofit.` stay on Vercel until their first screen works in staging, with the Vercel record as the rollback (POL-148). The `www` record will point at the renamed `pollen-web-prod` service.
+
+<Info>
+  Not written down yet: the DNS records for the new `-staging`, `-demo` and `admin` names, and whether `app.` is removed once `sponsor.` and `nonprofit.` are live.
+</Info>
+
 The table above was checked on 2026-12-01, before the shield. It has no records for the API hosts. ADR 0020 names them: `app-staging.pollengiving.com`, `app-demo.pollengiving.com` and `app.pollengiving.com`, which `render.yaml` declares as each API's custom domain. [Turning on the shield](/reference/runbooks/turning-on-the-shield) says to add each in Cloudflare as a proxied CNAME to the environment's `pollen-api-<env>.onrender.com`. There are still no records for `api.` or the staff admin host. See [The Cloudflare shield](/engineering/networking/cloudflare).
 
 The runbook also moves the zone's DNS from Squarespace to Cloudflare, so the table above stops being the whole truth once that is done. It does this in a careful order, because the apex and `www` must keep working:
@@ -101,7 +107,7 @@ Leave the Entri preset and the `_acme-challenge` and `_cf-custom-hostname` recor
 
 - [ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host): the hosts Cloudflare shields.
 - [Turning on the shield](/reference/runbooks/turning-on-the-shield): the DNS move, step by step.
-- [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): `app.` for the dashboard, `api.` for the public API.
+- [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): `api.` for the public API. Its `app.` is replaced by [ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party)'s host per party.
 - [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): staff sign in with Google, limited to Pollen's Workspace domain.
 - [Glossary: Outside providers](/reference/glossary/index#outside-providers): provider, and the `email` provider interface.
 - [How traffic flows](/engineering/networking/overview) and [Where it's all managed](/engineering/networking/where-its-managed).

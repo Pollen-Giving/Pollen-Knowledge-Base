@@ -11,7 +11,7 @@ flowchart TB
   People["People and API clients"]
   Prov["Providers"]
   CF["Cloudflare shield (ADR 0020)"]
-  RD["Render custom domain: app-staging., app-demo., app., www.; staff admin host and api. planned"]
+  RD["Render custom domain: staging., demo., app., www.; sponsor., nonprofit., admin. and api. planned"]
   ORD["onrender.com address (on until monitors move; /health only)"]
   API["API service"]
   W["Worker"]
@@ -37,7 +37,7 @@ flowchart TB
 Solid lines are declared in the repo. Dashed lines are decided, partly built, or refused.
 
 <Note>
-  **What the repo says today vs decided** (checked 2026-12-02). In the repo: the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link; each API's custom domain (`app-staging.`, `app-demo.` and `app.pollengiving.com`, plus `www.` on prod for the landing page), its `onrender.com` address, still on for Better Stack's `/health` checks, and the origin-secret check that refuses any request not passed on by Cloudflare. Dashboard settings the repo can't show: Squarespace DNS, the Cloudflare zone and its rules, `demo.`, `nonprofit.` and `sponsor.` on Vercel (planned to move to Render behind Cloudflare), and, until the DNS move is made, the apex and `www.`, and the handbook on Mintlify. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: `api.` and the staff admin host (ADRs 0019 and 0020). Whether the Squarespace DNS has been moved to Cloudflare, and which hosts are proxied, is not confirmed by the sources.
+  **What the repo says today vs decided** (checked 2026-12-02). In the repo: the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link; each API's custom domain (`app-staging.`, `app-demo.` and `app.pollengiving.com`, plus `www.` on prod for the landing page), its `onrender.com` address, still on for Better Stack's `/health` checks, and the origin-secret check that refuses any request not passed on by Cloudflare. Dashboard settings the repo can't show: Squarespace DNS, the Cloudflare zone and its rules, `demo.`, `nonprofit.` and `sponsor.` on Vercel (planned to move to Render behind Cloudflare), and, until the DNS move is made, the apex and `www.`, and the handbook on Mintlify. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: `api.` and the staff admin host (ADRs 0019 and 0020), and ADR 0030's `sponsor.`, `nonprofit.` and `admin.` hosts. Whether the Squarespace DNS has been moved to Cloudflare, and which hosts are proxied, is not confirmed by the sources.
 </Note>
 
 ## DNS: Squarespace
@@ -46,7 +46,11 @@ Solid lines are declared in the repo. Dashed lines are decided, partly built, or
 
 ## The shield: Cloudflare
 
-ADR 0020 puts Cloudflare in front of every public host that reaches Render, from the first deploy. Each API has its own host: `app-staging.pollengiving.com`, `app-demo.pollengiving.com` and `app.pollengiving.com`. The staff admin host and `api.` come later. Cloudflare handles floods, managed firewall rules and bots. The app still decides who is calling. The prod API also answers `www.`, which serves the landing page, and the apex redirects there (ADR 0027). See [The Cloudflare shield](/engineering/networking/cloudflare).
+ADR 0020 puts Cloudflare in front of every public host that reaches Render, from the first deploy. Each environment's service has its own host: `staging.pollengiving.com`, `demo.pollengiving.com` and, in prod, `app.pollengiving.com` (to be replaced by the party hosts, ADR 0030). The staff admin host and `api.` come later. Cloudflare handles floods, managed firewall rules and bots. The app still decides who is calling. The prod API also answers `www.`, which serves the landing page, and the apex redirects there (ADR 0027). See [The Cloudflare shield](/engineering/networking/cloudflare).
+
+<Info>
+  **ADR 0030 changes the hosts.** There is no `app.`. The Dashboard gets one host per party: `sponsor.`, `nonprofit.` and `admin.`, with `www.` serving only the landing page. Staging is `staging.`, `sponsor-staging.`, `nonprofit-staging.` and `admin-staging.`; demo is `demo.`, `sponsor-demo.`, `nonprofit-demo.` and `admin-demo.`. Every name is one level deep, so each stays under Cloudflare's universal certificate. `sponsor.` and `nonprofit.` stay on Vercel until their first screen works in staging; then each moves in its own change, with the Vercel record as the rollback (POL-148). `render.yaml` still declares `app.` for prod, so the sections below describe what is live today.
+</Info>
 
 ## The front door: a Render custom domain
 
@@ -73,7 +77,7 @@ An action never calls a provider. It writes an effect to the outbox, and the wor
 A provider's webhook arrives at `POST /inbox/<provider>` on the API. The route checks the signature on the raw body, saves the event stripped to ids, type and outcome, and answers 200. The worker then turns it into an action. Today only the fake Email provider has an inbox route. On staging and demo it answers 401 to everything, because the fake signs webhooks only in tests. Prod mounts no inbox route yet. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
 
 <Info>
-  Not written down yet: which public host providers will send webhooks to (`app.` or `api.`), and how Cloudflare's bot filtering will let them through. Webhooks will also have to carry the origin secret, which only Cloudflare adds.
+  Not written down yet: which public host providers will send webhooks to (`api.`, or a party host), and how Cloudflare's bot filtering will let them through. Webhooks will also have to carry the origin secret, which only Cloudflare adds.
 </Info>
 
 ## The handbook: Mintlify
@@ -82,7 +86,7 @@ A provider's webhook arrives at `POST /inbox/<provider>` on the API. The route c
 
 ## The landing page and the other Vercel hosts
 
-The landing page is part of the Dashboard: it is what a signed-out visitor sees at `/`. It is plain files in `site/`, served as they are by the customer door (`src/api/landing.ts`), with no build step. Prod's `render.yaml` lists `www.pollengiving.com` beside `app.`, and staging and demo show the page at `app-staging.` and `app-demo.` first. The apex redirects to `www.` with a 308 at Cloudflare. The sign-up form opens an email to Paul, Cyprien and Arjun, because nothing stores sign-ups yet (ADR 0027).
+The landing page is part of the Dashboard: it is what a signed-out visitor sees at `/`. It is plain files in `site/`, served as they are by the customer door (`src/api/landing.ts`), with no build step. Prod's `render.yaml` lists `www.pollengiving.com` beside `app.`, and staging and demo show the page at `staging.` and `demo.` first. The apex redirects to `www.` with a 308 at Cloudflare. The sign-up form opens an email to Paul, Cyprien and Arjun, because nothing stores sign-ups yet (ADR 0027).
 
 The runbook's "Moving `www` and the apex" has the DNS steps and the rollback: put the two Vercel records back, DNS only. The move was made on 2026-12-02.
 
@@ -91,12 +95,12 @@ The runbook's "Moving `www` and the apex" has the DNS steps and the rollback: pu
 Pollen plans to move off Vercel entirely: the hosts still there move to Render behind Cloudflare, so the whole public surface runs on one host and one shield. When a host moves, its DNS record changes from a Vercel target to the Render service behind Cloudflare, following the safe order on [Domains and DNS](/engineering/networking/domains-and-dns).
 
 <Info>
-  Not written down yet: the order and timing of moving `demo.`, `nonprofit.` and `sponsor.` off Vercel, and what each becomes on Render. ADR 0027 covers only the landing page.
+  Not written down yet: the order and timing of moving `demo.`, `nonprofit.` and `sponsor.` off Vercel, and what each becomes on Render. ADR 0027 covers only the landing page. ADR 0030 moves `sponsor.` and `nonprofit.` once their first screen works in staging; nothing says when `demo.` moves.
 </Info>
 
 ## What this means for your work
 
-- The landing page is `site/`, plain files with no build step. Expect to see a change to it at `app-staging.` and `app-demo.` before prod.
+- The landing page is `site/`, plain files with no build step. Expect to see a change to it at `staging.` and `demo.` before prod. The signed-in screens are not plain files: they are a React app in `web/` (ADR 0030).
 - Treat the `onrender.com` address as temporary. It answers only `/health` for now and will be turned off once Better Stack checks the custom domains, so don't build anything that depends on it.
 - When a request fails through the shield, start with [Debugging through Cloudflare](/reference/runbooks/debugging-through-cloudflare) to tell Cloudflare's errors from ours.
 - Never call a provider from a request handler or an action. Write an outbox effect and let the worker make the call.
@@ -110,6 +114,7 @@ Pollen plans to move off Vercel entirely: the hosts still there move to Render b
 - [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): two hosts and two services on one engine.
 - [ADR 0015](/reference/decisions/0015-the-database-is-reached-only-through-a-private-link): the Private Link.
 - [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox) and [ADR 0002](/reference/decisions/0002-actions-run-serializable-and-never-call-providers): the outbox and inbox.
+- [ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party): a host per party, and no `app.`.
 - [ADR 0027](/reference/decisions/0027-the-dashboard-serves-the-landing-page-at-www): the landing page at `www.`.
 - [Glossary: Outside providers](/reference/glossary/index#outside-providers) and [Changing anything](/reference/glossary/index#changing-anything): provider, outbox, inbox, dashboard, public API and landing page.
 - [Engineering rules](/reference/engineering/agents): the hosting row of the stack table.
