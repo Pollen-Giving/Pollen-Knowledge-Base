@@ -15,10 +15,11 @@ Render already runs on Cloudflare, and it supports a Cloudflare-proxied custom d
 
 | Host | Serves | When |
 | --- | --- | --- |
-| `app-staging.pollengiving.com` | The staging API | Declared in `render.yaml` |
-| `app-demo.pollengiving.com` | The demo API | Declared in `render.yaml` |
+| `staging.pollengiving.com` | The staging service | Declared in `render.yaml` |
+| `demo.pollengiving.com` | The demo service | Declared in `render.yaml` |
 | `app.pollengiving.com` | The prod API, and the dashboard | Declared in `render.yaml` |
 | `www.pollengiving.com` | The landing page, from the same prod service | Declared in `render.yaml` |
+| `sponsor.`, `nonprofit.` and `admin.` | The Dashboard's party hosts and the staff host (ADR 0030), replacing `app.`; `-staging` and `-demo` names for the other environments | Decided, not in `render.yaml` yet |
 | The staff admin host | Operators' sign-in and screens | From its first deploy |
 | `api.` | The public API, as a second Render service | When the public API exists |
 
