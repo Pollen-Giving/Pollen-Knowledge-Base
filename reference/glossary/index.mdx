@@ -1,6 +1,5 @@
 ---
 title: "Glossary"
-sidebarTitle: "Overview"
 description: "The words Pollen uses, and the ones it avoids."
 ---
 
@@ -22,11 +21,311 @@ A word that means one thing to product and another to operations causes quiet mi
 - Before you write a word the glossary avoids, use its term instead. When you read one, in a document or from an agent, correct it.
 - If you need a word that isn't here, or a definition no longer fits, change the glossary instead of working around it. Edit `GLOSSARY.md` in the pollen repo through a pull request; planning with `/grill-with-docs` updates it as part of the work ([How we plan](/engineering/practices/planning)). The change reaches this tab on the next sync.
 
-## The sections
+## Parties
 
-- [Parties](/reference/glossary/parties)
-- [Verifying](/reference/glossary/verifying)
-- [Money](/reference/glossary/money)
-- [Changing anything](/reference/glossary/changing-anything)
-- [Outside providers](/reference/glossary/outside-providers)
-- [Seeing anything](/reference/glossary/seeing-anything)
+**Sponsor**:
+A grantmaker that sends grants through Pollen: a donor-advised fund or a foundation.
+_Avoid_: Funder, grantmaker (as a type), customer
+
+**Nonprofit**:
+A US charity, known to Pollen by its EIN, whether or not anyone has claimed it yet.
+_Avoid_: Grantee (except when speaking of one grant), charity, recipient, org, organization
+
+**Fiscal sponsor**:
+A nonprofit that receives money for projects that have no tax-exempt status of their own. It is a kind of nonprofit and has nothing to do with a sponsor. Not in the MVP.
+_Avoid_: Sponsor (on its own, for this meaning)
+
+**Person**:
+One human who uses Pollen, on any side.
+_Avoid_: User, account (for this meaning)
+
+**Member**:
+A person's place on one sponsor's or one nonprofit's team, with a role. A sponsor's members are admins, grants members or viewers. A nonprofit's members are admins, finance members or viewers. A new admin counts only once an operator approves.
+_Avoid_: Seat, authorization, user
+
+**Operator**:
+A member of Pollen staff. Operators gather evidence on claims in Review, but never set a lane. They carry out money actions and account fixes, always with a second operator's approval. Pollen staff have no other role, and an operator is never a member.
+_Avoid_: Reviewer, analyst, admin (a sponsor or nonprofit role), ops
+
+## Verifying
+
+**Claim**:
+A person's request to act for a nonprofit in Pollen and to receive its grants into a Pollen account, backed by evidence about the person, the nonprofit and its external account. A nonprofit can have at most one active claim across all sponsors. Only its claimant can resume it. Other colleagues coordinate internally and can alert an operator if they do not recognise the claim.
+_Avoid_: Application, enrollment, signup
+
+**Evidence**:
+A fact recorded on a claim and never edited: a person check, a bank ownership match, a match with a prior payment, a redeemed mailed code, an IRS letter, a domain record, a recent-change signal, a monitoring result, or an operator's finding. The rules read only evidence. A person check's evidence is its outcome and the vendor's reference, never the ID images.
+_Avoid_: Proof, check result
+
+**Mailed code**:
+A single-use code posted to a nonprofit's qualified address: its own address, found in a record at least 12 months old (for a new organization, an IRS letter sent there) and still current. Only the claimant can enter it, in their own session, and entering it records evidence on the claim.
+_Avoid_: Postcard, PIN, verification code
+
+**Objection**:
+Someone at a nonprofit saying they don't recognise a claim on it, by entering the objection code printed on its mailed-code letter. It needs no sign-in. It stops the claim until an operator finds it unfounded.
+_Avoid_: Dispute, complaint, report
+
+**IRS letter**:
+A letter the IRS sent about a nonprofit, such as an EIN letter or its exemption determination. The claimant gives a copy, so it counts only together with a mailed code.
+_Avoid_: Proof of exemption, IRS document
+
+**Lookup**:
+A sponsor looking a nonprofit up by EIN. It answers eligible, not eligible or unclear from the IRS records and a sanctions screening, with each reason's source and date, and shows how far the nonprofit has got with Pollen, never which sponsor started it. Unclear goes to an operator. A lookup is never a claim and never evidence.
+_Avoid_: Search, check, KYN
+
+**Invitation**:
+A sponsor's request that a nonprofit claim itself in Pollen, started by looking the nonprofit up. The sponsor chooses one contact and sends either one email to one address or one letter to one postal destination. Officers' emails wait for a source (POL-100). An invitation is never evidence, and its letter is not a mailed code.
+_Avoid_: Invite, outreach, member invitation (for this meaning)
+
+**Member invitation**:
+An email asking a person to join a sponsor's or nonprofit's team with a role. They become a member when they first sign in.
+_Avoid_: Invitation (on its own, for this meaning)
+
+**Claim state**:
+Where a claim is in its life: open, withdrawn, or superseded by a later claim for the same nonprofit. An open claim is active unless its latest decision is Blocked. A Verified claim stays active through a handoff. See [ADR 0028](https://github.com/Pollen-Giving/pollen/blob/main/docs/adr/0028-one-active-kyn-claim-per-nonprofit-across-sponsors.md#expiry-and-succession) for expiry and succession.
+_Avoid_: Status, claim status
+
+**Decision**:
+The rules' answer on a claim at one moment: its lane, route and reasons, with the rules version and the evidence it read. A claim is in the lane of its latest decision.
+_Avoid_: Verdict, determination, ruling
+
+**Organization record**:
+A dated fact about a nonprofit from a source of record, such as the IRS files, a state registry or a sanctions list, kept with its source and release date.
+_Avoid_: Source record, IRS data (for this meaning)
+
+**Lane**:
+Where a claim's decision puts it: Verified, Review or Blocked. A claim is in exactly one lane once decided. Until then it is **pending**: a provider is still answering or a check is still running, so there is nothing to decide yet, and a provider error is retried, not decided. Evidence that is missing because a person must act, or that is unclear, puts the claim in Review, not pending.
+_Avoid_: Status, verdict, outcome
+
+**Verified**:
+The lane in which a nonprofit can be paid. A Verified decision records its route.
+_Avoid_: Accepted, approved, cleared
+
+**Review**:
+The lane for a claim whose evidence is incomplete or unclear. People gather more evidence, and the rules decide again.
+_Avoid_: Manual review, pending, hold (a hold is something else)
+
+**Blocked**:
+The lane for a claim the evidence rules out, such as impersonation or insisting on an account that isn't the charity's. It is final for that claim: the only way back is a new claim with new evidence. The nonprofit is never shown it as a rejection.
+_Avoid_: Reject, rejected, denied
+
+**Route**:
+How a Verified claim met the one standard: the standard route, with an account at least 12 months old; the mail route, with a mailed code instead; or an exception route, with operators' corroboration. It records how many operators approved. Only Pollen sees a route; a sponsor sees only Verified.
+_Avoid_: Tier, level, grade
+
+**Rules version**:
+A named, frozen set of the KYN rules, thresholds and limits. Every decision on a claim records the rules version that made it.
+_Avoid_: Policy, ruleset (as a separate term), config
+
+**Monitoring**:
+Pollen's watch for new facts about a Verified nonprofit and its claimant, such as a revocation, a sanctions listing or a return that no longer lists the claimant. A new fact reruns the checks it affects, and the claim can move to Review or Blocked. Not in the MVP.
+_Avoid_: Re-verification, ongoing KYN
+
+**Evidence snapshot**:
+The record, frozen when a sponsor releases a grant, of the lane, route, rules version, evidence and release-gate result behind it. It belongs to that sponsor and never names another sponsor's evidence. Not in the MVP.
+_Avoid_: Audit packet, proof, record (for this meaning)
+
+**Scenario table**:
+The list of example claims, each with the lane, route and reasons the rules must give it. A rules version is correct when every scenario passes.
+_Avoid_: Test cases, fixtures
+
+## Money
+
+_Not in the MVP: these come with Payments ([ADR 0025](/reference/decisions/0025-the-mvp-ships-kyn-and-the-money-model-stays-decided)). The exception is **External account**: in the MVP a claim's external account is KYN evidence only._
+
+Grants, batches, payments and deposits are four views of one flow. Only a payment moves money, and its deposit is the same money arriving. For example, one upload of five lines:
+
+```
+Sponsor uploads one file  ──►  1 batch
+  Food Bank   $100  ┐
+  Food Bank   $200  ├─ 3 grants ─► 1 payment to Food Bank: $350 ─► 1 deposit in Food Bank's Pollen account
+  Food Bank    $50  ┘
+  Library     $500  ┐
+  Library      $25  ┴─ 2 grants ─► 1 payment to Library:   $525 ─► 1 deposit in Library's Pollen account
+```
+
+**Grant**:
+A sponsor's decision to give one nonprofit a sum, usually because a donor asked. A grant moves no money itself; a payment carries it. Each accepted line of a sponsor's upload is one grant.
+_Avoid_: Award, disbursement, payout, line
+
+**Batch**:
+A set of grants a sponsor uploads and releases together, with one approval. A batch moves no money itself.
+_Avoid_: Run, file
+
+**Prior payment**:
+One payment a sponsor made to a nonprofit's bank account before Pollen, from the sponsor's own records. Prior payments are evidence that an account is the nonprofit's.
+_Avoid_: Payee, payee record
+
+**Release gate**:
+The fixed checks every grant must pass to be released: its nonprofit is Verified, its Pollen account is open, sanctions and standing are freshly checked, it is within the new-account limit, and no hold applies to it. The sponsor's balance must also cover every grant in the batch that passes. Unlike the KYN rules, it has no versions.
+_Avoid_: Release check, payment check
+
+**Gate result**:
+One run of the release gate on one grant: pass or fail, with reasons and the facts it read. It is never edited.
+_Avoid_: Release decision
+
+**Release**:
+Two of the sponsor's people approving a batch, one proposing and a different one approving, after which Pollen sends each payment, or gives payment instructions to a sponsor that pushes.
+_Avoid_: Send, disburse
+
+**Payment**:
+The one transfer that carries every grant in a batch to one nonprofit, from the sponsor's external account to the nonprofit's Pollen account: pulled by Pollen, or pushed by the sponsor, depending on the sponsor's rail.
+_Avoid_: Disbursement, payout, transfer (for this meaning)
+
+**Rail**:
+How a sponsor's payments are sent: pulled by Pollen from the sponsor's external account (the default), or pushed by the sponsor from its own bank. Each sponsor has one rail.
+_Avoid_: Funding method, payment method
+
+**Debit authorization**:
+A sponsor's standing permission for Pollen to pull its payments, given once and revocable. Each release is one use of it.
+_Avoid_: Mandate, ACH agreement
+
+**Hold**:
+Something that stops payments to a nonprofit, or to one grant, until it is lifted. A sponsor, Pollen, a bank change or the new-account limit can place one, and several can be open at once.
+_Avoid_: Freeze, block (Blocked is a lane)
+
+**New-account limit**:
+The most a nonprofit can be sent, across every sponsor, in its first days after it is verified. A grant that would cross it is held whole, never split.
+_Avoid_: Velocity limit, cap
+
+**Ledger entry**:
+One transaction on a Pollen account, of any kind, as the bank reports it. Deposits and transfers out are two kinds; others, such as card payments, may come later.
+_Avoid_: Bank line, transaction
+
+**Deposit**:
+A ledger entry for money arriving in a Pollen account. Pollen matches each deposit to the payment it carries.
+_Avoid_: Bank line, credit
+
+**Banking day**:
+A weekday that is not a Federal Reserve holiday, counted in Eastern Time. Every "N days" rule about money movement counts banking days.
+_Avoid_: Business day, working day
+
+**Transfer out**:
+A ledger entry for money leaving a nonprofit's Pollen account for one of its transfer destinations.
+_Avoid_: Withdrawal, payout, sweep
+
+**Transfer destination**:
+An external account a nonprofit may send money to from its Pollen account, with its own evidence that the nonprofit owns it. The first is the external account on the nonprofit's verified claim; any other is added under a change hold.
+_Avoid_: Payout destination, payout account, beneficiary
+
+**Pollen account**:
+The bank account Pollen opens for a nonprofit once it is verified, if the bank agrees to open it. The nonprofit owns it, and grants land only here.
+_Avoid_: Wallet, financial account, Pollen's account
+
+**Control person**:
+The one person the bank holds responsible for a nonprofit's Pollen account: always the claimant on the nonprofit's Verified claim. When a later claim supersedes it, the bank is told the new claimant.
+_Avoid_: Beneficial owner, account holder (the nonprofit holds the account)
+
+**External account**:
+A bank account outside Pollen. A claim's external account is evidence that the nonprofit is real and the claimant can act for it. A sponsor's external account is where its payments come from, and the only kind Pollen pulls from is a business account in the sponsor's name.
+_Avoid_: Payout account, destination, linked account
+
+**Ledger**:
+Every ledger entry of one nonprofit's Pollen account. Only nonprofits have ledgers.
+_Avoid_: Books (for this meaning), sponsor ledger
+
+**Available balance**:
+The part of a Pollen account's balance the bank lets the nonprofit move now. Money pulled from a sponsor lands at once but is available only once the bank's hold ends. Transfers out are limited to it.
+_Avoid_: Cleared balance, spendable balance
+
+**Grant history**:
+A sponsor's record of the grants, batches and payments it made through Pollen. Pollen never holds sponsor money, so this is not a ledger.
+_Avoid_: Sponsor ledger, balance
+
+**Reconciliation**:
+The daily check that each ledger matches the bank, and that every payment in a grant history is matched to a deposit.
+_Avoid_: Matching (one deposit to one payment is a match, not a reconciliation)
+
+## Changing anything
+
+**Actor**:
+Who asked for an action: a person (acting as one of their members, as an operator, or as no one in particular), an API client, a provider's answer, or a scheduled job.
+_Avoid_: User, principal, caller
+
+**API client**:
+A sponsor's own system acting for that sponsor through Pollen's API, with one role, identified by the API key it presents. Not in the MVP.
+_Avoid_: Integration, bot, service account
+
+**API key**:
+The secret Pollen issues to a sponsor so its system can act as an API client. It belongs to the sponsor, carries one role (grants or viewer, never admin), and works in one environment only. Not in the MVP.
+_Avoid_: Secret key, credential (as a defined term)
+
+**Dashboard**:
+Pollen's own screens, where people sign in and act for their sponsor, their nonprofit or Pollen. It may change at any time without notice.
+_Avoid_: Portal, web app, UI (as a defined term)
+
+**Landing page**:
+What the Dashboard shows a visitor who isn't signed in: what Pollen is, and a way to get in touch.
+_Avoid_: Website, marketing site, homepage
+
+**Public API**:
+The actions and reads Pollen promises to outside systems, under stable names and a version. Changing one in a way that breaks a caller needs a new version and notice. Everything not in it is internal. Not in the MVP.
+_Avoid_: External API, integration API, v1 (as a name for the whole)
+
+**Breaking change**:
+A change to the public API after which a caller written for it could fail or be misled: something removed, renamed, required, narrowed or given a new meaning. It ships only in a new version. Adding something a caller can ignore is not a breaking change. Not in the MVP.
+_Avoid_: Major change, incompatible change
+
+**Action**:
+A named change that someone (a person, a provider's answer, or a scheduled job) asks for. It is the only way anything in Pollen changes, and it either happens whole or not at all.
+_Avoid_: Command, mutation, operation
+
+**Reason**:
+A plain sentence saying why an action was refused, or why a decision came out as it did.
+_Avoid_: Error, failure code
+
+**Refusal**:
+An action that was asked for and didn't happen because at least one reason stood in its way. It is recorded like any other action.
+_Avoid_: Rejection (reserved for what a nonprofit never sees), error
+
+**Approval**:
+A second, different person's go-ahead for an action that needs two people, such as releasing a batch or lifting a Pollen hold. Until it is given, the action is only proposed.
+_Avoid_: Countersignature, sign-off (an operator's sign-off is evidence on a claim)
+
+**Case**:
+Something a person must look at and settle: a claim in Review, an unmatched deposit, a return, a fraud flag, a question, a request from the bank, or a decision waiting on a sponsor. Each case says whether Pollen or the sponsor must act. A case about unusual activity reported to the bank is seen only by Pollen staff.
+_Avoid_: Ticket, issue, exception, task
+
+**Action log**:
+The permanent record of every action asked for: who asked, what changed or why it was refused, and when.
+_Avoid_: Event log, history
+
+## Outside providers
+
+**Provider**:
+An outside company Pollen depends on to do or check something: the bank holding Pollen accounts, identity checks, bank data, print-and-mail, sanctions screening, email. Pollen asks a provider only after an action has happened, and the provider's answer comes back as a new action.
+_Avoid_: Vendor, integration, partner (reserved for the bank partner)
+
+**Provider interface**:
+What Pollen asks one kind of provider, in Pollen's own words, so that one provider of that kind can replace another without the rest of Pollen noticing.
+_Avoid_: Seam, rail, adapter (an adapter is one provider's side of the interface)
+
+**Vault**:
+The provider that holds what only the bank needs (the control person's Social Security number, and any document the bank asks for) and passes it to the bank, so Pollen never sees it. Pollen holds only a token for it.
+_Avoid_: Tokenizer, safe, secure storage
+
+**Outbox**:
+The calls to providers that actions have asked for. Each is made only after its action has happened, and names the action that will record the provider's answer.
+_Avoid_: Queue, job queue
+
+**Inbox**:
+Where every message a provider sends Pollen on its own, such as a webhook, is kept before it changes anything. Each message then becomes an action. The inbox never holds personal data.
+_Avoid_: Webhook log, event store
+
+## Seeing anything
+
+**Protected data**:
+The donor's sharing fields on a grant, and the verified identity of a person acting for a nonprofit (name, date of birth and, for the control person, home address). It is stored only encrypted, and every read of it is recorded. A Social Security number is never stored, so it is never protected data.
+_Avoid_: PII, sensitive data (as a defined term)
+
+**Personal data**:
+Anything that identifies a person or opens a bank account to them: protected data, Social Security numbers, any person's name, email, phone number or address, IP addresses, and full bank account and routing numbers. It never appears in any log, the action log included. An organization's name and EIN are public and are not personal data.
+_Avoid_: PII
+
+**Access log**:
+The permanent record of every read of protected data, including exports and reads that were denied: who, which records, and when, never the data itself.
+_Avoid_: Read log, view log
+
+**Audit log**:
+The action log and the access log read together as one timeline. It is what an auditor or a sponsor's compliance team is shown.
+_Avoid_: Audit trail, activity log

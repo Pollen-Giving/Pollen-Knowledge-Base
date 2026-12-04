@@ -2,13 +2,7 @@
   {
     "group": "Glossary",
     "pages": [
-      "reference/glossary/index",
-      "reference/glossary/parties",
-      "reference/glossary/verifying",
-      "reference/glossary/money",
-      "reference/glossary/changing-anything",
-      "reference/glossary/outside-providers",
-      "reference/glossary/seeing-anything"
+      "reference/glossary/index"
     ]
   }
 ]
