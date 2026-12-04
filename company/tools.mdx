@@ -10,6 +10,9 @@ These are the tools you'll use at Pollen, and what each one is for. Two rules co
 Your `@pollengiving.com` account is a Google Workspace account. It's your email, your calendar, and the identity you use for every work tool.
 
 - **Sign in to every work tool with your Pollen email.** Where a tool offers **Sign in with Google**, use it with your Pollen account. Where it doesn't, create the account with your Pollen email address.
+- **Where a tool can require Google sign-in, it does.** Then suspending someone in Google Workspace locks them out of that tool too.
+- **Where a tool can't use Google sign-in, turn on its two-step sign-in**: a passkey or an authenticator app, never text messages. Keep the recovery codes in 1Password.
+- **Your Google account has 2-Step Verification**, which Workspace enforces for everyone. It protects every tool you reach through it, so use a passkey or security key if you can.
 - **Never use a personal email for a work account.** An account under a personal address belongs to that person, not to Pollen: if they leave, or lose access, so does Pollen.
 - **Staff sign in to Pollen itself with Google too.** Operators will sign in to Pollen's own staff host with their Pollen Google account and then a passkey ([How auth works](/engineering/security/auth)), so your Pollen account matters inside the product as well as around it.
 
@@ -23,7 +26,7 @@ Pollen keeps every password and secret in 1Password.
 - **Secrets the running system needs** go in the place built for them, not in 1Password alone: Render's environment settings for the app, and GitHub's secrets for workflows. See [Where it's all managed](/engineering/networking/where-its-managed).
 
 <Info>
-  Not written down yet: how 1Password is organized (which vaults exist and who can see each), who administers it, and whether two-step sign-in is required on every work account.
+  Not written down yet: how 1Password is organized (which vaults exist and who can see each), and who administers it.
 </Info>
 
 ## Everyone
@@ -58,7 +61,7 @@ The services the product itself depends on, such as the bank, WorkOS, Persona, R
 
 ## What to remember
 
-- Sign in to everything with your `@pollengiving.com` account, using Sign in with Google where you can.
+- Sign in to everything with your `@pollengiving.com` account, using Sign in with Google where you can, and two-step sign-in everywhere else.
 - Keep every password in 1Password, and share accounts through it, never in a message.
 - A secret pasted anywhere else is exposed: replace it and revoke the old one.
 - Work lives in Linear, code in GitHub, documents in Google Drive, and how things work here.
