@@ -154,6 +154,14 @@
             ]
           },
           {
+            "group": "Systems",
+            "pages": [
+              "engineering/systems/overview",
+              "engineering/systems/worker-and-jobs",
+              "engineering/systems/irs-records"
+            ]
+          },
+          {
             "group": "Database",
             "pages": [
               "engineering/database/overview",

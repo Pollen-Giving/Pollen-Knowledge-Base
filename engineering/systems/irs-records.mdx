@@ -1,0 +1,107 @@
+---
+title: "IRS records"
+description: "How the worker's IRS job collects the IRS's files, keeps their exact bytes, and loads them as organization records."
+---
+
+A sponsor's [lookup](/reference/glossary/index#verifying) answers from what the IRS says about a nonprofit, and a claim later checks the claimant against the officers on its returns. Pollen keeps those facts as [organization records](/reference/glossary/index#verifying): dated facts about a nonprofit, each with its source and release date. The worker's `irs` job keeps them current. It runs once a day, in two stages: **collect** what the IRS has published, then **load** it.
+
+IRS data is a source, not a provider interface ([ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox)). Nobody answers Pollen: the IRS publishes files, and Pollen reads them on its own schedule. So the job doesn't go through the outbox. It downloads the files itself and loads them through actions.
+
+## The five sources
+
+`src/irs/sources.ts` lists where each is published. Sizes were measured on 2026-12-05.
+
+| Source | Files | What it tells Pollen | Size |
+| --- | --- | --- | --- |
+| `exempt organizations`: the Exempt Organizations Business Master File | Six regional CSVs (`eo1.csv` to `eo4.csv`, `eo_pr.csv`, `eo_xx.csv`), one release together | Every exempt organization: its name, which Pollen takes as the nonprofit's name, its address, and its exemption: subsection, classification, foundation code, ruling date and status. | about 0.2 GB |
+| `publication 78` | One zip | Organizations eligible for tax-deductible gifts. The lookup shows it but decides nothing on it. | 0.03 GB |
+| `revocations` | One zip | Automatic revocations, with the revocation date and any reinstatement. | 0.05 GB |
+| `990-N e-postcards` | One zip | Each small organization's latest 990-N: its principal officer, website and address. | 0.09 GB |
+| `e-file returns` | One zip per batch the IRS posts, each its own release, linked from the Form 990 series downloads page | Filed 990, 990-EZ and 990-PF returns: officers, address and website. Other forms are skipped. | 71 zips, 28.9 GB |
+
+That is about 29 GB per environment, growing by about 0.75 GB a month, almost all of it e-file returns. The IRS replaces the listing files in place and posts new e-file batches through the year, on its own schedule. The job doesn't depend on that schedule: it checks every file daily and takes whatever is new.
+
+## Collect
+
+```mermaid
+flowchart LR
+  List["List what the IRS publishes, including the e-file zips on the downloads page"] --> Head{"Last-Modified changed since the release we have?"}
+  Head -- "no" --> Skip["Skip it"]
+  Head -- "yes, or never seen" --> Down["Download to a temp file, hashing as it arrives"]
+  Down --> Put["Store the exact bytes in R2, keyed by SHA-256"]
+  Put --> Rec["recordIrsRelease: files, hashes, archive keys, parserVersion"]
+```
+
+- A file's **release date** is its `Last-Modified` header. A release of the master file is all six CSVs together, dated by the newest.
+- The archive key is `irs/<source>/<sha256>/<file name>`. The same bytes are stored once, and Pollen never overwrites or deletes them (`src/irs/archive.ts`).
+- `recordIrsRelease` refuses a release whose files and dates it already has (`irs_release_already_recorded`). The same bytes posted again on a later date are a new release, which confirms every fact it repeats.
+
+## Load
+
+```mermaid
+flowchart LR
+  Next["Next archived release, oldest first"] --> Read["Read its bytes back from R2"]
+  Read --> Parse["Parse as a stream"]
+  Parse --> Batch["loadOrganizationRecords: batch of 500"]
+  Batch -- "more rows" --> Parse
+  Batch -- "last batch" --> Finish["finishIrsRelease: mark absences, then loaded"]
+```
+
+- **Batches are numbered and load in order.** Each `loadOrganizationRecords` adds a record for each new fact, and moves an unchanged record's `seen_through` on instead of copying it. A record is never edited. The release's `batches_loaded` and `records_added` count up as it goes.
+- **Absences.** For the three listings (master file, Publication 78, revocations), `finishIrsRelease` adds a "no longer listed" record for each nonprofit the release left out, at most 500 at a time, then marks the release `loaded`. The e-file returns and the 990-N file aren't listings, so leaving something out means nothing there.
+- The job runs as `job:irs`. The action log keeps every batch.
+
+## Why archive the bytes
+
+The IRS replaces its files in place, with no history. Once a new master file is up, nobody can download last month's. Pollen's archive is its own evidence of what the IRS said on a date. With the archive and the release's `parser_version`, Pollen can show where any organization record came from, and parse the same bytes again.
+
+## Parsing is plain code
+
+`src/irs/parse.ts` reads each file as a stream, so a file of hundreds of megabytes never sits in memory. There is no AI and no guessing:
+
+- The master file is CSV with a header row.
+- Publication 78, revocations and the 990-N file are pipe-separated text inside a zip.
+- E-file returns are one XML document per return inside a zip.
+
+Any change to what a parser produces changes `parserVersion` (today `irs-2026.12.1`), and each release records the version current when it was archived.
+
+## When something goes wrong
+
+| What happens | What the job does |
+| --- | --- |
+| A row is malformed: no valid EIN, no name, unreadable XML | The parser skips that row. The rest of the file loads. |
+| A download fails, the IRS page answers an error, or a zip is corrupt | The job throws, so the run fails (`jobs.failed`). The runner tries again an hour later. Bytes already archived stay archived. |
+| A deploy stops the worker mid-load | The job stops between batches and the run ends `stopped`. The next worker picks it up at once, parses the same bytes, and resumes at the next unloaded batch. |
+| Two workers overlap during a deploy | Only one holds the job's lease, so only one runs it. |
+| A batch is sent again | `loadOrganizationRecords` refuses it with `irs_batch_already_loaded`, and the job moves on to the next. A batch sent ahead of its turn is refused with `irs_batch_out_of_order`. |
+| `parserVersion` changed while a release was part-loaded | The job skips that release and logs `irs.parser_changed`. Resuming would cut the bytes into different batches, so it needs a person. |
+
+## Where it runs
+
+The job runs only where the worker has the four `POLLEN_ARCHIVE_*` settings, and today it runs nowhere. Staging and prod each have their own bucket, `pollen-irs-staging` and `pollen-irs-prod`, in R2 on Pollen's Cloudflare account, but both are empty, and none of the three workers on Render has the settings yet. So every worker logs `jobs.irs_unconfigured` and skips the job.
+
+Turning it on in staging or prod takes an R2 API token for that environment, with Object Read & Write on its bucket only, and the four settings as Render secrets on that environment's worker: `POLLEN_ARCHIVE_ENDPOINT`, `POLLEN_ARCHIVE_BUCKET`, `POLLEN_ARCHIVE_ACCESS_KEY_ID` and `POLLEN_ARCHIVE_SECRET_ACCESS_KEY`. [The runbook](/reference/runbooks/irs-records) gives each value. Demo is meant to stay without a bucket: it shows sample data.
+
+The first run in an environment downloads about 80 files, almost 29 GB, and loads every return since 2019, so it takes hours. While it runs, that worker's other jobs wait (see [The worker and its jobs](/engineering/systems/worker-and-jobs#the-job-runner)).
+
+## How a lookup uses the records
+
+From step 3 of [KYN from a sponsor's lookup](/reference/flows/kyn-from-sponsor-lookup) on:
+
+- **Step 3:** the sponsor types an EIN. Pollen already knows every exempt organization from the master file, whether or not anyone there has used Pollen.
+- **Steps 7 and 8:** `lookUpNonprofit` reads the nonprofit's organization records: the exemption and its classification, Publication 78, and any revocation still standing. With the sanctions screening, they make the answer eligible, not eligible or unclear, and each reason shows its source and release date.
+- **Step 11:** the sponsor sees the address on record and the officers named on the latest return or 990-N.
+- **Step 22:** the claimant's verified name is matched against those officers.
+
+Missing or conflicting records make the answer unclear, never not eligible, and an operator reconciles them.
+
+<Warning>
+  **Known gaps.** POL-220 tracks both.
+
+  - `jobs.failed` reaches only the logs, and nothing alerts on it. A job left out for missing settings fails nothing at all.
+  - The job doesn't compare `records_added` with the previous load of the same source. A format change that made the parser skip most rows would look like success.
+</Warning>
+
+## Operating it
+
+The [IRS records runbook](/reference/runbooks/irs-records) has the settings, the query that shows progress, and what to do after a failed run or a parser change.

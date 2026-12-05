@@ -1,0 +1,58 @@
+---
+title: "The worker and its jobs"
+description: "What the worker starts, how its job runner keeps two workers from running one job twice, and every scheduled job."
+---
+
+The worker is the process that does Pollen's work outside a request: `node src/worker/main.ts`, one per environment (`pollen-worker-<env>`). It does two things. It moves the outbox and the inbox, and it runs scheduled jobs. Both change Pollen only through actions.
+
+## What the worker does on start
+
+`src/worker/main.ts` does this, in order:
+
+1. **Chooses its providers.** It builds the adapters this environment's mode allows (`src/worker/providers.ts`). If any provider interface has none, it logs `worker.unserved` with their names. Their effects wait as `pending`.
+2. **Builds the outbox and inbox worker** (`src/worker/worker.ts`). How it claims effects and events, retries and dead-letters them is on [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
+3. **Lists its jobs.** Four always run. The fifth, `irs`, is added only if the worker has its archive settings. Without them it logs `jobs.irs_unconfigured` (reason `no_archive`) and leaves the job out.
+4. **Starts both loops**, then logs `worker.listening`.
+
+On SIGTERM it stops both loops, waits up to 6 seconds for the work in hand, and closes the database connection. Render allows about 10 seconds.
+
+## The job runner
+
+`src/jobs/runner.ts` runs the jobs. Each job has a row in the `jobs` table: its `name`, `next_run_at`, `lease_until`, and the last run's start, finish, `last_outcome` and `last_reason`.
+
+```mermaid
+flowchart LR
+  Poll["Every minute: is a job due?"] --> Claim{"Lease taken?"}
+  Claim -- "another worker holds it" --> Poll
+  Claim -- "yes, 5 minutes, renewed while it runs" --> Run["Run the job"]
+  Run -- "done" --> Done["Next run: everyMs later"]
+  Run -- "failed" --> Failed["Next run: retryMs later, an hour by default"]
+  Run -- "stopped by SIGTERM" --> Stopped["Due at once"]
+```
+
+- **The lease.** A worker claims a due job by setting `lease_until` five minutes ahead, in one `update` that succeeds only if no lease is current. While the job runs, the worker renews the lease every 100 seconds or so. During a deploy, Render runs two workers at once, and the second can't take a job the first holds. A worker that dies frees its jobs when the lease ends.
+- **Finished** (`done`): the job runs again `everyMs` after it finished.
+- **Failed**: the job threw. The runner records the error's name as `last_reason`, logs `jobs.failed`, and runs it again after `retryMs`. Only the IRS job sets one (an hour); every job defaults to an hour.
+- **Stopped**: the job saw SIGTERM and stopped between steps. It stays due, so the next worker picks it up at once. Every job is written to resume where it left off.
+
+One worker runs its due jobs one after another, never two at once. A long run, such as the IRS job's first load, holds up that worker's other jobs until it finishes or stops.
+
+## The jobs
+
+| Job | Runs every | What it does |
+| --- | --- | --- |
+| `claim decisions` | 15 minutes | Runs `decideClaim` on every open claim that has no lane yet or is in Review, so a claim's lane follows its current evidence (`src/jobs/claimDecisions.ts`). |
+| `claim expiry` | hour | Withdraws each open claim with no finished person check 14 days after it opened, unless it is Blocked or Verified, through `expireUnfinishedClaim`. The invitations it consumed become available to their sponsors again (`src/jobs/claimExpiry.ts`, [ADR 0028](/reference/decisions/0028-one-active-kyn-claim-per-nonprofit-across-sponsors)). |
+| `mailed codes` | day | Expires every mailed code still issued past its `expires_at`, 30 days on, through `expireMailedCode` (`src/jobs/mailedCodes.ts`). |
+| `invitations` | day | Marks an invitation stalled 14 days after its latest send with no claim, through `markInvitationStalled`. Nothing is resent (`src/jobs/invitations.ts`). |
+| `irs` | day; an hour after a failure | Downloads and archives new IRS files, then loads them as organization records. Only where the archive is configured, which is nowhere yet. See [IRS records](/engineering/systems/irs-records). |
+
+Each job walks its rows in pages of 100 and runs one action per row, as the actor `job:<name>`. Run twice, a job finds nothing left to do, because each action checks its row again before changing it.
+
+<Warning>
+  **Nothing alerts on a job yet.** `jobs.failed` reaches only the logs, and Better Stack checks only `/health`. A job that never runs, because the worker crashed or its settings are missing, logs nothing at all. POL-220 adds a heartbeat per job.
+</Warning>
+
+## Reading a job's state
+
+The `jobs` table answers "when did this last run, and how did it end?". The worker's log lines say the rest: `jobs.started`, `jobs.done`, `jobs.failed`, `jobs.stopped`, `jobs.lease_not_renewed`, and each job's own count (`jobs.claim_expiry`, `jobs.mailed_codes`, `jobs.invitations`). See [Debugging](/engineering/practices/debugging) for reaching the logs and the database.

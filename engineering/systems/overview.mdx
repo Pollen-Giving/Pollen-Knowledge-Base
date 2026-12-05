@@ -1,0 +1,59 @@
+---
+title: "What runs where"
+description: "The services each environment runs, what each one does, and how they share the database."
+---
+
+Pollen is one codebase and one Docker image. Each environment runs it as two services: the **API**, which answers requests, and the **worker**, which does everything that must not happen inside a request. They never call each other. They share one Postgres database, and that is how work passes between them.
+
+## The services in each environment
+
+Render runs three environments from `render.yaml`: staging, demo and prod. Each has the same two services, in Render's Virginia region.
+
+| Service | Name in `render.yaml` | Command | What it does |
+| --- | --- | --- | --- |
+| API | `pollen-api-<env>` | `node src/api/main.ts` | Serves the landing page, actions and reads, and the inbox route for provider webhooks, behind Cloudflare. Its pre-deploy command runs the migrations. |
+| Worker | `pollen-worker-<env>` | `node src/worker/main.ts` | Sends outbox effects, turns inbox events into actions, and runs the scheduled jobs. It has no public address and takes no requests. |
+
+<Note>
+  **Names.** [ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party) renames the services, but `render.yaml` on `main` still names them `pollen-api-<env>` and `pollen-worker-<env>`. This page follows `render.yaml`.
+</Note>
+
+A third service, the **staff service** (`pollen-staff-<env>`), is the same image started with `POLLEN_DOOR=staff`, on its own host, where operators sign in. It isn't in `render.yaml` yet: POL-72 left it out until there is a Google OAuth client. [The staff host](/reference/runbooks/the-staff-host) runbook says how to add it.
+
+## How they share the database
+
+Both services connect to the environment's own database branch through its Render Private Link, as the app role, never as `postgres` (see [The database](/engineering/database/overview)). The API never waits on anything outside Pollen, with the exceptions [ADR 0008](/reference/decisions/0008-providers-are-reached-through-the-outbox-and-answer-through-the-inbox) lists, such as signing in. Instead:
+
+- An action that needs a provider writes an **effect** to the `outbox` table in its own transaction. The worker sends it after the action commits.
+- A provider's webhook is saved to the `inbox` table by the API. The worker turns it into an action.
+- Anything that runs on a clock, such as loading the IRS files, is a **scheduled job** the worker runs. Its schedule lives in the `jobs` table.
+
+```mermaid
+flowchart LR
+  People["People and sponsors' systems"] --> API["API: pollen-api-env"]
+  Prov["Providers"] -- "webhooks" --> API
+  API -- "actions, outbox effects, inbox events" --> DB[("Postgres")]
+  DB -- "effects, events, due jobs" --> W["Worker: pollen-worker-env"]
+  W -- "answers, as actions" --> DB
+  W -- "outbox calls" --> Prov
+  W -- "daily download" --> IRS["IRS website"]
+  W -- "archived bytes" --> R2[("R2 archive bucket")]
+```
+
+Everything the worker changes, it changes through an action, as the API does. So the action log covers both services, and the worker's work follows the same rules as a person's.
+
+## Which providers the worker serves
+
+Each provider interface has a mode per environment (`src/environment.ts`): staging and demo default to `fake`, prod allows only `live`. The worker serves an interface only if it has an adapter for that mode (`src/worker/providers.ts`):
+
+- **Staging and demo:** Pollen's fakes serve Email, Sign-in, Identity, Sanctions, Mail and BankData. Payments, Vault and Google have no adapter.
+- **Prod:** no live adapter exists yet, so no provider interface is served.
+
+The worker logs `worker.unserved` at start with the interfaces it can't serve, and their effects wait as `pending`. The worker's own checks (the DNS check and its `internal` checks) need no vendor, so they run in every environment.
+
+## More detail
+
+- [The worker and its jobs](/engineering/systems/worker-and-jobs): what the worker starts, and every scheduled job.
+- [IRS records](/engineering/systems/irs-records): the biggest job, in detail.
+- [Outbox and inbox](/engineering/architecture/outbox-and-inbox): how effects and events move.
+- [Render](/engineering/partners/render) and [Environments](/engineering/practices/environments): hosting, deploys and settings.

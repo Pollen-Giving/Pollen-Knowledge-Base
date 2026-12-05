@@ -3,13 +3,13 @@ title: "Domains and DNS"
 description: "Who holds pollengiving.com, every DNS record on it, and how to change one safely."
 ---
 
-Every public Pollen host is a name under `pollengiving.com`. This page says who holds the domain, lists every DNS record on it and what each is for, and gives the steps for changing DNS without breaking a site or email. The records below were checked on 2026-12-01 against Squarespace's nameserver and the dashboards. DNS isn't kept in the repo, so this table goes stale whenever someone changes a record. Check it before you rely on it.
+Every public Pollen host is a name under `pollengiving.com`. This page says who holds the domain, lists every DNS record on it and what each is for, and gives the steps for changing DNS without breaking a site or email. The records below were checked on 2026-12-01 against Squarespace's nameserver and the dashboards, before the nameservers moved to Cloudflare, and updated for the moves since. DNS isn't kept in the repo, so this table goes stale whenever someone changes a record. Check it before you rely on it.
 
 ## Who holds the domain
 
-`pollengiving.com` is registered with **Squarespace Domains**, and Squarespace serves its DNS (nameservers `nsb1.squarespacedns.com` to `nsb4.squarespacedns.com`). Every change is made by hand in the Squarespace dashboard, under **Domains → pollengiving.com → DNS → Custom records**. Squarespace may ask the signed-in account to re-verify with Google before it allows a change.
+`pollengiving.com` is registered with **Squarespace Domains**, and **Cloudflare** serves its DNS: the nameservers moved from Squarespace (`nsb1.squarespacedns.com` to `nsb4.squarespacedns.com`) on 2026-12-02. Every record change is made by hand in the Cloudflare dashboard, under the `pollengiving.com` zone's **DNS → Records**. Squarespace still holds the registration, so the nameservers and the DNSSEC DS record are changed there.
 
-Some records sit in a **Domain Connect to Entri** preset: Google Workspace's MX, SPF, DKIM and site verification. You can't edit a preset's records directly.
+In Squarespace, some records sat in a **Domain Connect to Entri** preset: Google Workspace's MX, SPF, DKIM and site verification. They were copied into Cloudflare with the rest of the zone.
 
 No CAA record is set, so any certificate authority may issue certificates for the domain.
 
@@ -23,7 +23,7 @@ No CAA record is set, so any certificate authority may issue certificates for th
 | --- | --- | --- | --- |
 | `pollengiving.com` (`@`) | A | `216.150.1.1` | **Proxied** since 2026-12-02: a Cloudflare redirect rule answers 308 to the same path on `www`, so the target (Vercel's old address) is never reached (ADR 0027). |
 | `www` | CNAME | `pollen-api-prod.onrender.com` | **Proxied** since 2026-12-02: the landing page, from the prod service (ADR 0027). Before, `73c6936003b284d2.vercel-dns-016.com` (Vercel), DNS only: that is the rollback. |
-| `demo` | CNAME | `8df2cb23c78ac7f1.vercel-dns-016.com` | Vercel, on a different target from `www` |
+| `demo` | CNAME | The demo service | Since 2026-12-04: the demo API's landing page (ADR 0027's POL-208 amendment). Before, `8df2cb23c78ac7f1.vercel-dns-016.com` (Vercel's old demo). |
 | `nonprofit` | CNAME | `73c6936003b284d2.vercel-dns-016.com` | Vercel, the same target as `www` |
 | `sponsor` | CNAME | `73c6936003b284d2.vercel-dns-016.com` | Vercel, the same target as `www` |
 | `handbook` | CNAME | `cname.mintlify.builders` | This handbook, served by Mintlify behind its Private sign-in, with a certificate from Let's Encrypt |
@@ -40,26 +40,26 @@ No CAA record is set, so any certificate authority may issue certificates for th
 The MX, SPF, DKIM and site verification records for Google are the ones in the Entri preset.
 
 <Info>
-  Not written down yet: what `demo.`, `nonprofit.` and `sponsor.` serve. Each points to Vercel, and that is all the sources say. They stay on Vercel for now (POL-148), and the plan is to move them to Render behind Cloudflare. Also not written down: what `rsend.verify` and `send.verify` do. They point to the same mail service as Resend's records, so they likely belong to Resend's setup for `verify.pollengiving.com`, but nobody has confirmed it.
+  Not written down yet: what `nonprofit.` and `sponsor.` serve. Each points to Vercel, and that is all the sources say. They stay on Vercel for now (POL-148), and the plan is to move them to Render behind Cloudflare as prod's party hosts (ADR 0030). Also not written down: what `rsend.verify` and `send.verify` do. They point to the same mail service as Resend's records, so they likely belong to Resend's setup for `verify.pollengiving.com`, but nobody has confirmed it.
 </Info>
 
 ## Hosts that don't exist yet
 
-The table above was checked on 2026-12-01, before the shield. It has no records for the API hosts. ADR 0020 names them: `app-staging.pollengiving.com`, `app-demo.pollengiving.com` and `app.pollengiving.com`, which `render.yaml` declares as each API's custom domain. [Turning on the shield](/reference/runbooks/turning-on-the-shield) says to add each in Cloudflare as a proxied CNAME to the environment's `pollen-api-<env>.onrender.com`. There are still no records for `api.` or the staff admin host. See [The Cloudflare shield](/engineering/networking/cloudflare).
+The table above was checked on 2026-12-01, before the shield. It has no records for the API hosts. `render.yaml` declares each API's custom domains: `staging.pollengiving.com`, `sponsor-staging.` and `nonprofit-staging.` for staging; `demo.pollengiving.com`, `sponsor-demo.` and `nonprofit-demo.` for demo; and `www.pollengiving.com` for prod, whose `sponsor.` and `nonprofit.` stay on Vercel until POL-148. [Turning on the shield](/reference/runbooks/turning-on-the-shield) says to add each in Cloudflare as a proxied CNAME to the environment's `pollen-api-<env>.onrender.com`. There are still no records for `api.` or the staff admin host. See [The Cloudflare shield](/engineering/networking/cloudflare).
 
-The runbook also moves the zone's DNS from Squarespace to Cloudflare, so the table above stops being the whole truth once that is done. It does this in a careful order, because the apex and `www` must keep working:
+The runbook also moved the zone's DNS from Squarespace to Cloudflare, on 2026-12-02, so the Cloudflare dashboard, not Squarespace, now holds every record. It did this in a careful order, because the apex and `www` must keep working:
 
 1. List every record from Squarespace's own page. Cloudflare's automatic scan missed `handbook`, `nonprofit`, `sponsor` and Resend's `verify` records.
 2. Add the zone to Cloudflare and check every record answers as it does now. Records that aren't ours (Vercel, Mintlify, Google Workspace, Resend) stay DNS only.
 3. Turn DNSSEC off at the old provider and wait out the DS record's TTL (24 hours) before changing the nameservers. Afterwards turn it on in Cloudflare and add its DS record at the registrar.
 
 <Info>
-  Not written down yet: the staff admin host's name, and whether the nameservers have moved to Cloudflare. The sources show the procedure, not that it was done, so check the registrar before you rely on Squarespace's records.
+  Not written down yet: the staff admin host's name.
 </Info>
 
 ## Moving `www` and the apex
 
-The landing page now comes from the prod API (ADR 0027), so `www` and the apex left Vercel on 2026-12-02. The runbook's "Moving `www` and the apex" has the order: check the page at `app.pollengiving.com/`, confirm Render has added `www.pollengiving.com`, extend prod's Cloudflare transform rule to match `www`, make `www` a proxied CNAME to `pollen-api-prod.onrender.com` and verify it in Render, make the apex record proxied and add a 308 redirect rule to `www`, then check from outside. Leave the MX, SPF, DKIM and verification records alone. The rollback is putting the two Vercel records back, DNS only. The table above shows the records as last checked, before this move.
+The landing page now comes from the prod API (ADR 0027), so `www` and the apex left Vercel on 2026-12-02. The runbook's "Moving `www` and the apex" has the order: check the page on prod's API host (then `app.pollengiving.com/`; there is no `app.` now, so check a change at `staging.` before it reaches `www.`), confirm Render has added `www.pollengiving.com`, extend prod's Cloudflare transform rule to match `www`, make `www` a proxied CNAME to `pollen-api-prod.onrender.com` and verify it in Render, make the apex record proxied and add a 308 redirect rule to `www`, then check from outside. Leave the MX, SPF, DKIM and verification records alone. The rollback is putting the two Vercel records back, DNS only. The table above shows the records as last checked, before this move.
 
 ## The handbook's move
 
@@ -67,7 +67,7 @@ The handbook moved from `hosted.pollengiving.com` to `handbook.pollengiving.com`
 
 ## Changing DNS safely
 
-A DNS mistake can take the website, the handbook or email down for everyone, and nobody reviews a change in the Squarespace dashboard. Go slowly.
+A DNS mistake can take the website, the handbook or email down for everyone, and nobody reviews a change in the Cloudflare dashboard. Go slowly.
 
 <Steps>
   <Step title="Write down what you'll change">
@@ -80,7 +80,7 @@ A DNS mistake can take the website, the handbook or email down for everyone, and
     Add the CNAME only after verification passes. Adding it early can break HTTPS while the certificate is issued. This was learned setting up the handbook.
   </Step>
   <Step title="Check the answer">
-    Ask Squarespace's nameserver directly, for example `dig @nsb1.squarespacedns.com handbook.pollengiving.com CNAME +short`, then load the site over HTTPS.
+    Ask a public resolver, for example `dig @1.1.1.1 handbook.pollengiving.com CNAME +short`, then load the site over HTTPS. A proxied record answers with Cloudflare's addresses, not its target.
   </Step>
   <Step title="Record it">
     Say what you changed, and why, where the team will see it, and update the table on this page.
@@ -91,7 +91,7 @@ Leave the Entri preset and the `_acme-challenge` and `_cf-custom-hostname` recor
 
 ## What this means for your work
 
-- Check this page against Squarespace before you rely on a record. The dashboard is the truth, not this table.
+- Check this page against Cloudflare's DNS before you rely on a record. The dashboard is the truth, not this table.
 - Add verification TXT records first, wait for them to pass, then add the CNAME.
 - Never delete a record you can't explain. Ask first, because email and certificates depend on records that look unused.
 - Record every DNS change where the team will see it, and update this table.
@@ -101,7 +101,7 @@ Leave the Entri preset and the `_acme-challenge` and `_cf-custom-hostname` recor
 
 - [ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host): the hosts Cloudflare shields.
 - [Turning on the shield](/reference/runbooks/turning-on-the-shield): the DNS move, step by step.
-- [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): `app.` for the dashboard, `api.` for the public API.
+- [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): `api.` for the public API. Its `app.` for the dashboard was replaced by a host per party in [ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party).
 - [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): staff sign in with Google, limited to Pollen's Workspace domain.
 - [Glossary: Outside providers](/reference/glossary/index#outside-providers): provider, and the `email` provider interface.
 - [How traffic flows](/engineering/networking/overview) and [Where it's all managed](/engineering/networking/where-its-managed).

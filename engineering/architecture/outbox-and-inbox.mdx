@@ -34,7 +34,7 @@ The worker (`src/worker/worker.ts`) wakes on `NOTIFY` and polls every 5 seconds 
 
 If the answering action fails, the effect is retried too (`answer_not_recorded`). On SIGTERM the worker finishes the effect in hand, claims nothing more, and exits.
 
-The worker claims only effects whose interface has an adapter for this environment's mode (`src/worker/providers.ts`). Today that is only the fake Email provider, so every other interface, and email in prod, waits as `pending`; the worker logs `worker.unserved` at start.
+The worker claims only effects whose interface has an adapter for this environment's mode (`src/worker/providers.ts`). On staging and demo, Pollen's fakes serve Email, Sign-in, Identity, Sanctions, Mail and BankData; Payments, Vault and Google have none. Prod has no live adapter yet, so none of its interfaces is served. An unserved interface's effects wait as `pending`, and the worker logs `worker.unserved` at start. The worker's own `dns` and `internal` checks run everywhere.
 
 ## The inbox: providers telling Pollen
 

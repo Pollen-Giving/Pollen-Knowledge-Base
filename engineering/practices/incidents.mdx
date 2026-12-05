@@ -19,7 +19,7 @@ Better Stack checks `/health` on each environment every minute, from the US and 
 Each person who can be paged takes a Better Stack responder license. Anyone who only watches joins as a Member, which isn't billed.
 
 <Note>
-  `/health` is the only thing watched today. The worker runs idle, and the outbox and daily jobs aren't built yet, so nothing pages for them. `docs/research/alerting.md` on the `research/alerting` branch compares ways to cover them. It is research under consideration, not a decision.
+  `/health` is the only thing watched today. The outbox and the scheduled jobs are built, but nothing pages for them: a dead effect or `jobs.failed` reaches only the logs (POL-220 adds heartbeats). `docs/research/alerting.md` on the `research/alerting` branch compares ways to cover them. It is research under consideration, not a decision.
 </Note>
 
 ## Restoring the database
