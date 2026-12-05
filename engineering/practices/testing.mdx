@@ -38,10 +38,12 @@ Every query a test runs must say who is asking. `test/support/database.ts` wraps
 
 1. Starts the test Postgres (`npm run db:up`).
 2. Checks formatting with Prettier.
-3. Type-checks with strict `tsc`.
-4. Runs every `test/**/*.test.ts` file with `node --test`.
+3. Type-checks with strict `tsc`, the server and the browser code in `web/` (`npm run typecheck`).
+4. Runs every `test/**/*.test.ts` file with `node --test`. Component tests for the screens render into jsdom under this same runner.
 
 The tests also build the Docker image, and check that `drizzle-kit` would generate no new migration from the schema. So a schema change without its migration fails.
+
+Playwright is not part of `npm run check`. `npm run test:e2e` builds `web/` and loads each host's page in Chromium, and CI runs it as its own job; neither needs the database. See [ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party) for why the screens are built this way.
 
 CI runs the same steps in the `ci` workflow on every pull request and every push to `main`. A separate `gitleaks` workflow scans the full git history for committed secrets.
 
@@ -59,6 +61,7 @@ CI runs the same steps in the `ci` workflow on every pull request and every push
 - Say who each query acts as, with `database.as(scope, …)` or through the engine.
 - When you add a table, add its fixture to `test/security/isolation.test.ts`.
 - When you change the schema, generate and commit the migration with `drizzle-kit`. Never edit a migration by hand.
+- If you change the screens in `web/`, read `web/AGENTS.md` first, and run `npm run test:e2e` when you change what a host serves.
 - Write TypeScript only. If a tool truly needs a JavaScript file, add it to the guard's list with its reason.
 
 ## The full detail
