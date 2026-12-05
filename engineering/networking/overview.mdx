@@ -11,14 +11,14 @@ flowchart TB
   People["People and API clients"]
   Prov["Providers"]
   CF["Cloudflare shield (ADR 0020)"]
-  RD["Render custom domain: app-staging., app-demo., app., www.; staff admin host and api. planned"]
+  RD["Render custom domains: staging., sponsor-staging., nonprofit-staging., demo., sponsor-demo., nonprofit-demo., www.; staff admin host and api. planned"]
   ORD["onrender.com address (on until monitors move; /health only)"]
   API["API service"]
   W["Worker"]
   PL["Render Private Link, one per environment"]
   DB[("PlanetScale Postgres, us-east-1")]
   Mint["Mintlify: handbook."]
-  Vercel["Vercel: demo., nonprofit., sponsor."]
+  Vercel["Vercel: prod sponsor., nonprofit."]
 
   DNS --> CF
   DNS --> Mint
@@ -37,7 +37,7 @@ flowchart TB
 Solid lines are declared in the repo. Dashed lines are decided, partly built, or refused.
 
 <Note>
-  **What the repo says today vs decided** (checked 2026-12-02). In the repo: the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link; each API's custom domain (`app-staging.`, `app-demo.` and `app.pollengiving.com`, plus `www.` on prod for the landing page), its `onrender.com` address, still on for Better Stack's `/health` checks, and the origin-secret check that refuses any request not passed on by Cloudflare. Dashboard settings the repo can't show: Squarespace DNS, the Cloudflare zone and its rules, `demo.`, `nonprofit.` and `sponsor.` on Vercel (planned to move to Render behind Cloudflare), and, until the DNS move is made, the apex and `www.`, and the handbook on Mintlify. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: `api.` and the staff admin host (ADRs 0019 and 0020). Whether the Squarespace DNS has been moved to Cloudflare, and which hosts are proxied, is not confirmed by the sources.
+  **What the repo says today vs decided** (checked 2026-12-02). In the repo: the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link; each API's custom domains (staging: `staging.`, `sponsor-staging.` and `nonprofit-staging.`; demo: `demo.`, `sponsor-demo.` and `nonprofit-demo.`; prod: `www.` only, all under `pollengiving.com`), its `onrender.com` address turned off (`renderSubdomainPolicy: disabled`), and the origin-secret check that refuses any request not passed on by Cloudflare. Dashboard settings the repo can't show: Squarespace DNS, the Cloudflare zone and its rules, prod's `sponsor.` and `nonprofit.` on Vercel (planned to move to Render behind Cloudflare, POL-148), and, until the DNS move is made, the apex and `www.`, and the handbook on Mintlify. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: `api.` and the staff admin host (ADRs 0019 and 0020). Whether the Squarespace DNS has been moved to Cloudflare, and which hosts are proxied, is not confirmed by the sources.
 </Note>
 
 ## DNS: Squarespace
@@ -46,11 +46,11 @@ Solid lines are declared in the repo. Dashed lines are decided, partly built, or
 
 ## The shield: Cloudflare
 
-ADR 0020 puts Cloudflare in front of every public host that reaches Render, from the first deploy. Each API has its own host: `app-staging.pollengiving.com`, `app-demo.pollengiving.com` and `app.pollengiving.com`. The staff admin host and `api.` come later. Cloudflare handles floods, managed firewall rules and bots. The app still decides who is calling. The prod API also answers `www.`, which serves the landing page, and the apex redirects there (ADR 0027). See [The Cloudflare shield](/engineering/networking/cloudflare).
+ADR 0020 puts Cloudflare in front of every public host that reaches Render, from the first deploy. Each environment's API answers at its own hosts: staging at `staging.`, `sponsor-staging.` and `nonprofit-staging.`, demo at `demo.`, `sponsor-demo.` and `nonprofit-demo.`, and prod at `www.pollengiving.com` (ADR 0030; there is no `app.`). Each customer host acts for one party. The staff hosts (`admin.` and so on) come with POL-95, and `api.` later. Cloudflare handles floods, managed firewall rules and bots. The app still decides who is calling. On prod, `www.` serves the landing page, and the apex redirects there (ADR 0027). See [The Cloudflare shield](/engineering/networking/cloudflare).
 
 ## The front door: a Render custom domain
 
-Behind Cloudflare, each host is a custom domain on a Render service. Two locks stop anyone going around the shield: the service's `onrender.com` address is turned off, and the app refuses, with `403 forbidden`, any request but `/health` that lacks the `pollen-origin-secret` header Cloudflare adds. The app's check is built. It stays on for now, because Better Stack's `/health` checks still use it: without the secret it answers `forbidden` to everything but `/health`, and it goes off once every monitor checks the custom domain. Render's own edge runs on Cloudflare too, so a request for one of Pollen's hosts passes Pollen's Cloudflare rules wherever it enters.
+Behind Cloudflare, each host is a custom domain on a Render service. Two locks stop anyone going around the shield: the service's `onrender.com` address is turned off (`renderSubdomainPolicy: disabled`), and the app refuses, with `403 forbidden`, any request but `/health` that lacks the `pollen-origin-secret` header Cloudflare adds. The app's check is built. Better Stack checks `/health` on the custom domains. Render's own edge runs on Cloudflare too, so a request for one of Pollen's hosts passes Pollen's Cloudflare rules wherever it enters.
 
 ## The API service
 
@@ -73,7 +73,7 @@ An action never calls a provider. It writes an effect to the outbox, and the wor
 A provider's webhook arrives at `POST /inbox/<provider>` on the API. The route checks the signature on the raw body, saves the event stripped to ids, type and outcome, and answers 200. The worker then turns it into an action. Today only the fake Email provider has an inbox route. On staging and demo it answers 401 to everything, because the fake signs webhooks only in tests. Prod mounts no inbox route yet. See [Outbox and inbox](/engineering/architecture/outbox-and-inbox).
 
 <Info>
-  Not written down yet: which public host providers will send webhooks to (`app.` or `api.`), and how Cloudflare's bot filtering will let them through. Webhooks will also have to carry the origin secret, which only Cloudflare adds.
+  Not written down yet: which public host providers will send webhooks to (a customer host or `api.`), and how Cloudflare's bot filtering will let them through. Webhooks will also have to carry the origin secret, which only Cloudflare adds.
 </Info>
 
 ## The handbook: Mintlify
@@ -82,22 +82,22 @@ A provider's webhook arrives at `POST /inbox/<provider>` on the API. The route c
 
 ## The landing page and the other Vercel hosts
 
-The landing page is part of the Dashboard: it is what a signed-out visitor sees at `/`. It is plain files in `site/`, served as they are by the customer door (`src/api/landing.ts`), with no build step. Prod's `render.yaml` lists `www.pollengiving.com` beside `app.`, and staging and demo show the page at `app-staging.` and `app-demo.` first. The apex redirects to `www.` with a 308 at Cloudflare. The sign-up form opens an email to Paul, Cyprien and Arjun, because nothing stores sign-ups yet (ADR 0027).
+The landing page is part of the Dashboard: it is what a signed-out visitor sees at `/`. It is plain files in `site/`, served as they are by the customer door (`src/api/landing.ts`), with no build step. Prod's `render.yaml` lists `www.pollengiving.com`, and staging and demo show the page at `staging.` and `demo.` first. The apex redirects to `www.` with a 308 at Cloudflare. The sign-up form opens an email to Paul, Cyprien and Arjun, because nothing stores sign-ups yet (ADR 0027).
 
 The runbook's "Moving `www` and the apex" has the DNS steps and the rollback: put the two Vercel records back, DNS only. The move was made on 2026-12-02.
 
-`demo.`, `nonprofit.` and `sponsor.` stay on Vercel for now (POL-148). What each serves isn't written down.
+Prod's `sponsor.` and `nonprofit.` stay on Vercel, as DNS-only records, until POL-148 moves them, so no prod host acts for a party yet. On staging and demo the party hosts answer, but signing in there still gets a 401, because their fake WorkOS issues no sign-in codes. What the Vercel hosts serve isn't written down.
 
 Pollen plans to move off Vercel entirely: the hosts still there move to Render behind Cloudflare, so the whole public surface runs on one host and one shield. When a host moves, its DNS record changes from a Vercel target to the Render service behind Cloudflare, following the safe order on [Domains and DNS](/engineering/networking/domains-and-dns).
 
 <Info>
-  Not written down yet: the order and timing of moving `demo.`, `nonprofit.` and `sponsor.` off Vercel, and what each becomes on Render. ADR 0027 covers only the landing page.
+  Not written down yet: the order and timing of moving prod's `sponsor.` and `nonprofit.` off Vercel, and what each becomes on Render. ADR 0027 covers only the landing page.
 </Info>
 
 ## What this means for your work
 
-- The landing page is `site/`, plain files with no build step. Expect to see a change to it at `app-staging.` and `app-demo.` before prod.
-- Treat the `onrender.com` address as temporary. It answers only `/health` for now and will be turned off once Better Stack checks the custom domains, so don't build anything that depends on it.
+- The landing page is `site/`, plain files with no build step. Expect to see a change to it at `staging.` and `demo.` before prod.
+- Don't use an `onrender.com` address. It is turned off; use the custom domains.
 - When a request fails through the shield, start with [Debugging through Cloudflare](/reference/runbooks/debugging-through-cloudflare) to tell Cloudflare's errors from ours.
 - Never call a provider from a request handler or an action. Write an outbox effect and let the worker make the call.
 - Expect every request to the API to pass through Cloudflare. Never trust the shield for who is calling: identify the caller in the app.
