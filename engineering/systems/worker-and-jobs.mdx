@@ -45,7 +45,7 @@ One worker runs its due jobs one after another, never two at once. A long run, s
 | `claim expiry` | hour | Withdraws each open claim with no finished person check 14 days after it opened, unless it is Blocked or Verified, through `expireUnfinishedClaim`. The invitations it consumed become available to their sponsors again (`src/jobs/claimExpiry.ts`, [ADR 0028](/reference/decisions/0028-one-active-kyn-claim-per-nonprofit-across-sponsors)). |
 | `mailed codes` | day | Expires every mailed code still issued past its `expires_at`, 30 days on, through `expireMailedCode` (`src/jobs/mailedCodes.ts`). |
 | `invitations` | day | Marks an invitation stalled 14 days after its latest send with no claim, through `markInvitationStalled`. Nothing is resent (`src/jobs/invitations.ts`). |
-| `irs` | day; an hour after a failure | Downloads and archives new IRS files, then loads them as organization records. Only where the archive is configured. See [IRS records](/engineering/systems/irs-records). |
+| `irs` | day; an hour after a failure | Downloads and archives new IRS files, then loads them as organization records. Only where the archive is configured, which is nowhere yet. See [IRS records](/engineering/systems/irs-records). |
 
 Each job walks its rows in pages of 100 and runs one action per row, as the actor `job:<name>`. Run twice, a job finds nothing left to do, because each action checks its row again before changing it.
 
