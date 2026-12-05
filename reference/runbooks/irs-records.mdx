@@ -14,9 +14,11 @@ The job runs only where the worker has all four archive settings, set as Render 
 - `POLLEN_ARCHIVE_BUCKET`: `pollen-irs-<environment>`
 - `POLLEN_ARCHIVE_ACCESS_KEY_ID` and `POLLEN_ARCHIVE_SECRET_ACCESS_KEY`: an R2 API token with Object Read & Write on that bucket only
 
-Without them the worker logs `jobs.irs_unconfigured` and loads nothing. Nothing in Pollen deletes from the bucket; leave its lifecycle rules off.
+Without them the worker logs `jobs.irs_unconfigured` and loads nothing. Nothing in Pollen deletes from the bucket; leave its lifecycle rules off, except R2's default rule that drops unfinished multipart uploads after 7 days.
 
-- **The first run** archives about 80 files (several GB) and loads every return since 2019, so it takes hours. A deploy stops it between batches; the next worker resumes at the next batch.
+A file is never held whole, on disk or in memory, so the worker's 512 MB is enough for the 3.7 GB e-file zips (POL-221). Each new file is downloaded twice: once to hash it, since the key holds the hash, then streamed into the bucket as a multipart upload in 16 MiB parts (`partSize` in `src/irs/archive.ts`), hashed again as it goes. The upload completes only if the two hashes match; otherwise, or if any part fails after retries, it's aborted, nothing is stored, and the run fails. Loading reads a zip back as a stream and parses one return at a time, keeping only the parts of it a record needs.
+
+- **The first run** archives about 80 files (about 30 GB, downloaded twice) and loads every return since 2019, so it takes hours. A deploy stops it between batches; the next worker resumes at the next batch.
 - **Progress:** `select source, state, batches_loaded, records_added, released_at from irs_releases order by archived_at` (break-glass, read-only), or the worker's `irs.archived` and `irs.loaded` lines.
 - **A failed run** is retried an hour later. `jobs.last_outcome` and `last_reason` say why.
 - **A parser change** (a new `parserVersion` in `src/irs/parse.ts`) applies to releases archived after it. A release part-loaded under an older parser is skipped with `irs.parser_changed` and needs a person.
