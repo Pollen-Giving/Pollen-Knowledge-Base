@@ -25,10 +25,10 @@ An action or read that can't go ahead comes back as a [refusal](/reference/gloss
 | --- | --- | --- |
 | 200 | `{ answer }` | Done, or a repeat of a done action with the same key and params |
 | 400 | `idempotency_key_missing` | No `Idempotency-Key` header, or one over 200 characters |
-| 401 | `sign_in_required` | No actor: no live session cookie and no stubbed operator's secret. On demo and prod, no one can sign in yet, so every action and read answers this |
+| 401 | `sign_in_required` | No actor: no live session cookie and no stubbed operator's secret. On demo and prod, no one can sign in yet, so every action and read answers this. Signing in on a host that acts for no party, such as the landing page's, is refused `no_sign_in_here` |
 | 403 | `csrf_refused` | A cookie request that changes something, whose `Origin` doesn't match its `Host` |
 | 404 | `{ reasons }` | A `no_such_` reason: it doesn't exist, or it isn't the asker's to see. The two look the same on purpose |
-| 422 | `{ reasons }` | Refused: `invalid_params`, `needs_a_person`, `not_a_member`, `not_allowed`, `idempotency_key_reused`, or one of the action's own criteria |
+| 422 | `{ reasons }` | Refused: `invalid_params`, `needs_a_person`, `not_a_member`, `not_allowed`, `wrong_party_host` (a `Pollen-Member` naming a team of the other party's host), `idempotency_key_reused`, or one of the action's own criteria |
 | 503 | `try_again` | The action conflicted on every try. Retry with the same key |
 
 Anything else, such as a 500, means the code threw. That is a bug, not a refusal.

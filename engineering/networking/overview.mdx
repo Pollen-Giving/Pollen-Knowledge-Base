@@ -88,6 +88,8 @@ The runbook's "Moving `www` and the apex" has the DNS steps and the rollback: pu
 
 `demo.`, `nonprofit.` and `sponsor.` stay on Vercel for now (POL-148). What each serves isn't written down.
 
+Each customer host acts for one party (ADR 0030, POL-212). The API's `POLLEN_SPONSOR_HOST` and `POLLEN_NONPROFIT_HOST` name its sponsor and nonprofit hosts, such as `sponsor-staging.pollengiving.com` and `nonprofit-staging.pollengiving.com`. They are plain values in `render.yaml`, not secrets, and a deployed API won't start without them. Every other host the API answers on (`www.`, `staging.`, `demo.`, `app.`) acts for no party: it serves the landing page and neither reads nor starts a session. Until `sponsor.` and `nonprofit.` move off Vercel, no host of ours acts for a party, so no customer session works anywhere deployed. Session cookies are host-only: never give one a `Domain`.
+
 Pollen plans to move off Vercel entirely: the hosts still there move to Render behind Cloudflare, so the whole public surface runs on one host and one shield. When a host moves, its DNS record changes from a Vercel target to the Render service behind Cloudflare, following the safe order on [Domains and DNS](/engineering/networking/domains-and-dns).
 
 <Info>
