@@ -78,7 +78,9 @@ Any change to what a parser produces changes `parserVersion` (today `irs-2026.12
 
 ## Where it runs
 
-The job runs only where the worker has the four `POLLEN_ARCHIVE_*` settings. Staging and prod each have their own bucket, `pollen-irs-staging` and `pollen-irs-prod`, in R2 on Pollen's Cloudflare account. Demo has none, so its worker logs `jobs.irs_unconfigured` and skips the job: demo shows sample data.
+The job runs only where the worker has the four `POLLEN_ARCHIVE_*` settings, and today it runs nowhere. Staging and prod each have their own bucket, `pollen-irs-staging` and `pollen-irs-prod`, in R2 on Pollen's Cloudflare account, but both are empty, and none of the three workers on Render has the settings yet. So every worker logs `jobs.irs_unconfigured` and skips the job.
+
+Turning it on in staging or prod takes an R2 API token for that environment, with Object Read & Write on its bucket only, and the four settings as Render secrets on that environment's worker: `POLLEN_ARCHIVE_ENDPOINT`, `POLLEN_ARCHIVE_BUCKET`, `POLLEN_ARCHIVE_ACCESS_KEY_ID` and `POLLEN_ARCHIVE_SECRET_ACCESS_KEY`. [The runbook](/reference/runbooks/irs-records) gives each value. Demo is meant to stay without a bucket: it shows sample data.
 
 The first run in an environment downloads about 80 files, almost 29 GB, and loads every return since 2019, so it takes hours. While it runs, that worker's other jobs wait (see [The worker and its jobs](/engineering/systems/worker-and-jobs#the-job-runner)).
 
