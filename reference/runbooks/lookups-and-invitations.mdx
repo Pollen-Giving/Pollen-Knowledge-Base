@@ -10,4 +10,31 @@ A sponsor admin or grants member looks a nonprofit up by EIN (POL-102). The answ
 
 - **Unclear lookups** are listed by the `lookupsToReconcile` read. Work out the entity and its status, then record `reconcileOrganization` with "eligible" or "not eligible" and a sentence. The sponsor sees the sentence. Unclear never becomes Not eligible on its own.
 - **Stalled invitations:** the worker's `invitations` job marks an invitation stalled 14 days after its latest send with no claim. The `stalledInvitations` read lists them. Nothing is resent; the sponsor can remind (`remindInvitation`), which starts the 14 days again.
-- **Claims need an invitation:** `openClaim` refuses a nonprofit no sponsor has invited (`not_invited`). Claims without an invitation wait for POL-110.
+- **Claims need an invitation:** `openClaim` refuses a first claim for a nonprofit no sponsor has invited (`not_invited`). The person who owns the active claim can resume after the invitations are claimed. Colleagues get a request to coordinate within their nonprofit (`claim_in_progress`). Claims without an invitation wait for POL-110.
+
+### Rollout of one active claim per nonprofit ([ADR 0028](/reference/decisions/0028-one-active-kyn-claim-per-nonprofit-across-sponsors))
+
+Before deploying the one-active-claim migration, run this check on the target database through the authorized migration connection:
+
+```sql
+BEGIN READ ONLY;
+SELECT set_config('pollen.scope', 'pollen', true);
+SELECT nonprofit_id, count(*) AS active_claims
+FROM public.claims
+WHERE state = 'open'
+GROUP BY nonprofit_id
+HAVING count(*) > 1;
+ROLLBACK;
+```
+
+If the query returns conflicts, take the affected nonprofit IDs to a Pollen operator for an explicit disposition. Preserve the claim records, evidence, decisions, and audit history. Once the approved dispositions have been applied, recheck the data before retrying the migration. The migration also checks under a table lock and rolls back if a conflict exists.
+
+The worker checks hourly for claims that have gone 14 days without a finished person check. It withdraws each eligible claim and reopens only the invitations it consumed. A sponsor sees its own invitation through its lookup. The claimant’s notice is available through `myClaimExpiry`. Expiry sends no new invitation. An operator can read explicit colleague alerts through `unexpectedClaimReports`. Receiving an alert does not change the claim.
+
+If a verification letter went to the wrong address, use `recordMisdirectedLetter` with its claim and letter IDs. For a current address correction, one operator proposes `confirmReplacementAddress` after independently checking the address and another approves. Then use `reissueMailedCode` for the same claimant. An outstanding mailed objection still needs its own finding.
+
+**Recover a Blocked claim or hand off a Verified claim ([ADR 0028](/reference/decisions/0028-one-active-kyn-claim-per-nonprofit-across-sponsors)).** The incoming officer signs in and calls `requestClaimSuccession` with the nonprofit and their role. The original invitation can already be consumed. An operator finds the request in `successionQueue` and calls `beginSuccessionReview`. The applicant gets their own dossier through `mySuccessionRequests` and uses the usual claimant checks with that ID. The predecessor’s records remain private.
+
+- **Blocked.** Inspect `successionReview`. Check the applicant’s current identity and authority, and link fresh evidence from their dossier to each reason the predecessor was Blocked. Propose `activateSuccessor` with those links and the current review fingerprint. A different operator approves. The successor starts active KYN on its own evidence.
+- **Verified.** Independently contact a different current officer while there is overlap. Assign that officer’s signed-in account using `assignHandoffOfficer`. They find the task in `myHandoffTasks`, read the incoming person’s verified name, role and account ending through `handoffOfficerTask`, complete their own person and officer checks, connect the exact account, and submit `attestToHandoff`. The candidate completes KYN. Operators sign the candidate’s evidence with `reviewSuccessionEvidence`, then two distinct operators authorize `activateSuccessor`. A change in evidence or account requires a fresh review. The predecessor stays active until the transfer commits.
+- **Decisions.** The worker evaluates open claims. An operator can inspect `kynEvidenceReview`, sign the exact evidence with `reviewKynEvidence` and call `decideClaim` to evaluate immediately. Only recorded evidence determines the lane. `corroborateStateStanding` records a current registry check. `confirmAdverseEvidence` records a confirmed finding against specific evidence. Each uses the existing two-operator approval mechanism.
