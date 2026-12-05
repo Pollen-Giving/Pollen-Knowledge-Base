@@ -17,8 +17,10 @@ The MVP feature list plans for invitations and reminders by email, tracked per n
 
 What a sponsor can see stops at its own grants. Once a sponsor has looked a nonprofit up, it sees that nonprofit's lane, reasons and each check's result, but not its route. It never sees the nonprofit's bank account or ledger, protected data, or which sponsor's evidence a check used.
 
+An invitation is marked stalled 14 days after its latest send with no claim. Nothing is resent on its own: the sponsor can remind, which starts the 14 days again. This clock is separate from the 14-day limit on an unfinished person check once a claim exists. If that claim expires, the invitations it used up become available again, and each sponsor sees its own. Pollen reaches the nonprofit again only if the sponsor chooses to.
+
 <Info>
-  Not written down yet: how often reminders go out, whether an invitation expires, what the email says, and which progress steps the sponsor sees.
+  Not written down yet: what the email says, and which progress steps the sponsor sees.
 </Info>
 
 ## What happens if the nonprofit doesn't respond
@@ -30,7 +32,7 @@ An invitation doesn't hold up anyone else's grants. The grants to Verified nonpr
 
 ## What the nonprofit experiences
 
-The invitation reaches the nonprofit by letter, by email to the sponsor's own contact there, or both, as the sponsor chooses. Officers' emails wait for a source (POL-100). A person at the nonprofit follows it into Pollen and makes a claim. The MVP feature list plans an onboarding flow that saves progress as they go. Connecting the nonprofit's bank is the fast track, planned to take about five minutes. If that isn't possible, the slow path uses a mailed code, and the flow says up front how long the code takes to arrive. Whatever the result, it is explained in plain language, and no result is ever shown as a rejection. See [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification).
+The invitation reaches the nonprofit by letter, by email to the sponsor's own contact there, or both, as the sponsor chooses. Officers' emails wait for a source (POL-100). A person at the nonprofit follows it into Pollen and makes a claim. The sponsor picks one contact and one channel per invitation: one email to one address, or one letter to one postal destination. The first signed-in person opens the claim and uses up the nonprofit's outstanding invitations; a colleague who tries afterwards is told to coordinate within the nonprofit. The invitation gives directions, not access to an existing claim. The MVP feature list plans an onboarding flow that saves progress as they go. Connecting the nonprofit's bank is the fast track, planned to take about five minutes. If that isn't possible, the slow path uses a mailed code, and the flow says up front how long the code takes to arrive. Whatever the result, it is explained in plain language, and no result is ever shown as a rejection. See [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification).
 
 An invitation to claim a nonprofit is not the same as a team sign-in invitation, which adds a person as a member of a team that already exists. Both are emails Pollen sends, but only the first is an invitation in Pollen's glossary sense.
 
@@ -48,6 +50,7 @@ An invitation to claim a nonprofit is not the same as a team sign-in invitation,
 - [Glossary: Parties](/reference/glossary/index#parties): sponsor, nonprofit, member.
 - [ADR 0007](/reference/decisions/0007-the-database-alone-separates-parties): what a sponsor can and can't see about a nonprofit.
 - [ADR 0011](/reference/decisions/0011-the-release-gate-runs-once-in-the-action-that-sends-the-payment): why readiness and the release gate always agree.
+- [ADR 0028](/reference/decisions/0028-one-active-kyn-claim-per-nonprofit-across-sponsors): one contact per invitation, one active claim.
 - [Claims](/product/grant-flow/claims) and [Verification](/product/grant-flow/verification): what happens after the nonprofit accepts.
 - [Sponsors](/product/parties/sponsors) and [Nonprofits](/product/parties/nonprofits).
 - The MVP feature list (pollen-mvp-features sheet, rows F-B3, F-B4, F-B6, F-D1, F-E5).
