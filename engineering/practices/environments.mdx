@@ -34,7 +34,7 @@ CI runs the same checks in `.github/workflows/ci.yml`, with the same image as a 
 `render.yaml` declares one Render project, `pollen`, with an environment for each. Each has two services built from the one `Dockerfile`, in Render's Virginia region:
 
 - `pollen-api-<env>` runs `node src/api/main.ts`, checks `/health`, and runs the migrations as its pre-deploy command.
-- `pollen-worker-<env>` runs `node src/worker/main.ts`. It sends outbox effects and turns inbox events into actions, for each provider interface that has an adapter in this environment's mode. Today that is only the fake Email provider, so staging and demo send test emails through it, and prod's worker leaves every effect pending (see [Outbox and inbox](/engineering/architecture/outbox-and-inbox)).
+- `pollen-worker-<env>` runs `node src/worker/main.ts`. It sends outbox effects and turns inbox events into actions, for each provider interface that has an adapter in this environment's mode. On staging and demo, Pollen's fakes serve Email, Sign-in, Identity, Sanctions, Mail and BankData; prod has no live adapter yet, so its worker leaves every provider effect pending. It also runs the scheduled jobs ([The worker and its jobs](/engineering/systems/worker-and-jobs)) (see [Outbox and inbox](/engineering/architecture/outbox-and-inbox)).
 
 Render never deploys on its own. `deploy-staging` deploys staging; `deploy-production` deploys prod, then demo, and only a deployer named in `scripts/deploy.ts` may start it. See [Deploys](/engineering/practices/deploys). Prod also has Render's environment protection on (`protection: enabled`).
 
