@@ -68,7 +68,7 @@ There is no read for the `outbox` or `inbox` tables yet, so start from Render's 
 
 **A declined test email** with `test_email_recipient_missing` means the worker has no `POLLEN_TEST_EMAIL_RECIPIENT`.
 
-**An inbox event:** a 401 `signature_invalid` from `/inbox/<provider>` means nothing was saved. On staging and demo every webhook gets it, because the fake Email provider signs only in tests. A saved event that stays `pending` was refused with a `not_yet_` code (in `last_reason`) and retries. One that's `handled` with a `last_reason` was refused for good: the action log has the action, keyed `inbox:<provider>:<event id>`, and its reasons. One that's `dead` either had no action to take it (`no_action_for_event`) or ran out of tries.
+**An inbox event:** a 401 `signature_invalid` from `/inbox/<provider>` means nothing was saved. Deployed, the API mounts inbox routes only for the fake Email and fake Sign-in providers (`src/api/main.ts`), and on staging and demo both answer every webhook this way, because the fakes sign webhooks only in tests. Other providers have no inbox route yet. A saved event that stays `pending` was refused with a `not_yet_` code (in `last_reason`) and retries. One that's `handled` with a `last_reason` was refused for good: the action log has the action, keyed `inbox:<provider>:<event id>`, and its reasons. One that's `dead` either had no action to take it (`no_action_for_event`) or ran out of tries.
 
 To reproduce any of this, use `emailSetup()` in `test/support/outbox.ts`: a fresh database, the app with the fake's inbox, and a worker you can `drain()`. Steer the fake with `failNext` and `hold`, and move the fake clock past a backoff. `test/outbox.test.ts` and `test/inbox.test.ts` have a test for each case above.
 
