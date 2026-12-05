@@ -1,0 +1,24 @@
+---
+title: "Adding a host"
+---
+
+<Note>
+  Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#adding-a-host) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
+</Note>
+
+A new host on an existing API (such as `sponsor-staging.` in POL-210) needs Render and Cloudflare to agree, and every rule that matches by hostname to cover it.
+
+1. **Cloudflare DNS:** a **proxied** CNAME to the environment's `onrender.com` host (`pollen-api-staging.onrender.com` and so on). SSL/TLS stays Full (strict).
+2. **Transform rule:** add the host to its environment's `pollen-origin-secret` rule. Each rule lists its hosts exactly, so the secret goes only to that environment's service:
+   - staging: `http.host in {"staging.pollengiving.com" "sponsor-staging.pollengiving.com" "nonprofit-staging.pollengiving.com"}`
+   - demo: `http.host in {"demo.pollengiving.com" "sponsor-demo.pollengiving.com" "nonprofit-demo.pollengiving.com"}`
+   - prod: `http.host in {"www.pollengiving.com"}`
+
+   A host left out answers `forbidden` to everything but `/health`.
+
+3. **Managed Ruleset and rate limit:** both should cover every proxied host. Match `ends_with(http.host, ".pollengiving.com")` where the rule editor accepts it, so a new host is covered without an edit; DNS-only records (Vercel, Mintlify) never pass through the zone's rules. Where it doesn't, list every API host with `http.host in {...}` and add the new one.
+4. **Render:** add the host to the service's `domains` in `render.yaml`. Merging syncs the Blueprint, which adds the custom domain; verify it in Render (Settings ▸ Custom Domains) if it doesn't verify on its own.
+5. **Better Stack:** a monitor on `/health` of the new host, if it's one people use.
+6. **Check from outside:** `curl -s https://<host>/health` answers `ok`, and `curl -s -o /dev/null -w '%{http_code}' 'https://<host>/reads/sponsor?id=x'` answers `401`, not `403`.
+
+Removing a host is the reverse: take it out of `render.yaml`, then delete its DNS record and drop it from the transform rule and any monitor.

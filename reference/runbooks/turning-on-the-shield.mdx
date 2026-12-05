@@ -6,15 +6,17 @@ title: "Turning on the shield"
   Synced from [`docs/runbook.md`](https://github.com/Pollen-Giving/pollen/blob/main/docs/runbook.md#turning-on-the-shield) in the pollen repo. Edit it there: changes made here are overwritten on the next sync.
 </Note>
 
-Every API sits behind Cloudflare ([ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host)), at its own host on `pollengiving.com`:
+Every API sits behind Cloudflare ([ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host)), at its own hosts on `pollengiving.com` ([ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party)). There is no `app.`.
 
-| Environment | Host                       | Render service       |
-| ----------- | -------------------------- | -------------------- |
-| staging     | `staging.pollengiving.com` | `pollen-api-staging` |
-| demo        | `demo.pollengiving.com`    | `pollen-api-demo`    |
-| prod        | `app.pollengiving.com`     | `pollen-api-prod`    |
+| Environment | Hosts                                                                                                | Render service       |
+| ----------- | ---------------------------------------------------------------------------------------------------- | -------------------- |
+| staging     | `staging.pollengiving.com`, `sponsor-staging.pollengiving.com`, `nonprofit-staging.pollengiving.com` | `pollen-api-staging` |
+| demo        | `demo.pollengiving.com`, `sponsor-demo.pollengiving.com`, `nonprofit-demo.pollengiving.com`          | `pollen-api-demo`    |
+| prod        | `www.pollengiving.com`                                                                               | `pollen-api-prod`    |
 
-Each customer host acts for one party ([ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party), POL-212). `POLLEN_SPONSOR_HOST` and `POLLEN_NONPROFIT_HOST` name the API's sponsor and nonprofit hosts (`sponsor-staging.pollengiving.com`, `nonprofit-staging.pollengiving.com` and so on); they are plain values in `render.yaml`, not secrets, and a deployed API won't start without them. On the nonprofit host a `Pollen-Member` header naming a sponsor's team is refused with `wrong_party_host`, and the reverse. Every other host the API answers on (`www.`, `staging.`, `demo.`, `app.`) acts for no party: it serves the landing page, ignores any session cookie, and refuses to start one (`no_sign_in_here`). Until `sponsor.` and `nonprofit.` move off Vercel (POL-148), no host of ours acts for a party, so no customer session works anywhere deployed. Session cookies are host-only: never give one a `Domain`.
+Prod's `sponsor.` and `nonprofit.` stay on Vercel, as DNS-only records, until POL-148 moves them; the staff hosts (`admin.` and so on) come with POL-95.
+
+Each customer host acts for one party ([ADR 0030](/reference/decisions/0030-the-dashboard-is-a-react-app-built-from-ui-kit-on-a-host-per-party), POL-212). `POLLEN_SPONSOR_HOST` and `POLLEN_NONPROFIT_HOST` name the API's sponsor and nonprofit hosts (`sponsor-staging.pollengiving.com`, `nonprofit-staging.pollengiving.com` and so on); they are plain values in `render.yaml`, not secrets, and a deployed API won't start without them. On the nonprofit host a `Pollen-Member` header naming a sponsor's team is refused with `wrong_party_host`, and the reverse. Every other host the API answers on (`www.`, `staging.`, `demo.`) acts for no party: it serves the landing page, ignores any session cookie, and refuses to start one (`no_sign_in_here`). In prod, `sponsor.` and `nonprofit.` stay on Vercel until POL-148, so no prod host of ours acts for a party. Staging and demo answer on their party hosts (POL-210), but signing in there still answers 401: their fake WorkOS issues no sign-in codes (`src/api/main.ts`). Session cookies are host-only: never give one a `Domain`.
 
 Each API refuses, with 403, any request but `/health` that lacks the `pollen-origin-secret` header, and a deployed API won't start without `POLLEN_ORIGIN_SECRET`. Its `onrender.com` address is turned off (`renderSubdomainPolicy: disabled`, since 2026-12-03), and Better Stack checks `/health` on the custom domains; with the address on, it answered `forbidden` to anything but `/health`. So the order matters: put Cloudflare in front first, then merge the check.
 
