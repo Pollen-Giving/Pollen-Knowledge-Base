@@ -37,7 +37,7 @@ flowchart TB
 Solid lines are declared in the repo. Dashed lines are decided, partly built, or refused.
 
 <Note>
-  **What the repo says today vs decided** (checked 2026-12-02). In the repo: the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link; each API's custom domain (`app-staging.`, `app-demo.` and `app.pollengiving.com`, plus `www.` on prod for the landing page), its `onrender.com` address, still on for Better Stack's `/health` checks, and the origin-secret check that refuses any request not passed on by Cloudflare. Dashboard settings the repo can't show: Squarespace DNS, the Cloudflare zone and its rules, `demo.`, `nonprofit.` and `sponsor.` on Vercel (planned to move to Render behind Cloudflare), and, until the DNS move is made, the apex and `www.`, and the handbook on Mintlify. The outbox and inbox are built, but only the fake Email provider is wired up, and it runs inside the worker, so no provider call leaves Render yet. Decided but not built: `api.` and the staff admin host (ADRs 0019 and 0020). Whether the Squarespace DNS has been moved to Cloudflare, and which hosts are proxied, is not confirmed by the sources.
+  **What the repo says today vs decided** (checked 2026-12-02). In the repo: the API and the worker for staging, demo and prod, each reaching its database only through its own Private Link; each API's custom domain (`app-staging.`, `app-demo.` and `app.pollengiving.com`, plus `www.` on prod for the landing page), its `onrender.com` address, still on for Better Stack's `/health` checks, and the origin-secret check that refuses any request not passed on by Cloudflare. Dashboard settings the repo can't show: Squarespace DNS, the Cloudflare zone and its rules, `demo.`, `nonprofit.` and `sponsor.` on Vercel (planned to move to Render behind Cloudflare), and, until the DNS move is made, the apex and `www.`, and the handbook on Mintlify. The outbox and inbox are built, but only Pollen's fakes are wired up, and they run inside the worker, so no provider call leaves Render yet. Decided but not built: `api.` and the staff admin host (ADRs 0019 and 0020). Whether the Squarespace DNS has been moved to Cloudflare, and which hosts are proxied, is not confirmed by the sources.
 </Note>
 
 ## DNS: Squarespace
@@ -66,7 +66,7 @@ Both services reach Postgres only through a Render Private Link to PlanetScale's
 
 ## Out to providers: the outbox
 
-An action never calls a provider. It writes an effect to the outbox, and the worker makes the call after the action commits. Those calls will leave Render for each provider's API. Today the only adapter is the fake Email provider, which runs in the worker's own process, so nothing crosses the network. Prod has no live Email adapter yet, so its email effects stay pending.
+An action never calls a provider. It writes an effect to the outbox, and the worker makes the call after the action commits. Those calls will leave Render for each provider's API. Today the only adapters are Pollen's fakes (Email, Sign-in, Identity, Sanctions, Mail and BankData on staging and demo), which run in the worker's own process, so nothing crosses the network. Prod has no live adapter yet, so its provider effects stay pending. The worker does reach out on its own for one thing: its daily IRS job downloads the IRS's files and archives them in R2 (see [IRS records](/engineering/systems/irs-records)).
 
 ## In from providers: the inbox
 
