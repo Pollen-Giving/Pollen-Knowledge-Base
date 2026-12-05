@@ -11,7 +11,7 @@ Render runs one project, `pollen`, with three environments: `staging`, `demo` an
 
 | Service | Command | Job |
 | --- | --- | --- |
-| API (`pollen-api-<env>`) | `node src/api/main.ts` | Serves HTTP at its custom domain (`app-staging.`, `app-demo.` or `app.pollengiving.com`) behind Cloudflare; its `onrender.com` address answers only `/health` until Better Stack moves. Its health check is `/health`. |
+| API (`pollen-api-<env>`) | `node src/api/main.ts` | Serves HTTP at its custom domains (staging and demo each have a landing host and a sponsor and a nonprofit host; prod has `www.pollengiving.com`) behind Cloudflare; its `onrender.com` address is turned off. Its health check is `/health`. |
 | Worker (`pollen-worker-<env>`) | `node src/worker/main.ts` | Sends outbox effects to providers and turns inbox events into actions. No public address. |
 
 The `Dockerfile` builds the one image. Node 24 runs the TypeScript as it is, with no build step. `render.yaml` is the Render Blueprint that declares all of this. Read it before you change a service.

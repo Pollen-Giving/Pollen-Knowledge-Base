@@ -40,12 +40,12 @@ No CAA record is set, so any certificate authority may issue certificates for th
 The MX, SPF, DKIM and site verification records for Google are the ones in the Entri preset.
 
 <Info>
-  Not written down yet: what `demo.`, `nonprofit.` and `sponsor.` serve. Each points to Vercel, and that is all the sources say. They stay on Vercel for now (POL-148), and the plan is to move them to Render behind Cloudflare. Also not written down: what `rsend.verify` and `send.verify` do. They point to the same mail service as Resend's records, so they likely belong to Resend's setup for `verify.pollengiving.com`, but nobody has confirmed it.
+  Not written down yet: what `nonprofit.` and `sponsor.` serve. Each points to Vercel, and that is all the sources say. Prod's two stay on Vercel, as DNS-only records, until POL-148 moves them to Render behind Cloudflare. `demo.` is now the demo API's host in `render.yaml`, but the `demo` row above still shows Vercel, and nothing here confirms its record was changed. Also not written down: what `rsend.verify` and `send.verify` do. They point to the same mail service as Resend's records, so they likely belong to Resend's setup for `verify.pollengiving.com`, but nobody has confirmed it.
 </Info>
 
 ## Hosts that don't exist yet
 
-The table above was checked on 2026-12-01, before the shield. It has no records for the API hosts. ADR 0020 names them: `app-staging.pollengiving.com`, `app-demo.pollengiving.com` and `app.pollengiving.com`, which `render.yaml` declares as each API's custom domain. [Turning on the shield](/reference/runbooks/turning-on-the-shield) says to add each in Cloudflare as a proxied CNAME to the environment's `pollen-api-<env>.onrender.com`. There are still no records for `api.` or the staff admin host. See [The Cloudflare shield](/engineering/networking/cloudflare).
+The table above was checked on 2026-12-01, before the shield. It has no records for the API hosts. `render.yaml` declares them as each API's custom domains (ADR 0030; there is no `app.`): staging's `staging.`, `sponsor-staging.` and `nonprofit-staging.`, demo's `demo.`, `sponsor-demo.` and `nonprofit-demo.`, and prod's `www.`, all under `pollengiving.com`. [Turning on the shield](/reference/runbooks/turning-on-the-shield) says to add each in Cloudflare as a proxied CNAME to the environment's `pollen-api-<env>.onrender.com`. There are still no records for `api.` or the staff hosts (`admin.` and so on, with POL-95). See [The Cloudflare shield](/engineering/networking/cloudflare).
 
 The runbook also moves the zone's DNS from Squarespace to Cloudflare, so the table above stops being the whole truth once that is done. It does this in a careful order, because the apex and `www` must keep working:
 
@@ -59,7 +59,7 @@ The runbook also moves the zone's DNS from Squarespace to Cloudflare, so the tab
 
 ## Moving `www` and the apex
 
-The landing page now comes from the prod API (ADR 0027), so `www` and the apex left Vercel on 2026-12-02. The runbook's "Moving `www` and the apex" has the order: check the page at `app.pollengiving.com/`, confirm Render has added `www.pollengiving.com`, extend prod's Cloudflare transform rule to match `www`, make `www` a proxied CNAME to `pollen-api-prod.onrender.com` and verify it in Render, make the apex record proxied and add a 308 redirect rule to `www`, then check from outside. Leave the MX, SPF, DKIM and verification records alone. The rollback is putting the two Vercel records back, DNS only. The table above shows the records as last checked, before this move.
+The landing page now comes from the prod API (ADR 0027), so `www` and the apex left Vercel on 2026-12-02. The runbook's "Moving `www` and the apex" has the order: check the page on prod's API host, confirm Render has added `www.pollengiving.com`, extend prod's Cloudflare transform rule to match `www`, make `www` a proxied CNAME to `pollen-api-prod.onrender.com` and verify it in Render, make the apex record proxied and add a 308 redirect rule to `www`, then check from outside. Leave the MX, SPF, DKIM and verification records alone. The rollback is putting the two Vercel records back, DNS only. The table above shows the records as last checked, before this move.
 
 ## The handbook's move
 
@@ -101,7 +101,7 @@ Leave the Entri preset and the `_acme-challenge` and `_cf-custom-hostname` recor
 
 - [ADR 0020](/reference/decisions/0020-cloudflare-shields-every-public-host): the hosts Cloudflare shields.
 - [Turning on the shield](/reference/runbooks/turning-on-the-shield): the DNS move, step by step.
-- [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): `app.` for the dashboard, `api.` for the public API.
+- [ADR 0019](/reference/decisions/0019-the-dashboard-and-the-public-api-are-two-front-doors-on-one-engine): `api.` for the public API (its `app.` for the dashboard is superseded by ADR 0030's party hosts).
 - [ADR 0016](/reference/decisions/0016-customers-sign-in-through-workos-staff-through-google-and-a-passkey): staff sign in with Google, limited to Pollen's Workspace domain.
 - [Glossary: Outside providers](/reference/glossary/index#outside-providers): provider, and the `email` provider interface.
 - [How traffic flows](/engineering/networking/overview) and [Where it's all managed](/engineering/networking/where-its-managed).

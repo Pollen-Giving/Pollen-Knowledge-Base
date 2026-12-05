@@ -15,14 +15,13 @@ Render already runs on Cloudflare, and it supports a Cloudflare-proxied custom d
 
 | Host | Serves | When |
 | --- | --- | --- |
-| `app-staging.pollengiving.com` | The staging API | Declared in `render.yaml` |
-| `app-demo.pollengiving.com` | The demo API | Declared in `render.yaml` |
-| `app.pollengiving.com` | The prod API, and the dashboard | Declared in `render.yaml` |
-| `www.pollengiving.com` | The landing page, from the same prod service | Declared in `render.yaml` |
-| The staff admin host | Operators' sign-in and screens | From its first deploy |
+| `staging.`, `sponsor-staging.`, `nonprofit-staging.` | The staging API: landing page, and the sponsor and nonprofit hosts | Declared in `render.yaml` |
+| `demo.`, `sponsor-demo.`, `nonprofit-demo.` | The demo API, the same three | Declared in `render.yaml` |
+| `www.pollengiving.com` | The prod API, and the landing page | Declared in `render.yaml` |
+| The staff hosts (`admin.` and so on) | Operators' sign-in and screens | With POL-95 |
 | `api.` | The public API, as a second Render service | When the public API exists |
 
-The prod API also answers `www.pollengiving.com` with the landing page, and the apex redirects there (ADR 0027). Prod's transform rule matches `www.` as well as `app.`, with the same secret, so `www.` gets the same shield. Both moved off Vercel on 2026-12-02: `www` is a proxied record to the prod service, and the apex is proxied only for the redirect. The handbook (on Mintlify) is not part of this decision. The other hosts on Vercel aren't either, but the plan is to move them to Render behind Cloudflare too, which would put every Pollen host behind this shield. See [How traffic flows](/engineering/networking/overview#the-website-and-other-vercel-hosts).
+All hosts are under `pollengiving.com`, and there is no `app.` (ADR 0030). The prod API answers `www.` with the landing page, and the apex redirects there (ADR 0027). Prod's `sponsor.` and `nonprofit.` stay on Vercel as DNS-only records until POL-148, so they are not shielded yet. Each environment's transform rule lists that environment's hosts exactly, so a host left out answers `forbidden` to everything but `/health`; the runbook's "Adding a host" has the steps. `www` and the apex moved off Vercel on 2026-12-02: `www` is a proxied record to the prod service, and the apex is proxied only for the redirect. The handbook (on Mintlify) is not part of this decision. The other hosts on Vercel aren't either, but the plan is to move them to Render behind Cloudflare too, which would put every Pollen host behind this shield. See [How traffic flows](/engineering/networking/overview#the-website-and-other-vercel-hosts).
 
 ```mermaid
 flowchart LR
@@ -36,7 +35,7 @@ flowchart LR
 
 A shield is useless if someone can reach the service behind it directly. ADR 0020 adds two locks:
 
-1. **The `onrender.com` address is turned off** on every Render service, so it answers only at its custom domain. It stays on for now, because Better Stack's `/health` checks still use it. Until they check the custom domains, it answers `forbidden` to everything but `/health`. It goes off as a planned step once every monitor has moved.
+1. **The `onrender.com` address is turned off** on every Render service (`renderSubdomainPolicy: disabled`), so it answers only at its custom domains. Better Stack checks `/health` on the custom domains.
 2. **A secret header.** Cloudflare adds the environment's secret, in the `pollen-origin-secret` header, to every request it passes on, and the app refuses any request without it. This covers someone who reaches Render's edge directly with the right host name. The secret is a Render secret (`POLLEN_ORIGIN_SECRET`), rotated like any other.
 
 The check answers `403` with the body `forbidden` and compares in constant time. It skips only `/health`, which Render's own health check calls and which never passes through Cloudflare. A deployed API refuses to start without the secret, which must be at least 32 characters. The worker takes no requests, so it needs none.
@@ -68,7 +67,7 @@ Cloudflare Pro, at about $25 a month per domain.
 
 ## Setting it up and debugging it
 
-Cloudflare's own settings live in its dashboard, not in the repo. [Turning on the shield](/reference/runbooks/turning-on-the-shield) gives the order: copy the zone, move the nameservers, make a secret per environment, add the three hosts as proxied CNAMEs with SSL/TLS on Full (strict), add a transform rule per host that sets the header, then merge the check. The order matters, because the check must deploy only after Cloudflare is in front. The runbook turns on the Cloudflare Managed Ruleset and a per-IP rate limit (more than 600 requests a minute gets a 429 for a minute), and leaves Super Bot Fight Mode off, since it challenges sponsors' servers.
+Cloudflare's own settings live in its dashboard, not in the repo. [Turning on the shield](/reference/runbooks/turning-on-the-shield) gives the order: copy the zone, move the nameservers, make a secret per environment, add each API host as a proxied CNAME with SSL/TLS on Full (strict), add a transform rule per environment that sets the header on that environment's hosts, then merge the check. The order matters, because the check must deploy only after Cloudflare is in front. The runbook turns on the Cloudflare Managed Ruleset and a per-IP rate limit (more than 600 requests a minute gets a 429 for a minute), and leaves Super Bot Fight Mode off, since it challenges sponsors' servers.
 
 When a request fails, first work out which side of Cloudflare it failed on. [Debugging through Cloudflare](/reference/runbooks/debugging-through-cloudflare) reads each error:
 
@@ -85,18 +84,19 @@ Every response carries a `cf-ray` header you can search in Cloudflare's Security
 ## What's built today
 
 <Note>
-  Checked against the code and `render.yaml` on 2026-12-02. Built: the origin check in `src/api/app.ts`, the start-up rule in `src/environment.ts`, and `render.yaml`, which gives each API its custom domain and declares `POLLEN_ORIGIN_SECRET`. Each `onrender.com` address is still on (`renderSubdomainPolicy: enabled`) until Better Stack checks the custom domains. Not built: the `api.` service and the staff admin host. The Cloudflare account, DNS records and transform rules are dashboard settings, so the sources can't confirm they are in place.
+  Checked against the code and `render.yaml` on 2026-12-02. Built: the origin check in `src/api/app.ts`, the start-up rule in `src/environment.ts`, and `render.yaml`, which gives each API its custom domain and declares `POLLEN_ORIGIN_SECRET`. Each `onrender.com` address is turned off (`renderSubdomainPolicy: disabled`). Not built: the `api.` service and the staff hosts. The Cloudflare account, DNS records and transform rules are dashboard settings, so the sources can't confirm they are in place.
 </Note>
 
 <Info>
-  Not written down yet: the staff admin host's name; which host providers' webhooks will use and how bot filtering lets them through; and when Better Stack's `/health` checks move from `onrender.com` to the custom domains, so the address can go off (`/health` skips the origin check, so it answers without the header).
+  Not written down yet: the staff admin host's name; which host providers' webhooks will use and how bot filtering lets them through; and whether the Cloudflare records and rules for the new staging and demo hosts are in place (dashboard settings).
 </Info>
 
 ## What this means for your work
 
 - Never put a limit that depends on who is calling in Cloudflare. Per-person and per-key limits belong in the app.
 - Never treat a request as trusted because it came through Cloudflare. Identify the caller in the app every time.
-- Don't depend on an `onrender.com` address. It answers only `/health` for now, and it will be turned off once Better Stack checks the custom domains.
+- Don't depend on an `onrender.com` address. It is turned off.
+- Adding a host means a proxied CNAME, an edit to its environment's transform rule, the Managed Ruleset and rate limit covering it, and the host in `render.yaml`. Follow [Adding a host](/reference/runbooks/adding-a-host).
 - When a request fails through a shielded host, you can't take Cloudflare out of the picture from outside. Use Render's events and logs, the request's `cf-ray` in Cloudflare's Security Events, or a `525` or `526` (no valid certificate for the custom domain). The runbook's "Debugging through Cloudflare" has the steps.
 - Every route but `/health` needs the `pollen-origin-secret` header, so a request that skips Cloudflare gets `403 forbidden`.
 - After rotating an origin secret, change Render's `POLLEN_ORIGIN_SECRET` and the Cloudflare transform rule together. Until both match, that environment refuses everything but `/health`.
